@@ -134,12 +134,17 @@ namespace Game.Framework.Tests
             inst.affixes.Add(new ArtifactAffixSave { statId = StatIds.SpiritStonePerTap, tier = 3 });
             session.Save.meta.artifactInstances.Add(inst);
             session.Save.run.equippedArtifactIds[0] = "7";
+            session.Save.meta.seenArtifacts.Add("artifact_2_stone_tap");
+            session.Save.meta.artifactDropProgress.Add(new CounterEntry { id = "boss_secret_01", value = 2 });
 
             session.Ascend();
 
-            Assert.That(session.Save.meta.artifactInstances, Has.Count.EqualTo(1), "飞升保留法宝实例（2026-12-04 拍板）");
-            Assert.That(session.Save.meta.artifactInstances[0].affixes, Has.Count.EqualTo(1), "词条随实例保留");
+            Assert.That(session.Save.meta.artifactInstances, Is.Empty, "飞升清空库存实例（连词条与融合幸运值）");
+            Assert.That(session.Save.meta.seenArtifacts, Is.Empty, "飞升清空法宝图鉴收录");
+            Assert.That(session.Save.meta.artifactDropProgress, Is.Empty, "飞升清空秘境掉落垫刀进度");
             Assert.That(session.Save.run.equippedArtifactIds, Has.All.EqualTo(string.Empty), "装备位回到空槽");
+            Assert.That(session.LastArtifactDrop, Is.Null, "上一件掉落提示不跨飞升");
+            Assert.That(session.LastArtifactInstance, Is.Null, "上一件掉落实例不跨飞升");
         }
     }
 }

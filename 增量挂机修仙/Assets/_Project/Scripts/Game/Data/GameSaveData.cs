@@ -17,7 +17,8 @@ namespace Game.Data
         public MetaData meta = new MetaData();
         public SettingsData settings = new SettingsData();
 
-        /// <summary>法宝实例/装备位兜底：老档缺字段补默认值；并把 T2 误放 run 区的实例迁移到 meta（飞升保留，2026-12-04 拍板）。</summary>
+        /// <summary>法宝实例/装备位兜底：老档缺字段补默认值；并把 T2 误放 run 区的实例迁移到 meta。
+        /// 实例放 meta 只为统一存档位置，飞升时仍整体清空（2026-12-05 拍板）。</summary>
         public void EnsureArtifactSlots()
         {
             if (meta.artifactInstances == null) meta.artifactInstances = new List<ArtifactInstanceSave>();
@@ -143,8 +144,8 @@ namespace Game.Data
         /// <summary>奇遇事件链进度：chainId → 已完成的最大 chainStep（飞升清零；老档缺字段按空列表处理）。</summary>
         public List<CounterEntry> encounterChainProgress = new List<CounterEntry>();
 
-        /// <summary>[遗留迁移字段] T2 曾把法宝实例放 run 区（飞升清空）；2026-12-04 拍板改为 meta 层保留，
-        /// EnsureArtifactSlots 会把这里的实例一次性搬去 meta.artifactInstances。勿再写入本字段。</summary>
+        /// <summary>[遗留迁移字段] T2 曾把法宝实例放 run 区；现已统一存 meta.artifactInstances（飞升本轮一并清空），
+        /// EnsureArtifactSlots 会把这里的实例一次性搬去 meta。勿再写入本字段。</summary>
         public List<ArtifactInstanceSave> artifactInstances = new List<ArtifactInstanceSave>();
 
         /// <summary>3 个主法宝装备位：存实例 uid 文本（空串=空槽），仅上阵法宝生效（设计 §4）。
@@ -302,16 +303,16 @@ namespace Game.Data
         /// <summary>历史最高境界序号（图鉴/成就用，飞升不清空）。</summary>
         public int maxRealmOrder;
 
-        /// <summary>曾拥有过的法宝 ID（图鉴收集，飞升不清空）。</summary>
+        /// <summary>曾拥有过的法宝 ID（图鉴收集）；飞升清空，本轮从头收集（2026-12-05 拍板）。</summary>
         public List<string> seenArtifacts = new List<string>();
 
         /// <summary>击败过的 Boss ID（图鉴收集，飞升不清空）。</summary>
         public List<string> seenBosses = new List<string>();
 
-        /// <summary>秘境掉落法宝的垫刀进度：Boss ID → 已连续击杀未掉落次数（飞升不清空）。</summary>
+        /// <summary>秘境掉落法宝的垫刀进度：Boss ID → 已连续击杀未掉落次数（飞升清空，2026-12-05 拍板）。</summary>
         public List<CounterEntry> artifactDropProgress = new List<CounterEntry>();
 
-        /// <summary>法宝实例（含随机词条）。永久数据，飞升保留（2026-12-04 拍板）；不在装备位的就是库存（图鉴/融合素材）。</summary>
+        /// <summary>法宝实例（含随机词条）。飞升整体清空（2026-12-05 拍板），本轮需重新获取；不在装备位的就是库存（融合素材）。</summary>
         public List<ArtifactInstanceSave> artifactInstances = new List<ArtifactInstanceSave>();
 
         /// <summary>洞府扩建已建成档数（0~8，顺序购买；每档固定 +20% 修为秒产，飞升保留，批次⑤ P1-1）。</summary>
