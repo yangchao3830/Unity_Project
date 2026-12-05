@@ -889,14 +889,15 @@ namespace Game.UI
             rows.Add(new ActionListPanel.RowModel
             {
                 Name = next != null ? $"洞府扩建 · {next.name}" : "洞府扩建 · 大洞天已成",
-                Extra = $"已建成 {tier}/{total} 段",
+                Extra = $"已建成 {tier}/{total} 段"
+                        + (tier > 0 ? $" · 修为 +{_session.CaveCultivationBonusPercent * 100:0}%" : string.Empty),
                 Desc = next != null
-                    ? "建成后三选一：灵脉扩容 +25% 秒产 / 战意凝阵 +25% 战力 / 秘境密道 次数+1（跨飞升保留）"
-                    : "八段增益跨飞升永久保留",
+                    ? "建成即得灵脉扩容：修为秒产 +20%（跨飞升永久保留）"
+                    : "八段灵脉扩容已全部生效（跨飞升永久保留）",
                 Cost = next != null ? "扩建需 ◆" + NumberFormatter.Format(next.cost, 0) : "已全部建成",
                 PrimaryText = next != null ? "扩建" : null,
                 PrimaryEnabled = next != null && stone >= next.cost,
-                OnPrimary = () => OnCaveExpandClicked(next),
+                OnPrimary = () => OnCaveExpandClicked(),
                 SecondaryText = null
             });
 
@@ -951,7 +952,7 @@ namespace Game.UI
             RefreshAll();
         }
 
-        void OnCaveExpandClicked(CaveExpansionRow next)
+        void OnCaveExpandClicked()
         {
             if (!_session.TryExpandCave())
             {
@@ -959,18 +960,6 @@ namespace Game.UI
                 return;
             }
 
-            RefreshAll();
-            ShowDialog(
-                "洞府扩建 · " + next.name,
-                "扩建完成，选择本次洞天增益（跨飞升永久保留）：",
-                "灵脉扩容 · 秒产 +25%", () => ChooseCaveOption(1),
-                "战意凝阵 · 战力 +25%", () => ChooseCaveOption(2),
-                "秘境密道 · 次数 +1", () => ChooseCaveOption(3));
-        }
-
-        void ChooseCaveOption(int option)
-        {
-            _session.ChooseCaveExpansion(option);
             RefreshAll();
         }
 

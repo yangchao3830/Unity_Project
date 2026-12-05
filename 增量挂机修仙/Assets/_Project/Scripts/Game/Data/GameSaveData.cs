@@ -299,10 +299,10 @@ namespace Game.Data
         /// <summary>法宝实例（含随机词条）。永久数据，飞升保留（2026-12-04 拍板）；不在装备位的就是库存（图鉴/融合素材）。</summary>
         public List<ArtifactInstanceSave> artifactInstances = new List<ArtifactInstanceSave>();
 
-        /// <summary>洞府扩建已建成档数（0~8，顺序购买；飞升保留，批次⑤ P1-1）。</summary>
+        /// <summary>洞府扩建已建成档数（0~8，顺序购买；每档固定 +20% 修为秒产，飞升保留，批次⑤ P1-1）。</summary>
         public int caveExpansionTier;
 
-        /// <summary>洞府扩建每档的三选一记录（CaveExpansionOptions，飞升保留）。</summary>
+        /// <summary>旧版三选一记录：已废弃（2026-12-05 改为单一灵脉扩容）。仅保留字段用于老存档反序列化兼容，效果按 caveExpansionTier 折算。</summary>
         public List<int> caveExpansionChoices = new List<int>();
 
         /// <summary>已兑换的修炼图鉴 ID（天赋点买断，加成永久生效，飞升不清空）。</summary>

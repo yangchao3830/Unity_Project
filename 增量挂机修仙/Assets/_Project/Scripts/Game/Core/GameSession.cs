@@ -73,9 +73,6 @@ namespace Game.Core
 
             // Market emergency price: items with priceRatio > 0 cost current craft price x ratio.
             Shop.CostResolver = id => Pills.GetCraftCost(id);
-
-            // Cave expansion secret-passage extra-run bonus.
-            RefreshCaveSecretBonus();
         }
 
         public EventBus Events { get; }
@@ -297,7 +294,7 @@ namespace Game.Core
             List<ArtifactInstanceSave> equippedArtifacts = ResolveEquippedArtifacts();
             Stats.Rebuild(
                 Configs, Realms.CurrentRealmId, Upgrades, Talents, Save.meta.seenArtifacts,
-                CaveCultivationBonusPercent, CavePowerBonusPercent, AscensionCodex.GetOwnedRows(),
+                CaveCultivationBonusPercent, AscensionCodex.GetOwnedRows(),
                 equippedSkills, SkillLoadout.GetActiveSetBonus(), equippedArtifacts);
 
             // Dynamic bonuses: timed pill buffs + tower milestones must be re-applied after every recompute
@@ -359,13 +356,13 @@ namespace Game.Core
 
         // ---------------- Cave expansion (P1-1: large spirit-stone sink, kept across ascension) ----------------
 
-        /// <summary>Per-tier single-stat bonus (GameConfig.caveExpansionBonusPercent, default 25%).</summary>
+        /// <summary>Per-tier cultivation bonus (GameConfig.caveExpansionBonusPercent, default 20%).</summary>
         double CaveExpansionBonusPercent
         {
             get
             {
                 double value = Configs.Settings.caveExpansionBonusPercent;
-                return value > 0 ? value : 0.25;
+                return value > 0 ? value : 0.2;
             }
         }
 
@@ -378,48 +375,14 @@ namespace Game.Core
                 ? Configs.CaveExpansions.Rows[CaveExpansionTier]
                 : null;
 
-        /// <summary>Number of secret-passage tiers picked; each adds +1 to the secret-realm run cap.</summary>
-        public int CaveSecretAttemptsBonus
-        {
-            get
-            {
-                int count = 0;
-                foreach (int choice in Save.meta.caveExpansionChoices)
-                {
-                    if (choice == CaveExpansionOptions.SecretAttempts) count++;
-                }
-                return count;
-            }
-        }
-
-        double CaveCultivationBonusPercent
-        {
-            get
-            {
-                int count = 0;
-                foreach (int choice in Save.meta.caveExpansionChoices)
-                {
-                    if (choice == CaveExpansionOptions.Cultivation) count++;
-                }
-                return count * CaveExpansionBonusPercent;
-            }
-        }
-
-        double CavePowerBonusPercent
-        {
-            get
-            {
-                int count = 0;
-                foreach (int choice in Save.meta.caveExpansionChoices)
-                {
-                    if (choice == CaveExpansionOptions.CombatPower) count++;
-                }
-                return count * CaveExpansionBonusPercent;
-            }
-        }
+        /// <summary>
+        /// Total 灵脉扩容 bonus: every built tier grants a fixed +20% cultivation-per-second.
+        /// Old saves are folded by built tier count; the legacy per-tier choices are ignored.
+        /// </summary>
+        public double CaveCultivationBonusPercent => CaveExpansionTier * CaveExpansionBonusPercent;
 
         /// <summary>
-        /// Buy the next cave tier: pays from the table in order; afterwards call ChooseCaveExpansion to pick one of three bonuses.
+        /// Buy the next cave tier: pays from the table in order and applies its fixed +20% cultivation bonus immediately.
         /// </summary>
         public bool TryExpandCave()
         {
@@ -428,22 +391,9 @@ namespace Game.Core
             if (!Currencies.TrySpend(CurrencyIds.SpiritStone, new BigNumber(next.cost))) return false;
 
             Save.meta.caveExpansionTier++;
-            return true;
-        }
-
-        /// <summary>Pick one of three bonuses for the newly built tier; applies immediately and refreshes the secret-realm cap.</summary>
-        public bool ChooseCaveExpansion(int option)
-        {
-            if (option < CaveExpansionOptions.Cultivation || option > CaveExpansionOptions.SecretAttempts) return false;
-            if (Save.meta.caveExpansionChoices.Count >= Save.meta.caveExpansionTier) return false;
-
-            Save.meta.caveExpansionChoices.Add(option);
-            RefreshCaveSecretBonus();
             RebuildStats();
             return true;
         }
-
-        void RefreshCaveSecretBonus() => Secrets.AttemptsBonus = CaveSecretAttemptsBonus;
 
         /// <summary>Reset dailies across a day boundary + restore secret-realm runs over time (called on start and every 60s).</summary>
         public void RefreshDaily(string todayUtcDate)

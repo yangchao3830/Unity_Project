@@ -44,16 +44,13 @@ namespace Game.Core
         }
 
         /// <summary>次数上限（配置 secretMaxAttempts，默认 3）。</summary>
-        /// <summary>洞府扩建「秘境密道」加的次数上限（GameSession 在创建/选择增益时刷新，批次⑤）。</summary>
-        public int AttemptsBonus { get; set; }
-
         public int MaxAttempts
         {
             get
             {
                 int limit = _configs.Settings.secretMaxAttempts;
                 if (limit <= 0) limit = 3;
-                return limit + Math.Max(0, AttemptsBonus);
+                return limit;
             }
         }
 

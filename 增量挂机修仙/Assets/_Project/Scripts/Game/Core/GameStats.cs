@@ -57,7 +57,6 @@ namespace Game.Core
             UpgradeSystem talents = null,
             ICollection<string> collectedArtifacts = null,
             double caveCultivationPercent = 0,
-            double caveCombatPercent = 0,
             IReadOnlyList<CodexRow> ascensionCodex = null,
             ICollection<string> equippedSkills = null,
             double skillSetBonusPercent = 0,
@@ -171,10 +170,6 @@ namespace Game.Core
             if (caveCultivationPercent > 0)
                 _stats.GetOrCreate(StatIds.CultivationPerSec)
                     .AddModifier(StatModifier.AddPercent(caveCultivationPercent, "cave:cultivation"));
-
-            if (caveCombatPercent > 0)
-                _stats.GetOrCreate(StatIds.CombatPower)
-                    .AddModifier(StatModifier.AddPercent(caveCombatPercent, "cave:power"));
 
             SetCombatPowerFromCultivation(configs);
         }

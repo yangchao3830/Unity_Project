@@ -189,7 +189,7 @@ namespace Game.Simulation
 
         /// <summary>
         /// 活跃画像的每步行为：约每秒 2 次点击（含灵石产出）、奇遇自动接受、
-        /// 能打赢就推塔、秘境次数有就打当前可挑战的最高阶、攒够就扩建洞府（三选一轮换）。
+        /// 能打赢就推塔、秘境次数有就打当前可挑战的最高阶、攒够就扩建洞府。
         /// </summary>
         static void ActLikeActivePlayer(GameSession session)
         {
@@ -210,7 +210,7 @@ namespace Game.Simulation
             CaveExpansionRow nextCave = session.CaveExpansionNext;
             if (nextCave != null && session.Currencies.Get(CurrencyIds.SpiritStone) >= nextCave.cost)
             {
-                if (session.TryExpandCave()) session.ChooseCaveExpansion(session.CaveExpansionTier % 3 + 1);
+                session.TryExpandCave();
             }
         }
 
