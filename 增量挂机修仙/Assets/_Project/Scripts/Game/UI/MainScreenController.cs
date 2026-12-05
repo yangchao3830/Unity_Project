@@ -700,6 +700,8 @@ namespace Game.UI
             if (tabbedPanelTemplate == null || actionRowTemplate == null || _overlay == null) return;
 
             VisualElement element = tabbedPanelTemplate.Instantiate();
+            // Same panel-bg-{id} convention as CreateActionPanel: USS can give a tabbed panel its own backdrop skin.
+            element.AddToClassList("panel-bg-" + panelId);
             StretchFullScreen(element);
             _overlay.Add(element);
 
