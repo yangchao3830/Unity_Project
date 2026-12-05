@@ -1153,6 +1153,23 @@
     align-items: center;
 }
 
+.row-title-left {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 1;
+}
+
+/* 行图标（可选）：只有传了 IconClass 的行才显示，丹药坊用 market-icon-* 底图 */
+.row-icon {
+    width: 40px;
+    height: 40px;
+    margin-right: 10px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: rgb(120, 110, 85);
+    display: none;
+}
+
 .upgrade-name {
     font-size: 34px;
     color: rgb(240, 228, 196);

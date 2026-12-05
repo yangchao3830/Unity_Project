@@ -27,6 +27,9 @@ namespace Game.UI
             /// <summary>可选样式类（如秘境按境界分档 secret-row-N），Apply 时挂到行根元素。</summary>
             public string RowClass;
 
+            /// <summary>可选行图标样式类（如 market-icon-pill_juqi）；为空则标题行不显示图标。</summary>
+            public string IconClass;
+
             public Action OnPrimary;
             public Action OnSecondary;
         }

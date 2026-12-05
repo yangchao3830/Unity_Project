@@ -17,6 +17,7 @@ namespace Game.UI
         public VisualElement Card { get; private set; }
 
         public VisualElement ActionLine { get; private set; }
+        public VisualElement Icon { get; private set; }
         public Label Name { get; private set; }
         public Label Extra { get; private set; }
         public Label Desc { get; private set; }
@@ -34,6 +35,7 @@ namespace Game.UI
                 Root = root,
                 Card = root.Q<VisualElement>("row-root") ?? root,
                 ActionLine = root.Q<VisualElement>("row-action-line"),
+                Icon = root.Q<VisualElement>("row-icon"),
                 Name = root.Q<Label>("row-name"),
                 Extra = root.Q<Label>("row-extra"),
                 Desc = root.Q<Label>("row-desc"),
@@ -46,6 +48,9 @@ namespace Game.UI
         /// <summary>当前已挂到行根的模型样式类（行实例复用刷新时模型可能换档）。</summary>
         string _appliedRowClass;
 
+        /// <summary>当前已挂到行图标的底图类（复用刷新时丹药可能换位）。</summary>
+        string _appliedIconClass;
+
         /// <summary>把行数据写进控件（不绑定点击，绑定时机由各面板决定）。</summary>
         public void Apply(ActionListPanel.RowModel model)
         {
@@ -54,6 +59,7 @@ namespace Game.UI
             SetText(Desc, model.Desc);
             SetText(Cost, model.Cost);
             ApplyRowClass(model.RowClass);
+            ApplyIcon(model.IconClass);
 
             bool primaryVisible = ApplyButton(Primary, model.PrimaryText, model.PrimaryEnabled);
             bool secondaryVisible = ApplyButton(Secondary, model.SecondaryText, model.SecondaryEnabled);
@@ -80,6 +86,21 @@ namespace Game.UI
             if (!string.IsNullOrEmpty(_appliedRowClass)) target.EnableInClassList(_appliedRowClass, false);
             _appliedRowClass = rowClass;
             if (!string.IsNullOrEmpty(rowClass)) target.EnableInClassList(rowClass, true);
+        }
+
+        /// <summary>可选行图标：传了 IconClass 才显示（底图来自 DesignSystem.uss 的 market-icon-* 等类）。</summary>
+        void ApplyIcon(string iconClass)
+        {
+            if (Icon == null) return;
+
+            if (iconClass != _appliedIconClass)
+            {
+                if (!string.IsNullOrEmpty(_appliedIconClass)) Icon.EnableInClassList(_appliedIconClass, false);
+                _appliedIconClass = iconClass;
+                if (!string.IsNullOrEmpty(iconClass)) Icon.EnableInClassList(iconClass, true);
+            }
+
+            Icon.style.display = string.IsNullOrEmpty(iconClass) ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         /// <summary>返回按钮是否可见（没文字 = 不显示）。</summary>

@@ -5,7 +5,11 @@
     <ui:VisualElement name="row-root" class="upgrade-row">
 
         <ui:VisualElement name="row-title-line" class="row-title-line">
-            <ui:Label name="row-name" text="名称" class="upgrade-name" />
+            <!-- 左侧组合：可选图标 + 名称；图标为空时整块只剩名称，布局与旧版一致 -->
+            <ui:VisualElement name="row-title-left" class="row-title-left">
+                <ui:VisualElement name="row-icon" class="row-icon" />
+                <ui:Label name="row-name" text="名称" class="upgrade-name" />
+            </ui:VisualElement>
             <ui:Label name="row-extra" text="" class="upgrade-level" />
         </ui:VisualElement>
 

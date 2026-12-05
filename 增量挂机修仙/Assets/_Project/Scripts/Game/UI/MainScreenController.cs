@@ -863,6 +863,7 @@ namespace Game.UI
                     Extra = extraText,
                     Desc = pill.desc + herbIntro,
                     Cost = costText + herbCostText,
+                    IconClass = "market-icon-" + id,
                     PrimaryText = "炼制",
                     PrimaryEnabled = canCraft,
                     OnPrimary = () => { _session.CraftPill(id); RefreshAll(); },
