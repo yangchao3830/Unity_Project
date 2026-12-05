@@ -56,7 +56,7 @@ namespace Game.Core
             Quests = new QuestSystem(configs, save.run, save.meta, Currencies, Realms);
             Quests.ArtifactRewardHandler = id => GrantArtifactInstance(id); // T8：任务奖励发法宝实例（带词条入库存）
             Codex = new CodexSystem(configs, save.meta, Realms);
-            Encounters = new EncounterSystem(configs, Realms, Events);
+            Encounters = new EncounterSystem(configs, Realms, Events, null, save.run);
             AscensionCodex = new AscensionCodexSystem(configs, save.meta, Currencies);
 
             // Sub-realm breakthrough is probabilistic: the random source is injectable so tests can pin the dice.
@@ -504,6 +504,26 @@ namespace Game.Core
         /// <summary>Manually trigger the given encounter (subject to the manual cooldown).</summary>
         public bool TryTriggerEncounter(string encounterId) => Encounters.TryTrigger(encounterId);
 
+        /// <summary>Whether the last option had a risk roll or combat resolution (UI decides whether to show a result popup).</summary>
+        public bool LastEncounterOptionWasRisky { get; private set; }
+
+        /// <summary>Whether the last risk/combat roll succeeded (true for options without risk).</summary>
+        public bool LastEncounterOptionSucceeded { get; private set; }
+
+        /// <summary>Battle result of the last combat encounter (null when not a combat option).</summary>
+        public BattleOutcome? LastEncounterCombatOutcome { get; private set; }
+
+        /// <summary>Display name of the last accepted option/encounter (result popup title).</summary>
+        public string LastEncounterOptionLabel { get; private set; } = string.Empty;
+
+        void ResetEncounterOptionResult(string label)
+        {
+            LastEncounterOptionWasRisky = false;
+            LastEncounterOptionSucceeded = true;
+            LastEncounterCombatOutcome = null;
+            LastEncounterOptionLabel = label ?? string.Empty;
+        }
+
         /// <summary>
         /// Accept the current encounter: settle by kind (timed buff / instant resource / secret-realm runs / item / skill);
         /// buff kinds must recompute stats immediately, otherwise displayed production waits for the next Tick.
@@ -517,10 +537,13 @@ namespace Game.Core
             if (Encounters.HasPendingOptions)
                 return AcceptEncounterOption(Encounters.PendingOptions[0].id);
 
+            ResetEncounterOptionResult(row.name);
+
             SettleEncounterEffect(row.kind, "encounter:" + row.id, row.statId, row.effectKind,
                 row.effectValue, row.durationSeconds, row.rewardId, row.rewardCount, row.rewardTimeSeconds);
 
-            Encounters.Consume();
+            // Accepting advances a chain (if any) and immediately offers the next step.
+            Encounters.OnAccepted();
 
             // Instant resources from encounters may be cultivation (e.g. heaven-sent qi); auto-advance as well.
             AutoAdvanceSubLevels();
@@ -554,10 +577,38 @@ namespace Game.Core
             BigNumber cost = ComputeEncounterOptionCost(option);
             if (!cost.IsZero && !Currencies.TrySpend(option.costId, cost)) return false;
 
-            SettleEncounterEffect(option.kind, "encounter_opt:" + option.id, option.statId, option.effectKind,
-                option.effectValue, option.durationSeconds, option.rewardId, option.rewardCount, option.rewardTimeSeconds);
+            ResetEncounterOptionResult(option.label);
 
-            Encounters.Consume();
+            bool risky = option.kind == EncounterKinds.Combat
+                         || (option.successChance > 0 && option.successChance < 1);
+            bool success = true;
+
+            if (option.kind == EncounterKinds.Combat)
+            {
+                BattleOutcome outcome = ResolveEncounterCombat(option);
+                LastEncounterCombatOutcome = outcome;
+                success = outcome.Victory;
+            }
+            else if (risky)
+            {
+                double roll = RandomSource != null ? RandomSource() : 0.0;
+                success = roll < option.successChance;
+            }
+
+            LastEncounterOptionWasRisky = risky;
+            LastEncounterOptionSucceeded = success;
+
+            if (success)
+            {
+                SettleEncounterEffect(option.kind, "encounter_opt:" + option.id, option.statId, option.effectKind,
+                    option.effectValue, option.durationSeconds, option.rewardId, option.rewardCount, option.rewardTimeSeconds);
+            }
+            else
+            {
+                SettleEncounterFailPenalty(option);
+            }
+
+            Encounters.OnAccepted();
             AutoAdvanceSubLevels();
             return true;
         }
@@ -600,21 +651,84 @@ namespace Game.Core
                 case EncounterKinds.Skill:
                     if (!string.IsNullOrEmpty(rewardId)) SkillLoadout.GrantOwned(rewardId);
                     break;
+
+                case EncounterKinds.Combat:
+                    // Victory only (the caller resolves the battle first); reward uses the instant-resource payload.
+                    if (!string.IsNullOrEmpty(rewardId))
+                    {
+                        BigNumber amount = ComputeDynamicReward(rewardId, rewardCount, rewardTimeSeconds);
+                        if (!amount.IsZero) Currencies.Add(rewardId, amount);
+                    }
+                    break;
             }
         }
 
         /// <summary>Option cost: dynamic (current rate x seconds) when costTimeSeconds is set, otherwise a fixed amount; rounded.</summary>
         BigNumber ComputeEncounterOptionCost(EncounterOptionRow option)
-        {
-            if (option == null || string.IsNullOrEmpty(option.costId)) return BigNumber.Zero;
+            => option == null ? BigNumber.Zero : ComputeDynamicCost(option.costId, option.costCount, option.costTimeSeconds);
 
-            if (option.costTimeSeconds > 0)
+        /// <summary>Shared dynamic cost helper (option cost / fail penalty): rate x seconds, else fixed; rounded.</summary>
+        BigNumber ComputeDynamicCost(string costId, double costCount, double costTimeSeconds)
+        {
+            if (string.IsNullOrEmpty(costId)) return BigNumber.Zero;
+
+            if (costTimeSeconds > 0)
             {
-                BigNumber rate = GetPerSecRate(option.costId);
-                if (!rate.IsZero) return (rate * option.costTimeSeconds).Rounded();
+                BigNumber rate = GetPerSecRate(costId);
+                if (!rate.IsZero) return (rate * costTimeSeconds).Rounded();
             }
 
-            return new BigNumber(option.costCount).Rounded();
+            return new BigNumber(costCount).Rounded();
+        }
+
+        /// <summary>Apply the fail penalty after a failed risk/combat option (silently skips if unaffordable).</summary>
+        void SettleEncounterFailPenalty(EncounterOptionRow option)
+        {
+            if (option == null || string.IsNullOrEmpty(option.failPenaltyId)) return;
+
+            BigNumber penalty = ComputeDynamicCost(option.failPenaltyId, option.failPenaltyCount, option.failPenaltyTimeSeconds);
+            if (penalty.IsZero) return;
+
+            Currencies.TrySpend(option.failPenaltyId, penalty);
+        }
+
+        /// <summary>Preview a combat encounter (UI shows the win chance; no state change).</summary>
+        public BattleOutcome PreviewEncounterCombat(EncounterOptionRow option) => ResolveEncounterCombat(option);
+
+        /// <summary>
+        /// Combat encounter: boss HP is anchored to this realm's base output x combat-power coefficient,
+        /// so TTK = effectValue x timeLimit for a zero-investment player. effectValue &gt; 1 means an
+        /// under-invested player loses; investing in skills/artifacts makes the win possible.
+        /// </summary>
+        BattleOutcome ResolveEncounterCombat(EncounterOptionRow option)
+        {
+            if (option == null)
+                return new BattleOutcome("encounter_combat_none", "强敌", BigNumber.Zero, Stats.CombatPower,
+                    double.PositiveInfinity, 1, false);
+
+            double limit = option.durationSeconds > 0 ? option.durationSeconds : 30;
+            double ratio = option.effectValue > 0 ? option.effectValue : 1.0;
+
+            // Reference power = this realm's baseline output x combat-power coefficient.
+            // Using the realm baseline (not the player's current power) makes combat a real investment check.
+            double realmBaseCps = Configs.Realms.Get(Realms.CurrentRealmId).baseCultivationPerSec;
+            double powerPerCps = Configs.Settings.combatPowerPerCultivation;
+            if (powerPerCps <= 0) powerPerCps = 100.0;
+            double referencePower = realmBaseCps * powerPerCps;
+
+            var boss = new BossRow
+            {
+                id = "encounter_combat_" + option.id,
+                name = string.IsNullOrEmpty(option.label) ? "强敌" : option.label,
+                kind = BossKind.SecretRealm,
+                hpBase = referencePower * ratio * limit,
+                hpGrowth = 1,
+                timeLimitSeconds = (int)Math.Round(limit),
+                rewardId = option.rewardId,
+                rewardCount = option.rewardCount
+            };
+
+            return BattleSystem.Resolve(Stats.CombatPower, boss);
         }
 
         /// <summary>

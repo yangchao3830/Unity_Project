@@ -38,6 +38,9 @@ namespace Game.Core
         readonly RealmSystem _realms;
         readonly IEventBus _events;
         readonly Random _random;
+
+        /// <summary>本轮存档（事件链进度落在这里；null 时链进度仅本次运行有效）。</summary>
+        readonly RunData _run;
         readonly Dictionary<string, double> _cooldowns = new Dictionary<string, double>(StringComparer.Ordinal);
         readonly List<string> _cooldownKeys = new List<string>(8);
 
@@ -45,12 +48,13 @@ namespace Game.Core
         double _manualCooldown;
         int _pityCounter;
 
-        public EncounterSystem(GameConfigs configs, RealmSystem realms, IEventBus events = null, Random random = null)
+        public EncounterSystem(GameConfigs configs, RealmSystem realms, IEventBus events = null, Random random = null, RunData run = null)
         {
             _configs = configs ?? throw new ArgumentNullException(nameof(configs));
             _realms = realms ?? throw new ArgumentNullException(nameof(realms));
             _events = events;
             _random = random ?? new Random(unchecked(Environment.TickCount));
+            _run = run;
 
             PendingOptions = Array.Empty<EncounterOptionRow>();
             PityThreshold = configs.Settings.encounterPityRare > 0
@@ -151,6 +155,84 @@ namespace Game.Core
             return true;
         }
 
+        /// <summary>
+        /// 玩家接受了当前奇遇：记录事件链进度 → 消耗（上冷却）→ 立即抛下一环。
+        /// 拒绝走 Consume()（不推进链、不抛下一环）。
+        /// </summary>
+        public void OnAccepted()
+        {
+            EncounterRow row = Pending;
+            if (row == null) return;
+
+            if (!string.IsNullOrEmpty(row.chainId) && row.chainStep > 0)
+                SetChainProgress(row.chainId, Math.Max(GetChainProgress(row.chainId), row.chainStep));
+
+            Consume();
+
+            if (!string.IsNullOrEmpty(row.chainId)) OfferNextChainStep(row);
+        }
+
+        /// <summary>该奇遇是否属于事件链。</summary>
+        public static bool HasChain(EncounterRow row) => row != null && !string.IsNullOrEmpty(row.chainId);
+
+        /// <summary>事件链已完成的最大步数（0 = 尚未开始）。</summary>
+        public int GetChainProgress(string chainId)
+        {
+            if (_run?.encounterChainProgress == null || string.IsNullOrEmpty(chainId)) return 0;
+
+            foreach (CounterEntry entry in _run.encounterChainProgress)
+            {
+                if (entry != null && entry.id == chainId) return entry.value;
+            }
+            return 0;
+        }
+
+        /// <summary>链门控：只有「上一步已完成」的这一环可抽/可显示；已完成与未到的环都退场。</summary>
+        public bool IsChainAvailable(EncounterRow row)
+        {
+            if (row == null || string.IsNullOrEmpty(row.chainId)) return true;
+
+            int step = row.chainStep > 0 ? row.chainStep : 1;
+            return GetChainProgress(row.chainId) == step - 1;
+        }
+
+        void SetChainProgress(string chainId, int step)
+        {
+            if (_run == null || string.IsNullOrEmpty(chainId) || step <= 0) return;
+
+            _run.encounterChainProgress ??= new List<CounterEntry>();
+
+            foreach (CounterEntry entry in _run.encounterChainProgress)
+            {
+                if (entry != null && entry.id == chainId)
+                {
+                    if (step > entry.value) entry.value = step;
+                    return;
+                }
+            }
+
+            _run.encounterChainProgress.Add(new CounterEntry { id = chainId, value = step });
+        }
+
+        void OfferNextChainStep(EncounterRow completed)
+        {
+            if (completed == null || string.IsNullOrEmpty(completed.chainId)) return;
+
+            EncounterRow next = FindChainStep(completed.chainId, completed.chainStep + 1);
+            if (next == null || !IsUnlocked(next) || IsCoolingDown(next)) return;
+
+            Offer(next);
+        }
+
+        EncounterRow FindChainStep(string chainId, int step)
+        {
+            foreach (EncounterRow row in _configs.Encounters.Rows)
+            {
+                if (row != null && row.chainId == chainId && row.chainStep == step) return row;
+            }
+            return null;
+        }
+
         /// <summary>玩家已处理（接受或拒绝）：清掉待处理项并给这条奇遇上冷却。</summary>
         public void Consume()
         {
@@ -171,6 +253,7 @@ namespace Game.Core
             _manualCooldown = 0;
             _pityCounter = 0;
             _cooldowns.Clear();
+            _run?.encounterChainProgress?.Clear();
         }
 
         // ---------------- 查询 ----------------
@@ -203,9 +286,12 @@ namespace Game.Core
 
         public bool HasOptions(EncounterRow row) => GetOptions(row).Count > 0;
 
-        /// <summary>境界是否在池内：minRealmOrder ≤ 当前境界 ≤ maxRealmOrder（maxRealmOrder=0 表示永不过期）。</summary>
+        /// <summary>
+        /// 是否可进池/可显示：事件链门控（只有下一步）+ 境界区间
+        /// （minRealmOrder ≤ 当前境界 ≤ maxRealmOrder；maxRealmOrder=0 表示永不过期）。
+        /// </summary>
         public bool IsUnlocked(EncounterRow row)
-            => row != null && _realms.Order >= row.minRealmOrder
+            => row != null && IsChainAvailable(row) && _realms.Order >= row.minRealmOrder
                && (row.maxRealmOrder == 0 || _realms.Order <= row.maxRealmOrder);
 
         public bool IsCoolingDown(EncounterRow row)
@@ -240,7 +326,10 @@ namespace Game.Core
             Pending = row;
             PendingOptions = GetOptions(row);
             _timer = 0;
-            UpdatePity(row);
+
+            // 事件链是脚本化内容，不消耗/推进随机保底
+            if (string.IsNullOrEmpty(row.chainId)) UpdatePity(row);
+
             _events?.Publish(new EncounterOffered(row));
         }
 

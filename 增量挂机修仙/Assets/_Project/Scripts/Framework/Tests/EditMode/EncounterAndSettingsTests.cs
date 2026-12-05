@@ -42,7 +42,7 @@ namespace Game.Framework.Tests
                 Save = save,
                 Realms = realms,
                 Events = events,
-                Encounters = new EncounterSystem(configs, realms, events, new System.Random(seed))
+                Encounters = new EncounterSystem(configs, realms, events, new System.Random(seed), save.run)
             };
 
             events.Subscribe<EncounterOffered>(fixture.Received.Add);
@@ -216,8 +216,9 @@ namespace Game.Framework.Tests
                 f.Encounters.Tick(f.Encounters.Interval);
                 if (f.Encounters.HasPending)
                 {
-                    Assert.That(f.Encounters.Pending.minRealmOrder, Is.EqualTo(2));
-                    Assert.That(f.Encounters.Pending.maxRealmOrder, Is.EqualTo(2));
+                    // 炼气专属池（max=1）必须退场；事件链/云游商人（max=0）与筑基池（max=2）仍可出现
+                    Assert.That(f.Encounters.Pending.id, Is.Not.EqualTo(TideId), "炼气池条目在筑基期不应再出现");
+                    Assert.That(f.Encounters.Pending.maxRealmOrder, Is.Not.EqualTo(1));
                 }
                 f.Encounters.Consume();
                 f.Encounters.Tick(f.Encounters.ManualCooldownSeconds);
@@ -329,6 +330,66 @@ namespace Game.Framework.Tests
             Assert.That(f.Encounters.HasPending, Is.True);
             Assert.That(f.Encounters.IsUnlocked(f.Encounters.Pending), Is.True);
             Assert.That(f.Encounters.OfferGuaranteed(), Is.False, "已有待抉择时不再抛第二条");
+        }
+
+        [Test]
+        public void Chain_OnlyNextStepAvailable_AndNextOfferedOnAccept()
+        {
+            Fixture f = Create();
+            EncounterRow step1 = Row(f, "enc_chain_cave_1");
+            EncounterRow step2 = Row(f, "enc_chain_cave_2");
+            EncounterRow step3 = Row(f, "enc_chain_cave_3");
+
+            Assert.That(f.Encounters.IsUnlocked(step1), Is.True);
+            Assert.That(f.Encounters.IsUnlocked(step2), Is.False, "未完成第一步时第二步不可见");
+            Assert.That(f.Encounters.IsUnlocked(step3), Is.False);
+
+            Assert.That(f.Encounters.TryTrigger(step1.id), Is.True);
+            f.Encounters.OnAccepted();
+
+            Assert.That(f.Encounters.GetChainProgress("chain_cave"), Is.EqualTo(1));
+            Assert.That(f.Encounters.Pending, Is.Not.Null);
+            Assert.That(f.Encounters.Pending.id, Is.EqualTo(step2.id), "接受后立即抛下一环");
+            Assert.That(f.Encounters.IsUnlocked(step1), Is.False, "已完成的环退场");
+            Assert.That(f.Encounters.IsUnlocked(step2), Is.True);
+
+            f.Encounters.OnAccepted();
+            Assert.That(f.Encounters.GetChainProgress("chain_cave"), Is.EqualTo(2));
+            Assert.That(f.Encounters.Pending.id, Is.EqualTo(step3.id));
+
+            f.Encounters.OnAccepted();
+            Assert.That(f.Encounters.GetChainProgress("chain_cave"), Is.EqualTo(3));
+            Assert.That(f.Encounters.Pending, Is.Null, "最后一环后没有下一环");
+        }
+
+        [Test]
+        public void Chain_DeclineDoesNotAdvance()
+        {
+            Fixture f = Create();
+
+            Assert.That(f.Encounters.TryTrigger("enc_chain_cave_1"), Is.True);
+            f.Encounters.Consume(); // 拒绝
+
+            Assert.That(f.Encounters.GetChainProgress("chain_cave"), Is.Zero);
+            Assert.That(f.Encounters.HasPending, Is.False);
+            Assert.That(f.Encounters.IsUnlocked(Row(f, "enc_chain_cave_1")), Is.True);
+            Assert.That(f.Encounters.IsUnlocked(Row(f, "enc_chain_cave_2")), Is.False);
+        }
+
+        [Test]
+        public void Chain_ProgressPersistsInRunData_AndAscensionClears()
+        {
+            Fixture f = Create();
+
+            Assert.That(f.Encounters.TryTrigger("enc_chain_cave_1"), Is.True);
+            f.Encounters.OnAccepted();
+
+            Assert.That(f.Save.run.encounterChainProgress, Is.Not.Null);
+            Assert.That(f.Encounters.GetChainProgress("chain_cave"), Is.EqualTo(1));
+
+            f.Encounters.ResetForAscension();
+            Assert.That(f.Encounters.GetChainProgress("chain_cave"), Is.Zero);
+            Assert.That(f.Save.run.encounterChainProgress.Count, Is.Zero);
         }
     }
 
@@ -519,6 +580,105 @@ namespace Game.Framework.Tests
 
             Assert.That(session.Encounters.HasPending, Is.False);
             Assert.That(session.Encounters.HasPendingOptions, Is.False);
+        }
+
+        [Test]
+        public void RiskOption_Success_GrantsReward()
+        {
+            var session = NewSession();
+            session.Configs.Settings.autoSubLevelMaxOrder = 0; // 关闭自动进阶，精确校验奖励
+            session.Realms.SetRealm("realm_03");
+            session.Realms.SetSubLevel(session.Realms.SubLevelCount);
+            session.RebuildStats();
+            session.RandomSource = () => 0.0; // 必成功
+
+            BigNumber before = session.Currencies.Get(CurrencyIds.Cultivation);
+            double expected = session.Stats.CultivationPerSec.ToDouble() * 3600;
+
+            Assert.That(session.TryTriggerEncounter("enc_risk_heartdemon"), Is.True);
+            Assert.That(session.AcceptEncounterOption("opt_heart_face"), Is.True);
+
+            Assert.That(session.LastEncounterOptionWasRisky, Is.True);
+            Assert.That(session.LastEncounterOptionSucceeded, Is.True);
+            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(),
+                Is.EqualTo(before.ToDouble() + expected).Within(1e-6));
+        }
+
+        [Test]
+        public void RiskOption_Failure_AppliesPenalty()
+        {
+            var session = NewSession();
+            session.Configs.Settings.autoSubLevelMaxOrder = 0; // 关闭自动进阶，精确校验惩罚
+            session.Realms.SetRealm("realm_03");
+            session.Realms.SetSubLevel(session.Realms.SubLevelCount);
+            session.RebuildStats();
+            session.RandomSource = () => 1.0; // 必失败
+
+            session.Currencies.Set(CurrencyIds.Cultivation, new BigNumber(100000));
+            double penalty = session.Stats.CultivationPerSec.ToDouble() * 1800;
+
+            Assert.That(session.TryTriggerEncounter("enc_risk_heartdemon"), Is.True);
+            Assert.That(session.AcceptEncounterOption("opt_heart_face"), Is.True);
+
+            Assert.That(session.LastEncounterOptionSucceeded, Is.False);
+            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(),
+                Is.EqualTo(100000 - penalty).Within(1e-6));
+        }
+
+        [Test]
+        public void CombatOption_Victory_GrantsReward()
+        {
+            var session = NewSession();
+            session.Realms.SetRealm("realm_04");
+            session.Realms.SetSubLevel(session.Realms.SubLevelCount);
+            session.RebuildStats();
+
+            BigNumber before = session.Currencies.Get(CurrencyIds.SpiritStone);
+            double expected = session.Stats.SpiritStonePerSec.ToDouble() * 1800;
+
+            Assert.That(session.TryTriggerEncounter("enc_combat_beast"), Is.True);
+            Assert.That(session.AcceptEncounterOption("opt_beast_fight"), Is.True);
+
+            Assert.That(session.LastEncounterOptionWasRisky, Is.True);
+            Assert.That(session.LastEncounterOptionSucceeded, Is.True);
+            Assert.That(session.LastEncounterCombatOutcome.HasValue, Is.True);
+            Assert.That(session.LastEncounterCombatOutcome.Value.Victory, Is.True);
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
+                Is.EqualTo(before.ToDouble() + expected).Within(1e-6));
+        }
+
+        [Test]
+        public void CombatOption_Defeat_AppliesPenalty()
+        {
+            var session = NewSession();
+            session.Realms.SetRealm("realm_04");
+            session.Realms.SetSubLevel(session.Realms.SubLevelCount);
+            session.RebuildStats();
+
+            session.Currencies.Set(CurrencyIds.SpiritStone, new BigNumber(1000));
+
+            // opt_rival_fight：消耗 500，ratio 1.15 → 零投资玩家 TTK 51.75s > 45s，必败
+            Assert.That(session.TryTriggerEncounter("enc_combat_rival"), Is.True);
+            Assert.That(session.AcceptEncounterOption("opt_rival_fight"), Is.True);
+
+            Assert.That(session.LastEncounterOptionSucceeded, Is.False);
+            Assert.That(session.LastEncounterCombatOutcome.HasValue, Is.True);
+            Assert.That(session.LastEncounterCombatOutcome.Value.Victory, Is.False);
+            // 1000 - 500 代价 - 900s×0.5 罚金 = 50
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(50).Within(1e-6));
+        }
+
+        [Test]
+        public void MerchantOption_BuysItemWithCost()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, new BigNumber(400));
+
+            Assert.That(session.TryTriggerEncounter("enc_merchant_wander"), Is.True);
+            Assert.That(session.AcceptEncounterOption("opt_merchant_pill"), Is.True);
+
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(100).Within(1e-6));
+            Assert.That(session.Inventory.Get("pill_juqi"), Is.EqualTo(1));
         }
     }
 

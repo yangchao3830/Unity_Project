@@ -60,5 +60,25 @@ namespace Game.Data
 
         /// <summary>动态奖励的时间当量（秒）：&gt;0 时按当前秒产 × 秒数发奖。</summary>
         public double rewardTimeSeconds;
+
+        // ---------------- 风险 / 战斗 ----------------
+
+        /// <summary>
+        /// 成功率（0~1）：0 或 ≥1 = 不判定（必定成功，旧行为）；(0,1) 之间才掷骰，
+        /// 失败不发收益、改扣 failPenalty。kind=Combat 时忽略此值（胜负由战力结算）。
+        /// </summary>
+        public double successChance;
+
+        /// <summary>失败文案（空 = 用默认「付出未能收回」）。</summary>
+        public string failDesc;
+
+        /// <summary>失败惩罚的资源 ID（空 = 只损失已付代价，无额外惩罚）。</summary>
+        public string failPenaltyId;
+
+        /// <summary>失败惩罚固定数量（failPenaltyTimeSeconds &gt; 0 时被忽略）。</summary>
+        public double failPenaltyCount;
+
+        /// <summary>失败惩罚的动态时间当量（秒）：&gt;0 时按当前秒产 × 秒数扣罚。</summary>
+        public double failPenaltyTimeSeconds;
     }
 }

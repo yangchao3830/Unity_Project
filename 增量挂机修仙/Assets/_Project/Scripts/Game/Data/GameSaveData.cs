@@ -140,6 +140,9 @@ namespace Game.Data
         /// <summary>日常任务：跨天重置的计数与领取记录。</summary>
         public QuestDailyState quests = new QuestDailyState();
 
+        /// <summary>奇遇事件链进度：chainId → 已完成的最大 chainStep（飞升清零；老档缺字段按空列表处理）。</summary>
+        public List<CounterEntry> encounterChainProgress = new List<CounterEntry>();
+
         /// <summary>[遗留迁移字段] T2 曾把法宝实例放 run 区（飞升清空）；2026-12-04 拍板改为 meta 层保留，
         /// EnsureArtifactSlots 会把这里的实例一次性搬去 meta.artifactInstances。勿再写入本字段。</summary>
         public List<ArtifactInstanceSave> artifactInstances = new List<ArtifactInstanceSave>();

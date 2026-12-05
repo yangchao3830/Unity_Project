@@ -20,6 +20,9 @@ namespace Game.Data
         /// <summary>5 已废弃（原法宝碎片奖励），保留空洞避免历史配置错位。</summary>
         /// <summary>给功法（直接获得本体，自动装备空槽）。</summary>
         public const int Skill = 6;
+
+        /// <summary>战斗奇遇：按当前战力生成强敌并结算胜负（仅选项使用）。</summary>
+        public const int Combat = 7;
     }
 
     /// <summary>
@@ -108,5 +111,17 @@ namespace Game.Data
 
         /// <summary>稀有度（1 凡 / 2 上 / 3 珍 / 4 仙；0 视为凡品）。只影响展示与保底。</summary>
         public int rarity;
+
+        /// <summary>事件链 ID（空 = 独立奇遇）。同链按 chainStep 依次解锁。</summary>
+        public string chainId;
+
+        /// <summary>事件链显示名（如「古洞遗府」）。空 = 无链。</summary>
+        public string chainName;
+
+        /// <summary>链内第几步（1 起；0 = 不在链内）。只有「上一步已完成」的这一环会进池/显示。</summary>
+        public int chainStep;
+
+        /// <summary>链总步数（展示「1/3」用；0 = 不在链内）。</summary>
+        public int chainTotal;
     }
 }

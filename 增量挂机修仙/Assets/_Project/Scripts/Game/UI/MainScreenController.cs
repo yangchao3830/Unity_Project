@@ -1130,7 +1130,7 @@ namespace Game.UI
                     Name = unlocked ? EncounterRarity.Stars(target.rarity) + target.name : "？？？",
                     Extra = state,
                     Desc = unlocked
-                        ? target.desc
+                        ? DescribeEncounterDesc(target)
                         : $"境界达到第 {target.minRealmOrder} 重后开启",
                     Cost = unlocked
                         ? (hasOptions ? DescribeEncounterOptions(target) : DescribeEncounterEffect(target))
@@ -1142,6 +1142,14 @@ namespace Game.UI
             }
 
             return rows;
+        }
+
+        /// <summary>Encounter description with an event-chain prefix (chain name + step/total).</summary>
+        string DescribeEncounterDesc(EncounterRow row)
+        {
+            if (row == null) return string.Empty;
+            if (string.IsNullOrEmpty(row.chainName)) return row.desc;
+            return "【" + row.chainName + " " + row.chainStep + "/" + row.chainTotal + "】" + row.desc;
         }
 
         /// <summary>Summary of a multi-option encounter for the panel (the popup lists options one by one; the panel shows a one-line overview).</summary>
@@ -1179,6 +1187,8 @@ namespace Game.UI
                     return "获得物品：" + ItemName(row.rewardId) + " ×" + row.rewardCount.ToString("0");
                 case EncounterKinds.Skill:
                     return "习得功法：" + SkillName(row.rewardId);
+                case EncounterKinds.Combat:
+                    return "迎战强敌";
                 default:
                     return string.Empty;
             }
@@ -1250,7 +1260,7 @@ namespace Game.UI
 
             ShowDialog(
                 "★ " + row.name + " ★",
-                row.desc + "\n" + DescribeEncounterEffect(row),
+                DescribeEncounterDesc(row) + "\n" + DescribeEncounterEffect(row),
                 "接受机缘", () => { _session.AcceptEncounter(); RefreshAll(); },
                 "稍后再说", () => { _session.DeclineEncounter(); RefreshAll(); },
                 autoAcceptSeconds: 10f);
@@ -1263,7 +1273,7 @@ namespace Game.UI
         void ShowOptionEncounter(EncounterRow row, List<EncounterOptionRow> options)
         {
             var buttons = new List<EncounterOptionRow>(2);
-            var message = new System.Text.StringBuilder(row.desc);
+            var message = new System.Text.StringBuilder(DescribeEncounterDesc(row));
 
             foreach (EncounterOptionRow option in options)
             {
@@ -1281,6 +1291,26 @@ namespace Game.UI
                     if (!cost.IsZero)
                         message.Append("（消耗 ").Append(CurrencyName(option.costId))
                             .Append(' ').Append(NumberFormatter.Format(cost.Rounded(), 0)).Append('）');
+                }
+
+                if (option.successChance > 0 && option.successChance < 1)
+                {
+                    message.Append("（成功率 ").Append((option.successChance * 100).ToString("0")).Append("%）");
+                }
+                else if (option.kind == EncounterKinds.Combat)
+                {
+                    BattleOutcome preview = _session.PreviewEncounterCombat(option);
+                    message.Append("（").Append(preview.GetChanceHint()).Append("）");
+                }
+
+                if (!string.IsNullOrEmpty(option.failPenaltyId))
+                {
+                    BigNumber penalty = option.failPenaltyTimeSeconds > 0
+                        ? _session.GetPerSecRate(option.failPenaltyId) * new BigNumber(option.failPenaltyTimeSeconds)
+                        : new BigNumber(option.failPenaltyCount);
+                    if (!penalty.IsZero)
+                        message.Append("；失败损失 ").Append(CurrencyName(option.failPenaltyId))
+                            .Append(' ').Append(NumberFormatter.Format(penalty.Rounded(), 0));
                 }
             }
 
@@ -1309,7 +1339,37 @@ namespace Game.UI
                 return;
             }
 
+            if (_session.LastEncounterOptionWasRisky)
+                ShowEncounterOptionResult(option);
+
             RefreshAll();
+        }
+
+        /// <summary>Outcome popup for a risk/combat option: success or failure, with combat TTK when applicable.</summary>
+        void ShowEncounterOptionResult(EncounterOptionRow option)
+        {
+            bool success = _session.LastEncounterOptionSucceeded;
+            string title = success ? "机缘已成" : "机缘未成";
+            BattleOutcome? outcome = _session.LastEncounterCombatOutcome;
+
+            string body;
+            if (outcome.HasValue)
+            {
+                BattleOutcome battle = outcome.Value;
+                body = success
+                    ? "你击败了「" + option.label + "」。\n击杀用时 " + battle.TimeToKill.ToString("0.0")
+                      + " 秒（限时 " + battle.TimeLimit.ToString("0") + " 秒）"
+                    : "你不敌「" + option.label + "」。\n"
+                      + (string.IsNullOrEmpty(option.failDesc) ? "你负伤退走。" : option.failDesc);
+            }
+            else
+            {
+                body = success
+                    ? "道心通明，机缘已成。"
+                    : (string.IsNullOrEmpty(option.failDesc) ? "付出未能收回。" : option.failDesc);
+            }
+
+            ShowDialog(title, body, "确定", null);
         }
 
         // ---------------- Settings ----------------
