@@ -17,7 +17,8 @@ namespace Game.UI
     /// market-inv-pane is a sibling node in the panel shell with its own scroll and icon grid;
     /// each tab shows the matching owned items; the exchange tab hides the inventory pane.
     /// Clicking an icon opens an info box (name / tier / count / effect + sell button).
-    /// Artifacts and skills are sellable: artifact = 30% of tier price (equipped instances protected, sold by uid),
+    /// Artifact inventory lists every instance separately (random affixes differ, so same-name pieces never stack);
+    /// artifacts and skills are sellable: artifact = 30% of tier price (equipped instances protected, sold by uid),
     /// skill = 80% of total upgrade cost (purchase price is sunk, which prevents arbitrage).
     /// </summary>
     public sealed class MarketPanel : UIPanel
@@ -41,6 +42,8 @@ namespace Game.UI
         // Inventory item detail overlay (matches skill-detail styling; not a DialogPanel message box).
         MarketEntryKind _detailKind;
         string _detailId;
+        /// <summary>Artifact detail target: the concrete instance uid (same-name pieces have different affixes).</summary>
+        long _detailArtifactUid;
         VisualElement _detailOverlay;
         bool _sellArmed;
         IVisualElementScheduledItem _sellArmReset;
@@ -447,20 +450,26 @@ namespace Game.UI
             if (!any) _invScroll.Add(MakeHint("背包里还没有丹药。"));
         }
 
+        /// <summary>
+        /// One tile per artifact instance: affixes are rolled per piece, so same-name artifacts never merge into a ×N stack.
+        /// The badge shows the equip mark or the affix count instead of a quantity.
+        /// </summary>
         void BuildArtifactTiles(VisualElement grid)
         {
             bool any = false;
-            foreach (ArtifactRow artifact in _session.Configs.Artifacts.Rows)
+            foreach (ArtifactInstanceSave inst in _session.GetArtifactInventory())
             {
-                int count = 0;
-                foreach (ArtifactInstanceSave inst in _session.Save.meta.artifactInstances)
-                {
-                    if (inst != null && inst.id == artifact.id) count++;
-                }
-                if (count <= 0) continue;
+                if (inst == null || !_session.Configs.Artifacts.TryGet(inst.id, out ArtifactRow artifact)) continue;
+
                 any = true;
-                AddTile(grid, "market-icon-" + artifact.id, "×" + count, Math.Clamp(artifact.qualityTier, 1, 4),
-                    () => OpenItemDetail(MarketEntryKind.Artifact, artifact.id));
+                int affixCount = inst.affixes != null ? inst.affixes.Count : 0;
+                string badge = _session.IsArtifactEquipped(inst.uid)
+                    ? "阵"
+                    : affixCount > 0 ? "词" + affixCount : null;
+
+                long uid = inst.uid;
+                AddTile(grid, "market-icon-" + artifact.id, badge, Math.Clamp(artifact.qualityTier, 1, 4),
+                    () => OpenItemDetail(MarketEntryKind.Artifact, artifact.id, uid));
             }
             if (!any) _invScroll.Add(MakeHint("尚未收集法宝：去秘境挑战 Boss，或在货架购买成品。"));
         }
@@ -489,10 +498,11 @@ namespace Game.UI
         // ---------------- Inventory info overlay (skill-detail styling; not a DialogPanel message box) ----------------
 
         /// <summary>Open the item overlay: header icon + name / tier, effect description in the middle, sell (two-step) / close at bottom right.</summary>
-        void OpenItemDetail(MarketEntryKind kind, string itemId)
+        void OpenItemDetail(MarketEntryKind kind, string itemId, long artifactUid = 0)
         {
             _detailKind = kind;
             _detailId = itemId;
+            _detailArtifactUid = artifactUid;
             _sellArmed = false;
             RefreshDetail();
         }
@@ -500,6 +510,7 @@ namespace Game.UI
         void CloseDetail()
         {
             _detailId = null;
+            _detailArtifactUid = 0;
             _sellArmed = false;
             _sellArmReset?.Pause();
             _sellArmReset = null;
@@ -704,48 +715,61 @@ namespace Game.UI
             _detailUseButton.SetEnabled(owned && cooldown <= 0);
         }
 
+        /// <summary>
+        /// Detail of one concrete artifact instance (not the template): shows that piece's affix rolls and sells only that uid.
+        /// Same-name artifacts are never aggregated because their random affixes differ.
+        /// </summary>
         VisualElement BuildArtifactDetail()
         {
-            if (!_session.Configs.Artifacts.TryGet(_detailId, out ArtifactRow artifact)) return null;
+            ArtifactInstanceSave inst = _session.GetArtifactInstance(_detailArtifactUid);
+            if (inst == null || string.IsNullOrEmpty(inst.id) ||
+                !_session.Configs.Artifacts.TryGet(inst.id, out ArtifactRow artifact)) return null;
 
             int tier = Math.Clamp(artifact.qualityTier, 1, 4);
-            int count = 0;
-            int affixes = 0;
-            foreach (ArtifactInstanceSave inst in _session.Save.meta.artifactInstances)
-            {
-                if (inst == null || inst.id != artifact.id) continue;
-                count++;
-                if (inst.affixes != null && inst.affixes.Count > affixes) affixes = inst.affixes.Count;
-            }
-
-            int sellable = _session.Market.GetSellableArtifactCount(artifact.id);
-            int equipped = count - sellable;
+            int equipSlot = _session.GetArtifactEquipSlot(inst.uid);
+            bool equipped = equipSlot >= 0;
+            int affixCount = inst.affixes != null ? inst.affixes.Count : 0;
             BigNumber sellValue = _session.Market.GetArtifactSellValue(artifact.id);
 
             VisualElement body, actions;
             var overlay = BuildDetailShell("market-icon-" + artifact.id, tier,
                 $"{artifact.name} · {SkillLoadoutSystem.QualityNames[tier]}",
-                $"持有 ×{count} · 可卖 {sellable}" + (equipped > 0 ? $" · 上阵 {equipped} 件" : string.Empty),
+                equipped
+                    ? $"已上阵第 {equipSlot + 1} 位 · 词条 {affixCount} 条"
+                    : $"库中单件 · 词条 {affixCount} 条",
                 out body, out actions);
 
             var statLine = new Label(
-                $"加成：主属性 {StatIds.DisplayName(artifact.mainStatId)}\n" +
-                (affixes > 0 ? $"最佳词条 {affixes} 条（融合可增加词条，同词条不叠加）" : "暂无词条"));
+                $"加成：主属性 {StatIds.DisplayName(artifact.mainStatId)} {ArtifactMainValueText(artifact)}");
             statLine.AddToClassList("skill-detail-line");
             body.Add(statLine);
 
-            var note = new Label("说明：卖出回收品级定价的 30%（每件单独结算）；上阵中的法宝不可卖出；卖出后图鉴「曾拥有」保留，收集进度不回退。");
+            if (affixCount > 0)
+            {
+                foreach (ArtifactAffixSave affix in inst.affixes)
+                {
+                    if (affix == null || string.IsNullOrEmpty(affix.statId)) continue;
+                    var line = new Label("· " + ArtifactAffixText(affix));
+                    line.AddToClassList("skill-detail-line");
+                    body.Add(line);
+                }
+            }
+            else
+            {
+                var empty = new Label("· 暂无随机词条（可作融合素材吸附词条）");
+                empty.AddToClassList("skill-detail-line");
+                body.Add(empty);
+            }
+
+            var note = new Label("说明：同名法宝按件独立存放，词条各自随机、不叠加；卖出只结算这一件，回收品级定价的 30%；上阵中的法宝不可卖出。");
             note.AddToClassList("skill-detail-note");
             body.Add(note);
 
+            long uid = inst.uid;
             BuildDetailActions(actions,
-                sellable > 0 ? $"出售 ◇{NumberFormatter.Format(sellValue, 0)}" : null,
-                () => _session.Market.GetSellableArtifactCount(artifact.id) > 0,
-                () =>
-                {
-                    long uid = FirstSellableArtifactUid(artifact.id);
-                    return uid > 0 && _session.Market.TrySellArtifact(uid);
-                });
+                equipped ? null : $"出售 ◇{NumberFormatter.Format(sellValue, 0)}",
+                () => _session.GetArtifactInstance(uid) != null && !_session.IsArtifactEquipped(uid),
+                () => _session.Market.TrySellArtifact(uid));
             return overlay;
         }
 
@@ -807,16 +831,37 @@ namespace Game.UI
             return overlay;
         }
 
-        long FirstSellableArtifactUid(string templateId)
+        static bool IsCritStat(string statId)
+            => statId == StatIds.CultivationCritMultiplier || statId == StatIds.SpiritStoneCritMultiplier;
+
+        static string ArtifactMainValueText(ArtifactRow row)
+            => IsCritStat(row.mainStatId)
+                ? "+" + row.mainCrit.ToString("0.##")
+                : "+" + row.mainPercent.ToString("0.#") + "%";
+
+        /// <summary>Affix line: stat name + rolled value + tier name, matching the artifact panel's wording.</summary>
+        string ArtifactAffixText(ArtifactAffixSave affix)
         {
-            foreach (ArtifactInstanceSave inst in _session.Save.meta.artifactInstances)
+            AffixTierRow tierRow = FindAffixTier(affix.tier);
+            string value = "?";
+            if (tierRow != null)
             {
-                if (inst == null || inst.id != templateId) continue;
-                if (_session.Save.run.equippedArtifactIds != null &&
-                    _session.Save.run.equippedArtifactIds.Contains(inst.uid.ToString())) continue;
-                return inst.uid;
+                value = IsCritStat(affix.statId)
+                    ? "+" + tierRow.critBonus.ToString("0.##")
+                    : "+" + tierRow.percentBonus.ToString("0.#") + "%";
             }
-            return 0;
+            string tierName = tierRow != null && !string.IsNullOrEmpty(tierRow.name) ? tierRow.name : "普通";
+            return $"{StatIds.DisplayName(affix.statId)}  {value}    {tierName}";
+        }
+
+        AffixTierRow FindAffixTier(int tier)
+        {
+            if (_session.Configs.ArtifactAffixTiers == null) return null;
+            foreach (AffixTierRow row in _session.Configs.ArtifactAffixTiers.Rows)
+            {
+                if (row != null && row.tier == tier) return row;
+            }
+            return null;
         }
 
         // ---------------- Exchange tab ----------------
