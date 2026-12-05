@@ -620,7 +620,7 @@ namespace Game.UI
             BigNumber reward = _session.ComputeAscensionReward();
             ShowDialog(
                 "确认飞升？",
-                $"将重置本轮：\n境界回到起点、修为清零、功法/法宝/建筑等级清零\n\n" +
+                $"将重置本轮：\n境界回到起点、修为清零、功法/洞府等级清零、已获取法宝与法宝图鉴清除\n\n" +
                 $"可获得天赋点：+{NumberFormatter.Format(reward, 0)}\n" +
                 $"灵石保留 10%\n天赋与飞升次数永久保留",
                 "确认飞升", DoAscend,
@@ -854,7 +854,7 @@ namespace Game.UI
         string BuildCodexSummary(int tab)
         {
             if (tab == 0) return "抵达过的境界自动收录 · 点境界名随时回来查看";
-            if (tab == 1) return "本命法宝升星 / 秘境掉落即收录 · 飞升后图鉴不回退";
+            if (tab == 1) return "秘境 / 坊市 / 任务 / 奇遇获取即收录 · 飞升后法宝图鉴清空，需重新收集";
             return "击败过的 Boss 自动收录 · 镇妖塔层主按层生成，不占图鉴位";
         }
 

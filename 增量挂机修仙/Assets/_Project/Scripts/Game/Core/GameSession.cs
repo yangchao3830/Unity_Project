@@ -1690,7 +1690,8 @@ namespace Game.Core
         /// <summary>
         /// Perform ascension:
         /// - keep: talents, ascension count, 10% of spirit stones;
-        /// - reset: realm back to the start, cultivation to 0, skill / artifact / building levels to 0 (artifacts return to base form);
+        /// - reset: realm back to the start, cultivation to 0, skill / building levels to 0, and the whole artifact acquisition
+        ///   (inventory instances + affixes, codex collection, drop pity progress, equip slots) is cleared;
         ///   daily quests, encounters, secret realm and tower progress are cleared. Achievements and weeklies are kept (meta layer).
         /// </summary>
         public AscensionResult Ascend()
@@ -1716,10 +1717,16 @@ namespace Game.Core
             Inventory.Clear();
             SkillLoadout.ResetForAscension();
 
-            // Ascension keeps artifact instances and affixes (meta layer, decided 2026-12-04); the three equip slots return to empty.
+            // 飞升重置「获取法宝」（2026-12-05 拍板，取代 12-04 的库存保留）：库存实例（连词条 / 融合幸运值）、
+            // 图鉴收录、秘境掉落垫刀进度全部清除，装备位回到空槽；成就里的「法宝件数」是峰值指标，不会因此回退。
             Save.EnsureArtifactSlots();
             for (int i = 0; i < Save.run.equippedArtifactIds.Count; i++)
                 Save.run.equippedArtifactIds[i] = string.Empty;
+            Save.meta.artifactInstances?.Clear();
+            Save.meta.seenArtifacts?.Clear();
+            Save.meta.artifactDropProgress?.Clear();
+            LastArtifactDrop = null;
+            LastArtifactInstance = null;
 
             Save.run.pillCooldowns.Clear();
             Secrets.ResetForAscension(DateTime.UtcNow.Ticks);
