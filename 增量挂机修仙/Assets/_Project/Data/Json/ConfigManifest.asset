@@ -30,3 +30,4 @@ MonoBehaviour:
   ascensionCodex: {fileID: 4900000, guid: 19e4d090888cd5e40b4699379099027f, type: 3}
   artifactAffixTier: {fileID: 4900000, guid: 74b1cc693fdeba044bce3fefaaf2f9c9, type: 3}
   artifactDecomposeRule: {fileID: 4900000, guid: 835d1c1dd4c5c2c4cba3049433dc2686, type: 3}
+  artifactFuseRate: {fileID: 4900000, guid: 96dc7e60a590e924b9c17f0ad88bfeb0, type: 3}

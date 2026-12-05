@@ -1034,47 +1034,102 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// Fuse (design §4): the material artifact's affixes move one by one into empty affix slots of the main artifact, keeping tier and value;
-        /// an affix whose statId already exists on the main artifact cannot move (it is lost with the material); the material is consumed entirely.
-        /// Fusion costs no currency. Fails with no change when main == material or when all affix slots are full.
+        /// 预览一次融合（设计 §4）：逐条给出处置与附生率；主法宝槽满时返回可选的换属性来源 / 目标。
+        /// 与执行共用同一份判定，杜绝「预览数字和实际骰子不一致」。
         /// </summary>
-        public bool TryFuseArtifact(long mainUid, long materialUid)
+        public ArtifactFusePlan PreviewFuseArtifact(long mainUid, long materialUid,
+            string swapSourceStatId = null, string swapTargetStatId = null)
         {
-            if (mainUid == materialUid) return false;
+            ArtifactInstanceSave main = FindArtifactInstance(mainUid);
+            ArtifactInstanceSave material = FindArtifactInstance(materialUid);
+            if (main == null || material == null || mainUid == materialUid) return new ArtifactFusePlan();
+            if (string.IsNullOrEmpty(main.id) || !Configs.Artifacts.TryGet(main.id, out ArtifactRow mainRow)) return new ArtifactFusePlan();
+            if (string.IsNullOrEmpty(material.id) || !Configs.Artifacts.TryGet(material.id, out ArtifactRow materialRow)) return new ArtifactFusePlan();
+
+            return ArtifactFusionResolver.Resolve(main, mainRow, material, materialRow,
+                Configs.ArtifactFuseRates, swapSourceStatId, swapTargetStatId);
+        }
+
+        /// <summary>
+        /// 融合（设计 §4.2~§4.4）：素材每条词条独立掷骰；只要存在可判定词条，素材就整件消耗。
+        /// 同属性只升不降；槽满时可用素材的不同属性词条替换玩家指定的一条主法宝词条（允许降档）。
+        /// 任一条成功 → 主法宝幸运值清零；全部失败 → 幸运值 +保底值 × 判定条数。
+        /// 零可判定词条时拒绝且不消耗素材（修复旧实现会白吃素材的漏洞）。
+        /// </summary>
+        public ArtifactFuseResult FuseArtifact(long mainUid, long materialUid,
+            string swapSourceStatId = null, string swapTargetStatId = null)
+        {
+            var result = new ArtifactFuseResult();
+            if (mainUid == materialUid) { result.reason = "主法宝与素材不能是同一件"; return result; }
 
             ArtifactInstanceSave main = FindArtifactInstance(mainUid);
             ArtifactInstanceSave material = FindArtifactInstance(materialUid);
-            if (main == null || material == null) return false;
-            if (IsArtifactEquipped(materialUid)) return false; // 上阵件不作素材（消耗会顺带清空装备位）
-            if (string.IsNullOrEmpty(main.id) || !Configs.Artifacts.TryGet(main.id, out ArtifactRow mainRow)) return false;
+            if (main == null || material == null) { result.reason = "法宝不存在"; return result; }
+            if (IsArtifactEquipped(materialUid)) { result.reason = "上阵法宝不能作素材"; return result; }
+            if (string.IsNullOrEmpty(main.id) || !Configs.Artifacts.TryGet(main.id, out ArtifactRow mainRow)) { result.reason = "主法宝配置缺失"; return result; }
+            if (string.IsNullOrEmpty(material.id) || !Configs.Artifacts.TryGet(material.id, out ArtifactRow materialRow)) { result.reason = "素材配置缺失"; return result; }
 
-            int slots = ArtifactAffixGenerator.SlotCount(mainRow.qualityTier);
-            int used = main.affixes != null ? main.affixes.Count : 0;
-            if (used >= slots) return false; // 词条槽已满
+            if (main.affixes == null) main.affixes = new List<ArtifactAffixSave>();
 
-            int free = slots - used;
-            if (material.affixes != null)
+            ArtifactFusePlan plan = ArtifactFusionResolver.Resolve(main, mainRow, material, materialRow,
+                Configs.ArtifactFuseRates, swapSourceStatId, swapTargetStatId);
+            result.plan = plan;
+            result.luckAtStart = plan.luckAtStart;
+            if (plan.rolls.Count == 0)
             {
-                foreach (ArtifactAffixSave affix in material.affixes)
-                {
-                    if (affix == null || string.IsNullOrEmpty(affix.statId) || free <= 0) continue;
-
-                    bool duplicated = false;
-                    foreach (ArtifactAffixSave existing in main.affixes)
-                    {
-                        if (existing != null && existing.statId == affix.statId) { duplicated = true; break; }
-                    }
-                    if (duplicated) continue; // 同词条不叠加：随素材一起消失
-
-                    main.affixes.Add(new ArtifactAffixSave { statId = affix.statId, tier = affix.tier });
-                    free--;
-                }
+                result.reason = "没有可附生的词条";
+                result.luckAfter = main.fuseLuck;
+                return result;
             }
+
+            int success = 0;
+            foreach (ArtifactFuseRoll roll in plan.rolls)
+            {
+                bool hit = RandomSource() * 100.0 < roll.ratePercent;
+                roll.success = hit;
+                if (!hit) continue;
+
+                success++;
+                ApplyFuseRoll(main, roll);
+            }
+
+            int pity = Math.Max(0, Configs.Settings.artifactFusePityPercent);
+            if (success > 0)
+                main.fuseLuck = 0;
+            else
+                main.fuseLuck = Math.Min(100, main.fuseLuck + pity * plan.rolls.Count);
+
+            result.luckAfter = main.fuseLuck;
+            result.successCount = success;
+            result.failCount = plan.rolls.Count - success;
+            result.ok = true;
 
             ConsumeArtifactInstance(materialUid);
             RebuildStats();
-            return true;
+            return result;
         }
+
+        /// <summary>应用一条成功的判定：进空槽 / 升档 / 替换换属性目标。</summary>
+        void ApplyFuseRoll(ArtifactInstanceSave main, ArtifactFuseRoll roll)
+        {
+            switch (roll.kind)
+            {
+                case ArtifactFuseKind.New:
+                    main.affixes.Add(new ArtifactAffixSave { statId = roll.statId, tier = roll.tier });
+                    break;
+                case ArtifactFuseKind.Upgrade:
+                    if (roll.targetIndex >= 0 && roll.targetIndex < main.affixes.Count && main.affixes[roll.targetIndex] != null)
+                        main.affixes[roll.targetIndex].tier = roll.tier;
+                    break;
+                case ArtifactFuseKind.Swap:
+                    if (roll.targetIndex >= 0 && roll.targetIndex < main.affixes.Count)
+                        main.affixes[roll.targetIndex] = new ArtifactAffixSave { statId = roll.statId, tier = roll.tier };
+                    break;
+            }
+        }
+
+        /// <summary>兼容旧调用点 / 旧测试：等价于无换属性的融合是否成功。</summary>
+        public bool TryFuseArtifact(long mainUid, long materialUid) => FuseArtifact(mainUid, materialUid).ok;
 
         /// <summary>
         /// Salvage (design §9-6): unequipped inventory artifacts convert to spirit stones by tier; the instance and all its affixes are consumed.

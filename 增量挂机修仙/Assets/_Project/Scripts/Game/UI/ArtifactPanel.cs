@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using Game.Core;
 using Game.Data;
 using Game.Framework.Numbers;
@@ -13,7 +14,8 @@ namespace Game.UI
     /// Equipped slots stay fixed inside the drawer; inventory scrolls in its own ScrollView.
     /// Inventory lists owned instances only (meta.artifactInstances by uid); duplicates take separate cells.
     /// Click a cell to open details: main stat / affix tier (common white, rare green, perfect gold) / equip / unequip / fuse / salvage.
-    /// Fuse switches the overlay into material picking; TryFuseArtifact runs only after confirmation.
+    /// Fuse switches the overlay into material picking; each affix rolls independently (ArtifactFuseRate) and FuseArtifact runs only after confirmation.
+    /// A full main artifact can swap one affix for a different-stat material affix chosen by the player.
     /// Refresh polls every frame: text-only updates when structure is unchanged; the overlay uses a signature to avoid rebuilding (which would split press and release across instances).
     /// </summary>
     public sealed class ArtifactPanel : UIPanel
@@ -29,6 +31,16 @@ namespace Game.UI
 
         /// <summary>True while the detail overlay is picking fuse material.</summary>
         bool _fusePicking;
+
+        /// <summary>True while the fuse overlay is choosing a swap pair (full main artifact).</summary>
+        bool _swapPicking;
+
+        /// <summary>Material instance whose swap pair is being chosen; 0 = none.</summary>
+        long _swapMaterialUid;
+
+        /// <summary>Selected swap source / target statIds; null = not selected.</summary>
+        string _swapSourceStatId;
+        string _swapTargetStatId;
 
         VisualElement _fixedZone;
         VisualElement _detailOverlay;
@@ -77,6 +89,7 @@ namespace Game.UI
             _root.style.display = DisplayStyle.Flex;
             _detailUid = 0;
             _fusePicking = false;
+            ResetSwapState();
             _inventorySignature = null;
             RebuildAll();
         }
@@ -86,6 +99,7 @@ namespace Game.UI
             _root.style.display = DisplayStyle.None;
             _detailUid = 0;
             _fusePicking = false;
+            ResetSwapState();
             _detailSignature = null;
             RemoveDetail();
         }
@@ -265,8 +279,18 @@ namespace Game.UI
         {
             _detailUid = uid;
             _fusePicking = false;
+            ResetSwapState();
             _detailSignature = null;
             RefreshDetail();
+        }
+
+        /// <summary>Clear the swap-pair selection (and leave swap mode).</summary>
+        void ResetSwapState()
+        {
+            _swapPicking = false;
+            _swapMaterialUid = 0;
+            _swapSourceStatId = null;
+            _swapTargetStatId = null;
         }
 
         void RefreshDetail()
@@ -290,13 +314,11 @@ namespace Game.UI
             int affixCount = inst.affixes != null ? inst.affixes.Count : 0;
             int slots = ArtifactAffixGenerator.SlotCount(row.qualityTier);
             int equipSlot = _session.GetArtifactEquipSlot(_detailUid);
-            string signature = $"{_detailUid}|{equipSlot}|{affixCount}|{slots}|{(_fusePicking ? 1 : 0)}";
+            string signature =
+                $"{_detailUid}|{equipSlot}|{affixCount}|{slots}|{inst.fuseLuck}|" +
+                $"{(_fusePicking ? 1 : 0)}|{(_swapPicking ? 1 : 0)}|{_swapMaterialUid}|{_swapSourceStatId}|{_swapTargetStatId}";
 
-            if (_detailOverlay != null && signature == _detailSignature)
-            {
-                RefreshDetailButtons(inst, row);
-                return;
-            }
+            if (_detailOverlay != null && signature == _detailSignature) return;
 
             // RemoveDetail also clears the signature, so assign it afterwards: otherwise every frame rebuilds the
             // overlay and a press/release pair lands on two different button instances, so Clickable never fires.
@@ -304,7 +326,22 @@ namespace Game.UI
             _detailSignature = signature;
             if (!IsVisible) return;
 
-            _detailOverlay = _fusePicking ? BuildFusePicker(inst, row) : BuildDetail(inst, row);
+            if (_swapPicking)
+            {
+                ArtifactInstanceSave material = _swapMaterialUid != 0 ? _session.GetArtifactInstance(_swapMaterialUid) : null;
+                ArtifactRow materialRow = ResolveRow(material);
+                if (materialRow != null)
+                {
+                    _detailOverlay = BuildSwapPicker(inst, row, material, materialRow);
+                }
+                else
+                {
+                    ResetSwapState();
+                }
+            }
+
+            if (_detailOverlay == null)
+                _detailOverlay = _fusePicking ? BuildFusePicker(inst, row) : BuildDetail(inst, row);
 
             // Mount inside the drawer (overlay-panel): mounting on the outer wrapper would cover the title bar and push buttons behind the bottom bar.
             var parent = _root.Q(className: "overlay-panel") ?? _root;
@@ -343,7 +380,8 @@ namespace Game.UI
             title.AddToClassList("artifact-detail-title");
             title.AddToClassList("artifact-quality-text-" + tier);
             var subtitle = new Label(
-                $"{StatIds.DisplayName(row.mainStatId)} · {(equipSlot >= 0 ? "上阵第 " + (equipSlot + 1) + " 位" : "库中")} · 词条 {used}/{slots}");
+                $"{StatIds.DisplayName(row.mainStatId)} · {(equipSlot >= 0 ? "上阵第 " + (equipSlot + 1) + " 位" : "库中")} · 词条 {used}/{slots}" +
+                (inst.fuseLuck > 0 ? $" · 幸运 +{inst.fuseLuck}%" : string.Empty));
             subtitle.AddToClassList("artifact-detail-subtitle");
             titleBox.Add(title);
             titleBox.Add(subtitle);
@@ -380,7 +418,7 @@ namespace Game.UI
 
             var note = new Label(equipSlot >= 0
                 ? "上阵生效中 · 卸下后属性立即失效；上阵件不可分解、不可作融合素材。"
-                : "未上阵不生效 · 可作融合素材或分解。融合：词条转移到主法宝，同属性不叠加，素材被消耗。");
+                : "未上阵不生效 · 可作融合素材或分解。融合：素材词条逐条按概率附生；同属性只升不降；槽满可换属性；素材整件消耗。");
             note.AddToClassList("artifact-detail-note");
             bodyContent.Add(note);
 
@@ -451,9 +489,9 @@ namespace Game.UI
             bool equipped = equipSlot >= 0;
             bool full = used >= slots;
 
-            var fuse = new Button { text = full ? "融合（槽满）" : "融合" };
+            var fuse = new Button { text = full ? "融合 / 换属性" : "融合" };
             fuse.AddToClassList("skill-action-button");
-            fuse.SetEnabled(!full && HasFusableMaterial(inst));
+            fuse.SetEnabled(HasFusableMaterial(inst));
             fuse.clicked += () =>
             {
                 _fusePicking = true;
@@ -480,32 +518,6 @@ namespace Game.UI
             actions.Add(close);
         }
 
-        /// <summary>Light refresh: when the signature is unchanged, update only button states without touching the tree.</summary>
-        void RefreshDetailButtons(ArtifactInstanceSave inst, ArtifactRow row)
-        {
-            if (_detailOverlay == null) return;
-
-            int tier = Math.Clamp(row.qualityTier, 1, 4);
-            int slots = ArtifactAffixGenerator.SlotCount(tier);
-            int used = inst.affixes != null ? inst.affixes.Count : 0;
-
-            foreach (var button in _detailOverlay.Query<Button>(className: "skill-action-button").ToList())
-            {
-                if (button.text.StartsWith("融合") && !button.text.Contains("槽满"))
-                {
-                    if (used >= slots)
-                    {
-                        button.text = "融合（槽满）";
-                        button.SetEnabled(false);
-                    }
-                    else
-                    {
-                        button.SetEnabled(HasFusableMaterial(inst));
-                    }
-                }
-            }
-        }
-
         // ---------------- Fuse material picking ----------------
 
         VisualElement BuildFusePicker(ArtifactInstanceSave main, ArtifactRow mainRow)
@@ -518,11 +530,12 @@ namespace Game.UI
             var overlay = new VisualElement { name = "artifact-detail" };
             overlay.AddToClassList("artifact-detail");
 
-            var head = new Label($"选择素材 · 主：{mainRow.name}（空槽 {free}）");
+            string luckText = main.fuseLuck > 0 ? $" · 幸运 +{main.fuseLuck}%" : "";
+            var head = new Label($"选择素材 · 主：{mainRow.name}（空槽 {free}{luckText}）");
             head.AddToClassList("artifact-detail-title");
             overlay.Add(head);
 
-            var hint = new Label("素材词条按「同属性不叠加」转移；素材整件消耗，融合不消耗货币。上阵件不可作素材。");
+            var hint = new Label("素材词条逐条按概率附生；同属性只升不降；槽满可换属性；素材整件消耗，融合不消耗货币。上阵件不可作素材。");
             hint.AddToClassList("artifact-detail-note");
             overlay.Add(hint);
 
@@ -540,7 +553,7 @@ namespace Game.UI
                 if (row == null) continue;
 
                 candidates++;
-                list.Add(BuildFuseRow(main, inst, row, free));
+                list.Add(BuildFuseRow(main, inst, row));
             }
 
             if (candidates == 0)
@@ -568,12 +581,14 @@ namespace Game.UI
             return overlay;
         }
 
-        VisualElement BuildFuseRow(ArtifactInstanceSave main, ArtifactInstanceSave material, ArtifactRow row, int free)
+        VisualElement BuildFuseRow(ArtifactInstanceSave main, ArtifactInstanceSave material, ArtifactRow row)
         {
-            int transferable = CountTransferable(main, material, free);
+            ArtifactFusePlan plan = _session.PreviewFuseArtifact(main.uid, material.uid);
+            bool canAct = plan.HasCandidate || plan.CanSwap;
+
             var button = new Button { name = "fuse-" + material.uid };
             button.AddToClassList("artifact-fuse-row");
-            button.SetEnabled(transferable > 0);
+            button.SetEnabled(canAct);
 
             var iconFrame = new VisualElement();
             iconFrame.AddToClassList("artifact-slot-frame");
@@ -587,53 +602,349 @@ namespace Game.UI
             var name = new Label($"{row.name} · {QualityName(row.qualityTier)}");
             name.AddToClassList("artifact-fuse-name");
             name.AddToClassList("artifact-quality-text-" + Math.Clamp(row.qualityTier, 1, 4));
-            int total = material.affixes != null ? material.affixes.Count : 0;
-            var detail = new Label(total == 0
-                ? "无词条 · 融合只会消耗素材"
-                : $"词条 {total} 条 · 预计转移 {transferable} 条");
-            detail.AddToClassList("artifact-fuse-sub");
             textBox.Add(name);
-            textBox.Add(detail);
+
+            foreach (ArtifactFuseRoll roll in plan.rolls) textBox.Add(FuseRollLine(roll));
+            foreach (ArtifactFuseRoll blocked in plan.blocked) textBox.Add(FuseBlockedLine(blocked));
+            foreach (ArtifactFuseRoll swap in plan.swapSources) textBox.Add(FuseSwapOfferLine(swap));
+
+            var summary = new Label(BuildPlanSummary(plan));
+            summary.AddToClassList("artifact-fuse-sub");
+            textBox.Add(summary);
+
             button.Add(textBox);
 
-            long materialUid = material.uid;
-            button.clicked += () => ConfirmFuse(main, material, row, transferable);
+            if (canAct)
+            {
+                button.clicked += () => OnFuseRowClicked(main, material, row, plan);
+            }
+
             return button;
         }
 
-        void ConfirmFuse(ArtifactInstanceSave main, ArtifactInstanceSave material, ArtifactRow materialRow, int transferable)
+        void OnFuseRowClicked(ArtifactInstanceSave main, ArtifactInstanceSave material, ArtifactRow materialRow, ArtifactFusePlan plan)
+        {
+            if (plan.CanSwap)
+            {
+                _swapPicking = true;
+                _swapMaterialUid = material.uid;
+                _swapSourceStatId = null;
+                _swapTargetStatId = null;
+                _detailSignature = null;
+                RefreshDetail();
+                return;
+            }
+
+            ConfirmFuse(main, material, materialRow, plan, null, null);
+        }
+
+        // ---------------- Swap picker (full main: choose source -> target) ----------------
+
+        VisualElement BuildSwapPicker(ArtifactInstanceSave main, ArtifactRow mainRow,
+            ArtifactInstanceSave material, ArtifactRow materialRow)
+        {
+            ArtifactFusePlan options = _session.PreviewFuseArtifact(main.uid, material.uid);
+            bool pairSelected = !string.IsNullOrEmpty(_swapSourceStatId) && !string.IsNullOrEmpty(_swapTargetStatId);
+            ArtifactFusePlan exec = pairSelected
+                ? _session.PreviewFuseArtifact(main.uid, material.uid, _swapSourceStatId, _swapTargetStatId)
+                : options;
+
+            var overlay = new VisualElement { name = "artifact-detail" };
+            overlay.AddToClassList("artifact-detail");
+
+            string luckText = options.luckAtStart > 0 ? $" · 幸运 +{options.luckAtStart}%" : "";
+            var head = new Label($"槽满换属性 · 主：{mainRow.name}（{QualityName(mainRow.qualityTier)}{luckText}）");
+            head.AddToClassList("artifact-detail-title");
+            overlay.Add(head);
+
+            var hint = new Label("可选：用素材的一条词条替换主法宝的一条词条（允许降档）。上面的附生 / 升档判定仍会执行；不选则只执行附生。素材整件消耗。");
+            hint.AddToClassList("artifact-detail-note");
+            overlay.Add(hint);
+
+            var scroll = new ScrollView();
+            scroll.AddToClassList("artifact-fuse-list");
+            VisualElement body = scroll.contentContainer;
+
+            body.Add(SectionLabel($"素材：{materialRow.name}（{QualityName(materialRow.qualityTier)}）"));
+            foreach (ArtifactFuseRoll roll in exec.rolls) body.Add(FuseRollLine(roll));
+            foreach (ArtifactFuseRoll blocked in exec.blocked) body.Add(FuseBlockedLine(blocked));
+
+            if (options.swapSources.Count > 0)
+            {
+                body.Add(SectionLabel("换属性来源（素材词条，点选 1 条）"));
+                var sourceChips = new VisualElement();
+                sourceChips.AddToClassList("artifact-swap-chips");
+                foreach (ArtifactFuseRoll source in options.swapSources)
+                {
+                    var chip = new Button { text = $"{StatIds.DisplayName(source.statId)}·{TierName(source.tier)} {source.ratePercent}%" };
+                    chip.AddToClassList("artifact-swap-chip");
+                    if (source.statId == _swapSourceStatId) chip.AddToClassList("selected");
+                    string statId = source.statId;
+                    chip.clicked += () =>
+                    {
+                        _swapSourceStatId = _swapSourceStatId == statId ? null : statId;
+                        _detailSignature = null;
+                        RefreshDetail();
+                    };
+                    sourceChips.Add(chip);
+                }
+                body.Add(sourceChips);
+            }
+
+            if (options.swapTargets.Count > 0)
+            {
+                body.Add(SectionLabel("被替换的主法宝词条（点选 1 条）"));
+                var targetChips = new VisualElement();
+                targetChips.AddToClassList("artifact-swap-chips");
+                foreach (ArtifactFuseRoll target in options.swapTargets)
+                {
+                    var chip = new Button { text = $"{StatIds.DisplayName(target.statId)}·{TierName(target.tier)}" };
+                    chip.AddToClassList("artifact-swap-chip");
+                    if (target.statId == _swapTargetStatId) chip.AddToClassList("selected");
+                    string statId = target.statId;
+                    chip.clicked += () =>
+                    {
+                        _swapTargetStatId = _swapTargetStatId == statId ? null : statId;
+                        _detailSignature = null;
+                        RefreshDetail();
+                    };
+                    targetChips.Add(chip);
+                }
+                body.Add(targetChips);
+            }
+
+            ArtifactFuseRoll chosenSource = exec.rolls.Find(r => r.kind == ArtifactFuseKind.Swap);
+            ArtifactFuseRoll chosenTarget = chosenSource != null
+                ? options.swapTargets.Find(t => t.targetIndex == chosenSource.targetIndex)
+                : null;
+
+            if (chosenSource != null && chosenTarget != null && chosenSource.tier < chosenTarget.tier)
+            {
+                var warn = new Label($"注意：会把「{StatIds.DisplayName(chosenTarget.statId)} {TierName(chosenTarget.tier)}」降为「{StatIds.DisplayName(chosenSource.statId)} {TierName(chosenSource.tier)}」。");
+                warn.AddToClassList("artifact-fuse-warn");
+                body.Add(warn);
+            }
+
+            if (options.gap > 0)
+            {
+                var warn = new Label($"越级：素材品级高 {options.gap} 级，附生率已降低。");
+                warn.AddToClassList("artifact-fuse-warn");
+                body.Add(warn);
+            }
+
+            overlay.Add(scroll);
+
+            var actions = new VisualElement();
+            actions.AddToClassList("artifact-detail-actions");
+
+            if (pairSelected)
+            {
+                var clear = new Button { text = "清除选择" };
+                clear.AddToClassList("skill-action-button");
+                clear.clicked += () =>
+                {
+                    _swapSourceStatId = null;
+                    _swapTargetStatId = null;
+                    _detailSignature = null;
+                    RefreshDetail();
+                };
+                actions.Add(clear);
+            }
+
+            var back = new Button { text = "返回选材" };
+            back.AddToClassList("skill-action-button");
+            back.clicked += () =>
+            {
+                _swapPicking = false;
+                _swapMaterialUid = 0;
+                _swapSourceStatId = null;
+                _swapTargetStatId = null;
+                _detailSignature = null;
+                RefreshDetail();
+            };
+            actions.Add(back);
+
+            var confirm = new Button { text = pairSelected ? "确认换属性" : "确认附生" };
+            confirm.AddToClassList("skill-action-button");
+            confirm.AddToClassList("primary");
+            confirm.SetEnabled(exec.HasCandidate);
+            confirm.clicked += () => ConfirmFuse(main, material, materialRow, exec, _swapSourceStatId, _swapTargetStatId);
+            actions.Add(confirm);
+
+            overlay.Add(actions);
+            return overlay;
+        }
+
+        static Label SectionLabel(string text)
+        {
+            var label = new Label(text);
+            label.AddToClassList("artifact-swap-title");
+            return label;
+        }
+
+        // ---------------- Fusion lines / confirm / result ----------------
+
+        Label FuseRollLine(ArtifactFuseRoll roll)
+        {
+            var line = new Label(FuseRollText(roll));
+            line.AddToClassList("artifact-fuse-affix");
+            line.AddToClassList("artifact-affix-" + Math.Clamp(roll.tier, 1, 3));
+            return line;
+        }
+
+        string FuseRollText(ArtifactFuseRoll roll)
+        {
+            switch (roll.kind)
+            {
+                case ArtifactFuseKind.Upgrade:
+                    return $"· {StatIds.DisplayName(roll.statId)} 升档为 {TierName(roll.tier)}  {roll.ratePercent}%";
+                case ArtifactFuseKind.Swap:
+                    return $"· 换属性：{StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} 替换「{StatIds.DisplayName(roll.targetStatId)}」  {roll.ratePercent}%";
+                default:
+                    return $"· {StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} 附生  {roll.ratePercent}%";
+            }
+        }
+
+        Label FuseBlockedLine(ArtifactFuseRoll roll)
+        {
+            string reason = roll.kind == ArtifactFuseKind.BlockedSameStat ? "同属性档位不高于主法宝" : "槽位不足";
+            var line = new Label($"· {StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} → 不可附生（{reason}）");
+            line.AddToClassList("artifact-fuse-affix");
+            line.AddToClassList("artifact-fuse-blocked");
+            return line;
+        }
+
+        Label FuseSwapOfferLine(ArtifactFuseRoll roll)
+        {
+            var line = new Label($"· {StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} → 可换属性  {roll.ratePercent}%");
+            line.AddToClassList("artifact-fuse-affix");
+            line.AddToClassList("artifact-affix-" + Math.Clamp(roll.tier, 1, 3));
+            return line;
+        }
+
+        string BuildPlanSummary(ArtifactFusePlan plan)
+        {
+            if (plan.rolls.Count == 0)
+                return plan.CanSwap ? "槽满 · 可换属性（点选来源与目标）" : "无可附生词条";
+
+            double none = 1.0;
+            foreach (ArtifactFuseRoll roll in plan.rolls)
+                none *= 1.0 - Math.Clamp(roll.ratePercent, 0, 100) / 100.0;
+
+            int atLeastOne = (int)Math.Round((1.0 - none) * 100.0);
+            return $"判定 {plan.rolls.Count} 条 · 至少成 1 条 {atLeastOne}%" + (plan.CanSwap ? " · 可换属性" : "");
+        }
+
+        string TierName(int tier)
+        {
+            AffixTierRow row = FindAffixTier(tier);
+            if (row != null && !string.IsNullOrEmpty(row.name)) return row.name;
+            switch (tier)
+            {
+                case 2: return "优秀";
+                case 3: return "完美";
+                default: return "普通";
+            }
+        }
+
+        void ConfirmFuse(ArtifactInstanceSave main, ArtifactInstanceSave material, ArtifactRow materialRow,
+            ArtifactFusePlan plan, string swapSource, string swapTarget)
         {
             ArtifactRow mainRow = ResolveRow(main);
             string mainName = mainRow != null ? mainRow.name : main.id;
             string mainQuality = mainRow != null ? QualityName(mainRow.qualityTier) : string.Empty;
 
-            string message =
-                $"主法宝：{mainName}（{mainQuality}）\n" +
-                $"素材：{materialRow.name}（{QualityName(materialRow.qualityTier)}）\n" +
-                $"可转移词条：{transferable} 条" + (transferable == 0 ? "（同属性不叠加）" : string.Empty) + "\n\n" +
-                "素材将被消耗，融合不消耗货币。";
+            var sb = new StringBuilder();
+            sb.AppendLine($"主法宝：{mainName}（{mainQuality}）" + (plan.luckAtStart > 0 ? $" · 幸运 +{plan.luckAtStart}%" : string.Empty));
+            sb.AppendLine($"素材：{materialRow.name}（{QualityName(materialRow.qualityTier)}）");
+
+            if (plan.gap > 0) sb.AppendLine($"越级：素材品级高 {plan.gap} 级，附生率已降低。");
+
+            if (plan.rolls.Count > 0)
+            {
+                sb.AppendLine("—— 本次判定 ——");
+                foreach (ArtifactFuseRoll roll in plan.rolls) sb.AppendLine(FuseRollText(roll));
+            }
+
+            if (plan.blocked.Count > 0)
+            {
+                sb.AppendLine("—— 不可附生 ——");
+                foreach (ArtifactFuseRoll roll in plan.blocked)
+                {
+                    string reason = roll.kind == ArtifactFuseKind.BlockedSameStat ? "同属性不高于主法宝" : "槽位不足";
+                    sb.AppendLine($"· {StatIds.DisplayName(roll.statId)} {TierName(roll.tier)}（{reason}）");
+                }
+            }
+
+            ArtifactFuseRoll chosenSource = plan.rolls.Find(r => r.kind == ArtifactFuseKind.Swap);
+            ArtifactFuseRoll chosenTarget = !string.IsNullOrEmpty(swapTarget)
+                ? plan.swapTargets.Find(t => t.statId == swapTarget)
+                : null;
+            if (chosenSource != null && chosenTarget != null && chosenSource.tier < chosenTarget.tier)
+            {
+                sb.AppendLine($"注意：会把「{StatIds.DisplayName(chosenTarget.statId)} {TierName(chosenTarget.tier)}」降为「{StatIds.DisplayName(chosenSource.statId)} {TierName(chosenSource.tier)}」。");
+            }
+
+            sb.Append("素材将被消耗，融合不消耗货币。");
+            string message = sb.ToString();
 
             if (DialogRequested == null)
             {
-                DoFuse(main.uid, material.uid);
+                DoFuse(main.uid, material.uid, swapSource, swapTarget);
                 return;
             }
 
-            DialogRequested("确认融合？", message, "确认融合", () => DoFuse(main.uid, material.uid));
+            DialogRequested("确认融合？", message, "确认融合", () => DoFuse(main.uid, material.uid, swapSource, swapTarget));
         }
 
-        void DoFuse(long mainUid, long materialUid)
+        void DoFuse(long mainUid, long materialUid, string swapSource, string swapTarget)
         {
-            bool ok = _session.TryFuseArtifact(mainUid, materialUid);
-            if (!ok && DialogRequested != null)
+            ArtifactFuseResult result = _session.FuseArtifact(mainUid, materialUid, swapSource, swapTarget);
+            if (!result.ok)
             {
-                string reason = "主法宝词条槽已满";
-                DialogRequested("融合失败", reason + "，未发生任何变化。", "确定", null);
+                if (DialogRequested != null)
+                {
+                    string reason = string.IsNullOrEmpty(result.reason) ? "没有可附生的词条" : result.reason;
+                    DialogRequested("融合失败", reason + "，未发生任何变化。", "确定", null);
+                }
                 return;
             }
 
             _fusePicking = false;
+            ResetSwapState();
             AfterChange();
+
+            if (DialogRequested != null) DialogRequested("融合结果", BuildFuseResultText(result), "确定", null);
+        }
+
+        string BuildFuseResultText(ArtifactFuseResult result)
+        {
+            var sb = new StringBuilder();
+            foreach (ArtifactFuseRoll roll in result.plan.rolls)
+            {
+                string mark = roll.success ? "✓" : "✗";
+                switch (roll.kind)
+                {
+                    case ArtifactFuseKind.Upgrade:
+                        sb.AppendLine($"{mark} {StatIds.DisplayName(roll.statId)} 升档为 {TierName(roll.tier)}" + (roll.success ? string.Empty : " 失败，原词条保留"));
+                        break;
+                    case ArtifactFuseKind.Swap:
+                        sb.AppendLine($"{mark} 换属性：{StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} 替换「{StatIds.DisplayName(roll.targetStatId)}」" + (roll.success ? string.Empty : " 失败，原词条保留"));
+                        break;
+                    default:
+                        sb.AppendLine($"{mark} {StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} 附生" + (roll.success ? string.Empty : " 失败"));
+                        break;
+                }
+            }
+
+            sb.AppendLine();
+            if (result.successCount > 0)
+                sb.Append($"幸运值清零（{result.luckAtStart}% → 0%）");
+            else
+                sb.Append($"全部失败：幸运值 {result.luckAtStart}% → {result.luckAfter}%（下次附生率提升）");
+
+            sb.Append("\n素材已被消耗。");
+            return sb.ToString();
         }
 
         void ConfirmDecompose(ArtifactInstanceSave inst, ArtifactRow row)
@@ -750,44 +1061,14 @@ namespace Game.UI
             return null;
         }
 
-        /// <summary>Number of statIds the main artifact lacks, capped by the remaining empty slots.</summary>
-        static int CountTransferable(ArtifactInstanceSave main, ArtifactInstanceSave material, int free)
-        {
-            if (free <= 0 || material.affixes == null) return 0;
-
-            int count = 0;
-            foreach (ArtifactAffixSave affix in material.affixes)
-            {
-                if (count >= free) break;
-                if (affix == null || string.IsNullOrEmpty(affix.statId)) continue;
-
-                bool duplicated = false;
-                if (main.affixes != null)
-                {
-                    foreach (ArtifactAffixSave existing in main.affixes)
-                    {
-                        if (existing != null && existing.statId == affix.statId) { duplicated = true; break; }
-                    }
-                }
-
-                if (!duplicated) count++;
-            }
-
-            return count;
-        }
-
+        /// <summary>Any material with a judgeable affix (new / upgrade) or an available swap pair.</summary>
         bool HasFusableMaterial(ArtifactInstanceSave main)
         {
-            int tier = Math.Clamp(ResolveRow(main)?.qualityTier ?? 1, 1, 4);
-            int slots = ArtifactAffixGenerator.SlotCount(tier);
-            int used = main.affixes != null ? main.affixes.Count : 0;
-            int free = slots - used;
-            if (free <= 0) return false;
-
             foreach (ArtifactInstanceSave inst in _session.GetArtifactInventory())
             {
                 if (inst.uid == main.uid || _session.IsArtifactEquipped(inst.uid)) continue;
-                if (CountTransferable(main, inst, free) > 0) return true;
+                ArtifactFusePlan plan = _session.PreviewFuseArtifact(main.uid, inst.uid);
+                if (plan.HasCandidate || plan.CanSwap) return true;
             }
             return false;
         }

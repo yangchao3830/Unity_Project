@@ -52,6 +52,7 @@ namespace Game.Tools.ConfigPipeline
                 total += ExportTable<CodexRow>("AscensionCodex", r => r.id, report);
                 total += ExportTable<AffixTierRow>("ArtifactAffixTier", r => r.id, report);
                 total += ExportTable<DecomposeRuleRow>("ArtifactDecomposeRule", r => r.id, report);
+                total += ExportTable<FuseRateRow>("ArtifactFuseRate", r => r.id, report);
             }
             catch (Exception e)
             {
@@ -89,6 +90,7 @@ namespace Game.Tools.ConfigPipeline
                 total += ValidateTable<CaveExpansionRow>("CaveExpansion", r => r.id, report);
                 total += ValidateTable<CodexRow>("AscensionCodex", r => r.id, report);
                 total += ValidateTable<AffixTierRow>("ArtifactAffixTier", r => r.id, report);
+                total += ValidateTable<FuseRateRow>("ArtifactFuseRate", r => r.id, report);
             }
             catch (Exception e)
             {
@@ -181,6 +183,7 @@ namespace Game.Tools.ConfigPipeline
             manifest.ascensionCodex = LoadJsonAsset("AscensionCodex");
             manifest.artifactAffixTier = LoadJsonAsset("ArtifactAffixTier");
             manifest.artifactDecomposeRule = LoadJsonAsset("ArtifactDecomposeRule");
+            manifest.artifactFuseRate = LoadJsonAsset("ArtifactFuseRate");
 
             EditorUtility.SetDirty(manifest);
             AssetDatabase.SaveAssets();

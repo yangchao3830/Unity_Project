@@ -1,0 +1,8 @@
+id,gap,ratePercent
+fuse_gap_m3,-3,30
+fuse_gap_m2,-2,30
+fuse_gap_m1,-1,30
+fuse_gap_0,0,30
+fuse_gap_1,1,15
+fuse_gap_2,2,8
+fuse_gap_3,3,4

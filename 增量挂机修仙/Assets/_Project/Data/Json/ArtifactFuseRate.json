@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"fuse_gap_m3","gap":-3,"ratePercent":30},
+    {"id":"fuse_gap_m2","gap":-2,"ratePercent":30},
+    {"id":"fuse_gap_m1","gap":-1,"ratePercent":30},
+    {"id":"fuse_gap_0","gap":0,"ratePercent":30},
+    {"id":"fuse_gap_1","gap":1,"ratePercent":15},
+    {"id":"fuse_gap_2","gap":2,"ratePercent":8},
+    {"id":"fuse_gap_3","gap":3,"ratePercent":4}
+  ]
+}

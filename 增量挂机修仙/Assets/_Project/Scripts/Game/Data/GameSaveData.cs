@@ -188,8 +188,11 @@ namespace Game.Data
         /// <summary>法宝模板 ID，对应 Artifact.csv（artifact_{tier}_{type}）。</summary>
         public string id;
 
-        /// <summary>随机词条（0~槽位数条；融合可增加，同 statId 不叠加）。</summary>
+        /// <summary>随机词条（0~槽位数条；融合按设计 §4 可附生 / 升档 / 换属性，同一实例内 statId 不重复）。</summary>
         public List<ArtifactAffixSave> affixes = new List<ArtifactAffixSave>();
+
+        /// <summary>融合幸运值（百分点）：每条附生判定失败累积、任一条成功清零（设计 §4.4）。</summary>
+        public int fuseLuck;
 
         /// <summary>生成库存内不重复的新实例号（跨重启安全：永远大于现有最大 uid）。</summary>
         public static long NextUid(List<ArtifactInstanceSave> inventory)

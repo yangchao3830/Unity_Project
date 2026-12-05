@@ -34,5 +34,6 @@ namespace Game.Data
         public TextAsset ascensionCodex;
         public TextAsset artifactAffixTier;
         public TextAsset artifactDecomposeRule;
+        public TextAsset artifactFuseRate;
     }
 }

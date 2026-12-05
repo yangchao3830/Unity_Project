@@ -188,5 +188,10 @@ namespace Game.Data
 
         /// <summary>灵石返现占单抽价比例；未配置按 0.4。</summary>
         public double marketGachaStoneRefundRatio;
+
+        // ---------------- 法宝融合（设计 §4.4） ----------------
+
+        /// <summary>法宝融合幸运值：每条附生判定失败为该主法宝累积的百分点（0 = 关闭保底）。</summary>
+        public int artifactFusePityPercent;
     }
 }

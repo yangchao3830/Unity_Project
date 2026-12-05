@@ -27,7 +27,8 @@ namespace Game.Data
             ConfigTable<CaveExpansionRow> caveExpansions,
             ConfigTable<CodexRow> ascensionCodex,
             ConfigTable<AffixTierRow> artifactAffixTiers,
-            ConfigTable<DecomposeRuleRow> artifactDecomposeRules)
+            ConfigTable<DecomposeRuleRow> artifactDecomposeRules,
+            ConfigTable<FuseRateRow> artifactFuseRates)
         {
             Realms = realms ?? throw new ArgumentNullException(nameof(realms));
             Skills = skills ?? throw new ArgumentNullException(nameof(skills));
@@ -47,6 +48,7 @@ namespace Game.Data
             AscensionCodex = ascensionCodex ?? throw new ArgumentNullException(nameof(ascensionCodex));
             ArtifactAffixTiers = artifactAffixTiers ?? throw new ArgumentNullException(nameof(artifactAffixTiers));
             ArtifactDecomposeRules = artifactDecomposeRules ?? throw new ArgumentNullException(nameof(artifactDecomposeRules));
+            ArtifactFuseRates = artifactFuseRates ?? throw new ArgumentNullException(nameof(artifactFuseRates));
         }
 
         public ConfigTable<RealmRow> Realms { get; }
@@ -76,6 +78,9 @@ namespace Game.Data
         /// <summary>法宝分解经济表：按品级的分解灵石收益。</summary>
         public ConfigTable<DecomposeRuleRow> ArtifactDecomposeRules { get; }
 
+        /// <summary>法宝融合附生率表（设计 §4.3）：按品级差查基础附生率。</summary>
+        public ConfigTable<FuseRateRow> ArtifactFuseRates { get; }
+
         /// <summary>全局参数（整张表只有 default 一行）。</summary>
         public GameConfigRow Settings => GameConfig.Get("default");
 
@@ -102,7 +107,8 @@ namespace Game.Data
                 ConfigLoader.LoadFromTextAsset<CaveExpansionRow>(manifest.caveExpansion, r => r.id, "CaveExpansion"),
                 ConfigLoader.LoadFromTextAsset<CodexRow>(manifest.ascensionCodex, r => r.id, "AscensionCodex"),
                 ConfigLoader.LoadFromTextAsset<AffixTierRow>(manifest.artifactAffixTier, r => r.id, "ArtifactAffixTier"),
-                ConfigLoader.LoadFromTextAsset<DecomposeRuleRow>(manifest.artifactDecomposeRule, r => r.id, "ArtifactDecomposeRule"));
+                ConfigLoader.LoadFromTextAsset<DecomposeRuleRow>(manifest.artifactDecomposeRule, r => r.id, "ArtifactDecomposeRule"),
+                ConfigLoader.LoadFromTextAsset<FuseRateRow>(manifest.artifactFuseRate, r => r.id, "ArtifactFuseRate"));
         }
     }
 }

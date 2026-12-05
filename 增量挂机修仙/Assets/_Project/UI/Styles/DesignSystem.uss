@@ -2779,9 +2779,9 @@
 .artifact-fuse-row {
     flex-direction: row;
     align-items: center;
-    height: 84px;
+    min-height: 84px;
     margin: 4px 2px;
-    padding: 4px 10px;
+    padding: 6px 10px;
     background-color: rgba(28, 34, 52, 0.92);
     border-color: rgb(120, 110, 85);
     border-width: 1px;
@@ -2790,9 +2790,20 @@
 
 .artifact-fuse-frame { width: 64px; height: 64px; border-radius: 10px; }
 .artifact-fuse-icon { width: 48px; height: 48px; }
-.artifact-fuse-textbox { margin-left: 12px; align-items: flex-start; }
+.artifact-fuse-textbox { margin-left: 12px; align-items: flex-start; flex-grow: 1; }
 .artifact-fuse-name { font-size: 21px; -unity-font-style: bold; }
-.artifact-fuse-sub { font-size: 18px; color: rgb(176, 170, 152); margin-top: 2px; }
+.artifact-fuse-sub { font-size: 18px; color: rgb(176, 170, 152); margin-top: 2px; white-space: normal; }
+
+/* 融合选材：逐条处置与附生率 */
+.artifact-fuse-affix { font-size: 17px; margin: 1px 0; white-space: normal; }
+.artifact-fuse-blocked { color: rgb(140, 134, 120); }
+.artifact-fuse-warn { font-size: 17px; color: rgb(255, 138, 110); margin-top: 6px; white-space: normal; }
+
+/* 槽满换属性：来源 / 目标配对 */
+.artifact-swap-title { font-size: 18px; color: rgb(224, 216, 196); margin: 10px 0 4px 0; }
+.artifact-swap-chips { flex-direction: row; flex-wrap: wrap; }
+.artifact-swap-chip { height: 44px; min-width: 120px; margin: 4px 8px 4px 0; font-size: 17px; }
+.artifact-swap-chip.selected { border-color: rgb(255, 200, 70); color: rgb(255, 224, 150); }
 
 /* 法宝图标基类：尺寸由各处的容器类覆盖 */
 .artifact-icon {
