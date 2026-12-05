@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"opt_lingqi_steady","encounterId":"enc_lingqi_tide","order":0,"label":"顺势打坐","desc":"稳住道心，修为产出 ×2 持续 30 秒","costId":"","costCount":0,"costTimeSeconds":0,"kind":1,"statId":"CultivationPerSec","effectKind":3,"effectValue":2,"durationSeconds":30,"rewardId":"","rewardCount":0,"rewardTimeSeconds":0},
+    {"id":"opt_lingqi_gamble","encounterId":"enc_lingqi_tide","order":1,"label":"引潮入体","desc":"冒险引动灵潮，修为产出 ×3 持续 60 秒","costId":"spirit_stone","costCount":200,"costTimeSeconds":0,"kind":1,"statId":"CultivationPerSec","effectKind":3,"effectValue":3,"durationSeconds":60,"rewardId":"","rewardCount":0,"rewardTimeSeconds":0},
+    {"id":"opt_stone_keep","encounterId":"enc_stone_rain","order":0,"label":"收下灵石","desc":"天边灵光坠落，灵石直接入账","costId":"","costCount":0,"costTimeSeconds":0,"kind":2,"statId":"","effectKind":0,"effectValue":0,"durationSeconds":0,"rewardId":"spirit_stone","rewardCount":0,"rewardTimeSeconds":1800},
+    {"id":"opt_stone_refine","encounterId":"enc_stone_rain","order":1,"label":"以石炼道","desc":"耗 1000 灵石换取修为","costId":"spirit_stone","costCount":1000,"costTimeSeconds":0,"kind":2,"statId":"","effectKind":0,"effectValue":0,"durationSeconds":0,"rewardId":"cultivation","rewardCount":0,"rewardTimeSeconds":600}
+  ]
+}

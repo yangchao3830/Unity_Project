@@ -1,0 +1,20 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/DesignSystem.uss?fileID=7433441132597879392&amp;guid=126b9a9aad097104296dce8c018a981d&amp;type=3" />
+
+    <ui:VisualElement name="dialog-root" class="dialog-root">
+        <ui:VisualElement name="dialog-box" class="dialog-box">
+            <ui:VisualElement name="dialog-title-bar" class="dialog-title-bar">
+                <ui:Label name="dialog-title" text="提示" class="dialog-title" />
+            </ui:VisualElement>
+            <ui:Label name="dialog-message" text="" class="dialog-message" />
+
+            <!-- 第三个按钮（可选）：小境界突破的「服用筑基丹」这类附加操作，默认隐藏 -->
+            <ui:Button name="dialog-extra" text="" class="dialog-extra" />
+
+            <ui:VisualElement name="dialog-buttons" class="dialog-buttons">
+                <ui:Button name="dialog-secondary" text="取消" class="dialog-secondary" />
+                <ui:Button name="dialog-primary" text="确定" class="dialog-primary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

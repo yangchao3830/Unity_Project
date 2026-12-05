@@ -1,0 +1,5 @@
+id,encounterId,order,label,desc,costId,costCount,costTimeSeconds,kind,statId,effectKind,effectValue,durationSeconds,rewardId,rewardCount,rewardTimeSeconds
+opt_lingqi_steady,enc_lingqi_tide,0,顺势打坐,稳住道心，修为产出 ×2 持续 30 秒,,0,0,1,CultivationPerSec,3,2,30,,0,0
+opt_lingqi_gamble,enc_lingqi_tide,1,引潮入体,冒险引动灵潮，修为产出 ×3 持续 60 秒,spirit_stone,200,0,1,CultivationPerSec,3,3,60,,0,0
+opt_stone_keep,enc_stone_rain,0,收下灵石,天边灵光坠落，灵石直接入账,,0,0,2,,0,0,0,spirit_stone,0,1800
+opt_stone_refine,enc_stone_rain,1,以石炼道,耗 1000 灵石换取修为,spirit_stone,1000,0,2,,0,0,0,cultivation,0,600

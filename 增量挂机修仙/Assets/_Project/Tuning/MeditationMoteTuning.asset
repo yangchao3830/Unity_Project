@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88420b2ab5efcc948b50eda03ffe27f7, type: 3}
+  m_Name: MeditationMoteTuning
+  m_EditorClassIdentifier: 
+  enabled: 1
+  density: 1.8
+  size: 1.25
+  brightness: 1.2
+  lifetime: 1.15
+  color: {r: 1, g: 0.78, b: 0.35, a: 1}
+  sparklesEnabled: 1
+  sparklesDensity: 1.4
+  sparklesSize: 0.55
+  sparklesBrightness: 1.25
+  sparklesLifetime: 0.7
+  sparklesColor: {r: 1, g: 0.92, b: 0.62, a: 1}
+  stoneEnabled: 1
+  stoneDensity: 0.9
+  stoneSize: 1.25
+  stoneBrightness: 1.15
+  stoneLifetime: 1
+  stoneColor: {r: 0.52, g: 0.78, b: 1, a: 1}
+  vanishAboveHead: 80
+  converge: 0.35
+  sway: 0.5
+  expertOverride: 0
+  rawSpawnLeftMin: 100
+  rawSpawnLeftMax: 330
+  rawSpawnRightMin: 750
+  rawSpawnRightMax: 980
+  rawSpawnYMin: 960
+  rawSpawnYMax: 1160
+  rawHeadTopY: 640
+  rawFadeIn: 0.12
+  rawFadeOut: 0.3
+  rawWobbleCycles: 1.6
+  rawMaxAlive: 24

@@ -1,0 +1,330 @@
+using System;
+using System.Collections.Generic;
+using Game.Framework.Numbers;
+
+namespace Game.Data
+{
+    /// <summary>
+    /// 完整存档。分三区，飞升时只清 run：
+    /// run      本轮数据：境界、修为、灵石、各类升级等级
+    /// meta     永久数据：飞升次数、天赋点、成就
+    /// settings 设置：音量、语言（不参与结算）
+    /// </summary>
+    [Serializable]
+    public class GameSaveData
+    {
+        public RunData run = new RunData();
+        public MetaData meta = new MetaData();
+        public SettingsData settings = new SettingsData();
+
+        /// <summary>法宝实例/装备位兜底：老档缺字段补默认值；并把 T2 误放 run 区的实例迁移到 meta（飞升保留，2026-12-04 拍板）。</summary>
+        public void EnsureArtifactSlots()
+        {
+            if (meta.artifactInstances == null) meta.artifactInstances = new List<ArtifactInstanceSave>();
+
+            // 旧档迁移（T2 曾把实例放 run 区）：一次性搬去 meta，搬空后 run 区字段只作 JSON 兼容壳
+            if (run.artifactInstances != null && run.artifactInstances.Count > 0)
+            {
+                foreach (ArtifactInstanceSave inst in run.artifactInstances)
+                {
+                    if (inst != null) meta.artifactInstances.Add(inst);
+                }
+                run.artifactInstances.Clear();
+            }
+
+            if (run.equippedArtifactIds == null) run.equippedArtifactIds = new List<string>();
+
+            while (run.equippedArtifactIds.Count < ArtifactInstanceSave.EquippedSlotCount)
+                run.equippedArtifactIds.Add(string.Empty);
+            if (run.equippedArtifactIds.Count > ArtifactInstanceSave.EquippedSlotCount)
+                run.equippedArtifactIds.RemoveRange(
+                    ArtifactInstanceSave.EquippedSlotCount,
+                    run.equippedArtifactIds.Count - ArtifactInstanceSave.EquippedSlotCount);
+        }
+
+        /// <summary>坊市状态兜底：老档缺字段时补默认值（空货架 + 全部冷却就绪）。</summary>
+        public void EnsureMarketState()
+        {
+            if (run.marketStock == null) run.marketStock = new List<MarketStockEntry>();
+            if (run.marketFreeRefreshUtcTicks == 0)
+                run.marketFreeRefreshUtcTicks = DateTime.UtcNow.Ticks; // 0 视为"从未刷新"，立即允许免费刷新由系统判断
+        }
+    }
+
+    /// <summary>本轮数据。飞升时整体重置。</summary>
+    [Serializable]
+    public class RunData
+    {
+        /// <summary>当前境界 ID，对应 Realm.csv。</summary>
+        public string realmId = "realm_01";
+
+        /// <summary>
+        /// 当前大境界内的小境界（1~9，对应设计稿「炼气七层」的层数）。
+        /// 满层后才可以渡劫进入下一个大境界；飞升/渡劫都会重置回 1。
+        /// </summary>
+        public int subLevel = 1;
+
+        /// <summary>当前修为（大数，突破门槛用）。</summary>
+        public BigNumberSave cultivation;
+
+        /// <summary>当前灵石。</summary>
+        public BigNumberSave spiritStone;
+
+        /// <summary>功法/法宝/建筑的等级。只存等级，属性全部运行时重算，公式调整不会破坏旧档。</summary>
+        public List<UpgradeLevel> upgrades = new List<UpgradeLevel>();
+
+        /// <summary>功法 v2：已获得的功法 ID（获得价已花，永久拥有直到飞升）。等级仍在 upgrades（0 级=未升级）。</summary>
+        public List<string> skillOwned = new List<string>();
+
+        /// <summary>三功法槽当前装备的功法 ID（三槽通用，不绑定属性；字段名为旧档兼容保留）。</summary>
+        public string skillSlotAuto = string.Empty;
+        public string skillSlotTap = string.Empty;
+        public string skillSlotCrit = string.Empty;
+
+        /// <summary>本轮达到过的最高修为。飞升结算天赋点用这个，而不是当前修为。</summary>
+        public BigNumberSave peakCultivation;
+
+        /// <summary>背包（丹药等）。</summary>
+        public List<ItemCount> items = new List<ItemCount>();
+
+        /// <summary>镇妖塔已通关最高层（0 表示没打过）。</summary>
+        public int towerFloor;
+
+        /// <summary>秘境已用次数（恢复制：每 secretRecoverMinutes 分钟回 1，上限 secretMaxAttempts）。</summary>
+        public int secretAttemptsUsed;
+
+        /// <summary>上次结算秘境恢复的时间点（UTC ticks）；0 表示老档/新档，首次 Refresh 时补写。</summary>
+        public long secretLastRecoverUtcTicks;
+
+        /// <summary>每只秘境怪的独立刷新记录（两表按索引平行：bossId → 下次可挑战的 UTC ticks）。
+        /// 老档为空视为全部已刷新；挑战该怪时写入 now + secretRecoverMinutes。</summary>
+        public List<string> secretBossRefreshIds;
+        public List<long> secretBossRefreshUtcTicks;
+
+        /// <summary>旧版跨天日期（保留字段，兼容旧档；新版不再使用）。</summary>
+        public string secretAttemptDate = string.Empty;
+
+        /// <summary>打坐 / 挖矿共用的点击计数：到 10 触发暴击并归零（跨天不清，飞升重置）。</summary>
+        public int tapCounter;
+
+        /// <summary>小境界突破连败计数（判率保底：连败 2 次后下一次必成；成功或飞升清零）。</summary>
+        public int subFailStreak;
+
+        /// <summary>塔扫荡限次对应的日期（UTC yyyy-MM-dd），日期变化即清零（批次③-3）。</summary>
+        public string towerSweepDayUtc = string.Empty;
+
+        /// <summary>当日已扫荡次数（towerSweepsPerDay 上限）。</summary>
+        public int towerSweepCountToday;
+
+        /// <summary>塔各层清关时的战力快照（索引 = 层数-1；批次⑥ P1-2 快照口径，塔跟人走）。</summary>
+        public List<double> towerPowerLog = new List<double>();
+
+        /// <summary>已发过里程碑宝箱的最高层数（每 10 层一次性）。</summary>
+        public int towerChestClaimedFloor;
+
+        /// <summary>塔每日挑战次数对应的日期（UTC yyyy-MM-dd，批次⑥）。</summary>
+        public string towerChallengeDayUtc = string.Empty;
+
+        /// <summary>当日已胜利挑战的塔层数（towerDailyChallenges 上限）。</summary>
+        public int towerChallengeCountToday;
+
+        /// <summary>渡劫失败疗伤冷却截止（UTC ticks，批次⑥ P1-4）。</summary>
+        public long tribulationCooldownUntilTicks;
+
+        /// <summary>丹药服用冷却（批次④-N4 持久化：关游戏不清冷却）。</summary>
+        public List<PillCooldownEntry> pillCooldowns = new List<PillCooldownEntry>();
+
+        /// <summary>广告加成截止（UTC ticks 绝对时间戳）：激励视频三属性 +30%，重复观看累计；0 表示无加成（老档兼容）。</summary>
+        public long adBonusUntilUtcTicks;
+
+        /// <summary>日常任务：跨天重置的计数与领取记录。</summary>
+        public QuestDailyState quests = new QuestDailyState();
+
+        /// <summary>[遗留迁移字段] T2 曾把法宝实例放 run 区（飞升清空）；2026-12-04 拍板改为 meta 层保留，
+        /// EnsureArtifactSlots 会把这里的实例一次性搬去 meta.artifactInstances。勿再写入本字段。</summary>
+        public List<ArtifactInstanceSave> artifactInstances = new List<ArtifactInstanceSave>();
+
+        /// <summary>3 个主法宝装备位：存实例 uid 文本（空串=空槽），仅上阵法宝生效（设计 §4）。
+        /// 同模板可掉落多件，uid 才能精确指向一件（T4 注入 / T5 融合 / T9 穿戴都依赖）。</summary>
+        public List<string> equippedArtifactIds = new List<string>();
+
+        /// <summary>坊市货架快照（tab+slot 定位，kind/itemId/priceRatio 描述商品；Docs/09 设计）。</summary>
+        public List<MarketStockEntry> marketStock = new List<MarketStockEntry>();
+
+        /// <summary>下次免费刷新时间（UTC ticks）；0 = 老档/新档，首次 EnsureMarketState 补写。</summary>
+        public long marketFreeRefreshUtcTicks;
+
+        /// <summary>手动刷新连刷计数（费用递增用，免费刷新重置）。</summary>
+        public int marketRefreshStreak;
+
+        /// <summary>摸奖保底计数：距上次珍品以上 / 距上次成品法宝的抽数。</summary>
+        public int marketGachaPityRare;
+        public int marketGachaPityArtifact;
+
+        /// <summary>灵石→修为三档（小额/中额/大额）各自的冷却截止（UTC ticks，0 = 可用）。</summary>
+        public long marketConvertSmallReadyUtcTicks;
+        public long marketConvertMidReadyUtcTicks;
+        public long marketConvertLargeReadyUtcTicks;
+    }
+
+    /// <summary>单味丹药的服用冷却截止（UTC ticks，绝对时间戳，跨存档有效）。</summary>
+    [Serializable]
+    public class PillCooldownEntry
+    {
+        public string id;
+        public long readyAtUtcTicks;
+    }
+
+    /// <summary>一件法宝的运行时实例：模板 ID + 掉落时随机生成的词条（词条数值 T3 按档位表运行时解析，不进存档）。</summary>
+    [Serializable]
+    public class ArtifactInstanceSave
+    {
+        /// <summary>主法宝装备位数量（设计 §4：3 个；结构常量，非玩法数值）。</summary>
+        public const int EquippedSlotCount = 3;
+
+        /// <summary>唯一实例号：同模板可掉落多件，装备位/融合靠它精确指向一件（掉落时按库存最大 uid+1 生成，0 保留）。</summary>
+        public long uid;
+
+        /// <summary>法宝模板 ID，对应 Artifact.csv（artifact_{tier}_{type}）。</summary>
+        public string id;
+
+        /// <summary>随机词条（0~槽位数条；融合可增加，同 statId 不叠加）。</summary>
+        public List<ArtifactAffixSave> affixes = new List<ArtifactAffixSave>();
+
+        /// <summary>生成库存内不重复的新实例号（跨重启安全：永远大于现有最大 uid）。</summary>
+        public static long NextUid(List<ArtifactInstanceSave> inventory)
+        {
+            long max = 0;
+            if (inventory != null)
+            {
+                foreach (var inst in inventory)
+                {
+                    if (inst != null && inst.uid > max) max = inst.uid;
+                }
+            }
+
+            return max + 1;
+        }
+    }
+
+    /// <summary>单条法宝词条：属性指向 + 档位（档位数值表在 T3 落地）。</summary>
+    [Serializable]
+    public class ArtifactAffixSave
+    {
+        /// <summary>词条属性，GameIds.StatIds 七种之一。</summary>
+        public string statId;
+
+        /// <summary>词条档位：1=普通 2=优秀 3=完美。</summary>
+        public int tier;
+    }
+
+    /// <summary>坊市货架单条商品（Docs/09 设计）：tab+slot 定位，kind 描述商品类别。</summary>
+    [Serializable]
+    public class MarketStockEntry
+    {
+        /// <summary>货架：0=丹药 1=法宝 2=功法（3=兑换无货架）。</summary>
+        public int tab;
+
+        /// <summary>槽位（0 起）。</summary>
+        public int slot;
+
+        /// <summary>商品类别，对应 Game.Core.MarketEntryKind（0丹药/1法宝/2功法/4空；3 已废弃）。</summary>
+        public int kind;
+
+        /// <summary>商品 ID（丹药 id / 法宝 id / 功法 id）。</summary>
+        public string itemId;
+
+        /// <summary>价格倍率（丹药槽=炼制价倍率，其余 1）。</summary>
+        public double priceRatio = 1;
+    }
+
+    /// <summary>日常任务状态（跨天整块重置）。</summary>
+    [Serializable]
+    public class QuestDailyState
+    {
+        /// <summary>计数对应的日期（UTC yyyy-MM-dd），日期变化即清空。</summary>
+        public string date = string.Empty;
+
+        /// <summary>指标 → 当日累计次数。</summary>
+        public List<CounterEntry> counters = new List<CounterEntry>();
+
+        /// <summary>当日已领取的任务 ID。</summary>
+        public List<string> claimed = new List<string>();
+    }
+
+    /// <summary>任务计数条目（指标 ID → 次数）。</summary>
+    [Serializable]
+    public class CounterEntry
+    {
+        public string id;
+        public int value;
+    }
+
+    /// <summary>背包物品数量。</summary>
+    [Serializable]
+    public class ItemCount
+    {
+        public string id;
+        public int count;
+    }
+
+    /// <summary>永久数据。飞升不清空。</summary>
+    [Serializable]
+    public class MetaData
+    {
+        public int ascensionCount;
+        public BigNumberSave talentPoints;
+
+        /// <summary>天赋等级。永久保留，飞升不清空。</summary>
+        public List<UpgradeLevel> talents = new List<UpgradeLevel>();
+
+        /// <summary>成就任务的累计计数（指标 ID → 次数），飞升不清空。</summary>
+        public List<CounterEntry> questCounters = new List<CounterEntry>();
+
+        /// <summary>已领取的成就任务 ID。</summary>
+        public List<string> claimedQuests = new List<string>();
+
+        /// <summary>历史最高境界序号（图鉴/成就用，飞升不清空）。</summary>
+        public int maxRealmOrder;
+
+        /// <summary>曾拥有过的法宝 ID（图鉴收集，飞升不清空）。</summary>
+        public List<string> seenArtifacts = new List<string>();
+
+        /// <summary>击败过的 Boss ID（图鉴收集，飞升不清空）。</summary>
+        public List<string> seenBosses = new List<string>();
+
+        /// <summary>秘境掉落法宝的垫刀进度：Boss ID → 已连续击杀未掉落次数（飞升不清空）。</summary>
+        public List<CounterEntry> artifactDropProgress = new List<CounterEntry>();
+
+        /// <summary>法宝实例（含随机词条）。永久数据，飞升保留（2026-12-04 拍板）；不在装备位的就是库存（图鉴/融合素材）。</summary>
+        public List<ArtifactInstanceSave> artifactInstances = new List<ArtifactInstanceSave>();
+
+        /// <summary>洞府扩建已建成档数（0~8，顺序购买；飞升保留，批次⑤ P1-1）。</summary>
+        public int caveExpansionTier;
+
+        /// <summary>洞府扩建每档的三选一记录（CaveExpansionOptions，飞升保留）。</summary>
+        public List<int> caveExpansionChoices = new List<int>();
+
+        /// <summary>已兑换的修炼图鉴 ID（天赋点买断，加成永久生效，飞升不清空）。</summary>
+        public List<string> ascensionCodex = new List<string>();
+    }
+
+    /// <summary>玩家设置。既不参与结算，也不随飞升清空。</summary>
+    [Serializable]
+    public class SettingsData
+    {
+        public bool soundOn = true;
+        public bool vibrationOn = true;
+
+        /// <summary>新手引导进度（0=打坐 1=洞府 2=突破 3=探索 4=已完成）。</summary>
+        public int guideStep;
+    }
+
+    /// <summary>升级等级条目。</summary>
+    [Serializable]
+    public class UpgradeLevel
+    {
+        public string id;
+        public int level;
+    }
+}

@@ -1,0 +1,849 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Game.Core;
+using Game.Data;
+using Game.Framework.Numbers;
+using Game.Framework.UI;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Game.UI
+{
+    /// <summary>
+    /// Market panel v2 (user rework 2026-12-04).
+    /// Rows show an item icon (pills icon_pill_*, artifacts ui_artifact_*, skills skill-icon-*) plus the effect in a second column (pill = timed buff, artifact = main stat, skill = per-level growth).
+    /// Shop and inventory are separated: panel-list holds tabs + refresh bar + 5 shelves;
+    /// market-inv-pane is a sibling node in the panel shell with its own scroll and icon grid;
+    /// each tab shows the matching owned items; the exchange tab hides the inventory pane.
+    /// Clicking an icon opens an info box (name / tier / count / effect + sell button).
+    /// Artifacts and skills are sellable: artifact = 30% of tier price (equipped instances protected, sold by uid),
+    /// skill = 80% of total upgrade cost (purchase price is sunk, which prevents arbitrage).
+    /// </summary>
+    public sealed class MarketPanel : UIPanel
+    {
+        static readonly string[] TabTitles = { "丹药", "法宝", "功法", "兑换" };
+        static readonly string[] ConvertNames = { "小额（60 秒修为）", "中额（10 分钟修为）", "大额（60 分钟修为）" };
+
+        readonly GameSession _session;
+        readonly VisualElement _root;
+        readonly ScrollView _list;
+        readonly Label _stoneValue;
+        readonly VisualElement _invPane;
+        readonly ScrollView _invScroll;
+        readonly Label _invTitle;
+        readonly List<DynBinding> _dynamic = new List<DynBinding>(16);
+
+        int _activeTab;
+        int _seenVersion = -1;
+        int _seenTab = -1;
+
+        // Inventory item detail overlay (matches skill-detail styling; not a DialogPanel message box).
+        MarketEntryKind _detailKind;
+        string _detailId;
+        VisualElement _detailOverlay;
+        bool _sellArmed;
+        IVisualElementScheduledItem _sellArmReset;
+
+        readonly struct DynBinding
+        {
+            public readonly TextElement Target;
+            public readonly Func<string> Text;
+            public readonly Func<bool> Enabled;
+
+            public DynBinding(TextElement target, Func<string> text, Func<bool> enabled = null)
+            {
+                Target = target;
+                Text = text;
+                Enabled = enabled;
+            }
+        }
+
+        public MarketPanel(string id, string title, GameSession session, VisualElement root)
+            : base(id)
+        {
+            _session = session ?? throw new ArgumentNullException(nameof(session));
+            _root = root ?? throw new ArgumentNullException(nameof(root));
+            _root.style.display = DisplayStyle.None;
+
+            _list = root.Q<ScrollView>("panel-list");
+            _stoneValue = root.Q<VisualElement>("panel-stone")?.Q<Label>("panel-stone-value");
+
+            var titleLabel = root.Q<Label>("panel-title");
+            if (titleLabel != null) titleLabel.text = title;
+
+            var close = root.Q<Button>("panel-close");
+            if (close != null) close.clicked += () => CloseRequested?.Invoke();
+
+            var back = root.Q<Button>("panel-back");
+            if (back != null) back.clicked += () => CloseRequested?.Invoke();
+
+            var primary = root.Q<Button>("panel-primary");
+            if (primary != null) primary.style.display = DisplayStyle.None;
+            var secondary = root.Q<Button>("panel-secondary");
+            if (secondary != null) secondary.style.display = DisplayStyle.None;
+
+            // Inventory pane: sibling of panel-list (shop and inventory scroll independently).
+            if (_list != null && _list.parent != null)
+            {
+                _invPane = new VisualElement();
+                _invPane.AddToClassList("market-inv-pane");
+
+                _invTitle = new Label("背包");
+                _invTitle.AddToClassList("market-inv-title");
+                _invPane.Add(_invTitle);
+
+                // Inventory pane has a fixed height (USS .market-inv-pane) and scrolls internally when cells overflow,
+                // so the shelf above is no longer squeezed (real bug 2026-12-05: shelf compressed to 436px at 30 items).
+                _invScroll = new ScrollView();
+                _invScroll.AddToClassList("market-inv-scroll");
+                _invScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+                _invScroll.verticalScrollerVisibility = ScrollerVisibility.Auto;
+                _invPane.Add(_invScroll);
+
+                _list.parent.Add(_invPane);
+            }
+        }
+
+        public event Action CloseRequested;
+
+        /// <summary>Result / info dialog (shown by MainScreenController.ShowDialog): title, body, button text, button callback (null = OK only).</summary>
+        public event Action<string, string, string, Action> DialogRequested;
+
+        protected override void OnOpen()
+        {
+            _activeTab = MarketSystem.TabPills;
+            _root.style.display = DisplayStyle.Flex;
+            RebuildAll();
+        }
+
+        protected override void OnClose() => _root.style.display = DisplayStyle.None;
+
+        public void Refresh()
+        {
+            if (!IsVisible) return;
+
+            if (_stoneValue != null)
+                _stoneValue.text = NumberFormatter.Format(_session.Currencies.Get(CurrencyIds.SpiritStone), 0);
+
+            if (_session.Market.Version != _seenVersion || _seenTab != _activeTab)
+            {
+                RebuildAll();
+                return;
+            }
+
+            foreach (DynBinding binding in _dynamic)
+            {
+                if (binding.Text != null && binding.Target != null) binding.Target.text = binding.Text();
+                if (binding.Enabled != null && binding.Target is Button button) button.SetEnabled(binding.Enabled());
+            }
+        }
+
+        void Bind(TextElement target, Func<string> text, Func<bool> enabled = null)
+        {
+            _dynamic.Add(new DynBinding(target, text, enabled));
+            if (text != null) target.text = text();
+            if (enabled != null && target is Button button) button.SetEnabled(enabled());
+        }
+
+        void RebuildAll()
+        {
+            if (_list == null) return;
+
+            _list.Clear();
+            _dynamic.Clear();
+            CloseDetail();
+
+            AddTabBar();
+            if (_activeTab == MarketSystem.TabExchange)
+            {
+                AddExchangeSection();
+                // Exchange tab has no inventory pane, so the shop area takes all remaining height.
+                _list.style.flexGrow = 1;
+                _list.style.flexShrink = 1;
+                if (_invPane != null) _invPane.style.display = DisplayStyle.None;
+            }
+            else
+            {
+                // The refresh bar is added only once inside AddShopSections (calling from both places caused a duplicate-bar bug).
+                AddShopSections();
+                // Shop area takes the remaining height: 5 shelves (658px) still fit inside the viewport, so the scroll range stays 0;
+                // the fixed-height inventory pane scrolls internally and no longer squeezes the shelf.
+                _list.style.flexGrow = 1;
+                _list.style.flexShrink = 1;
+                // Clear the scroll-lock min-height left over by the exchange tab (inline styles are not reset by RebuildAll).
+                _list.contentContainer.style.minHeight = 0;
+                if (_invPane != null)
+                {
+                    _invPane.style.display = DisplayStyle.Flex;
+                    _invPane.style.flexGrow = 0;
+                    _invPane.style.flexShrink = 0;
+                    BuildInventoryPane();
+                }
+            }
+
+            UIFonts.Apply(_root);
+            // Shop tabs must not call PanelListFitter: it inflates the content min-height to the viewport,
+            // which feeds back into the list and pushes the panel out of bounds (observed 2026-12-05).
+            // The exchange tab fills the panel and may underflow one screen, so it keeps the scroll lock to prevent free dragging.
+            if (_activeTab == MarketSystem.TabExchange) PanelListFitter.Update(_list);
+
+            _seenVersion = _session.Market.Version;
+            _seenTab = _activeTab;
+        }
+
+        void AddTabBar()
+        {
+            var bar = new VisualElement();
+            bar.AddToClassList("market-tab-bar");
+
+            for (int i = 0; i < TabTitles.Length; i++)
+            {
+                int index = i;
+                var tab = new Button(() =>
+                {
+                    if (_activeTab == index) return;
+                    _activeTab = index;
+                    RebuildAll();
+                });
+                tab.text = TabTitles[i];
+                tab.AddToClassList("market-tab");
+                if (i == _activeTab) tab.AddToClassList("market-tab-active");
+                bar.Add(tab);
+            }
+
+            _list.Add(bar);
+        }
+
+        void AddShopSections()
+        {
+            AddRefreshBar();
+            AddTitle(_activeTab == MarketSystem.TabPills ? "坊市 · 丹药"
+                : _activeTab == MarketSystem.TabArtifacts ? "坊市 · 法宝" : "坊市 · 功法");
+            foreach (MarketSystem.StockItem item in _session.Market.GetStock(_activeTab))
+                AddStockRow(item);
+        }
+
+        void AddTitle(string text)
+        {
+            var label = new Label(text);
+            label.AddToClassList("group-title");
+            _list.Add(label);
+        }
+
+        void AddHint(string text)
+        {
+            var label = new Label(text);
+            label.AddToClassList("market-hint");
+            _list.Add(label);
+        }
+
+        void AddRefreshBar()
+        {
+            var bar = new VisualElement();
+            bar.AddToClassList("market-refresh-bar");
+
+            var refresh = new Button(() =>
+            {
+                if (!_session.Market.TryManualRefresh())
+                    ShowInfo("灵石不足", "手动刷新需要更多灵石，稍后再试。");
+                RebuildAll();
+            });
+            refresh.AddToClassList("market-refresh-button");
+            Bind(refresh,
+                () => $"刷新 ◇{NumberFormatter.Format(_session.Market.GetRefreshCost(), 0)}",
+                () => _session.Market.GetRefreshCost() <= _session.Currencies.Get(CurrencyIds.SpiritStone));
+            bar.Add(refresh);
+
+            var free = new Label();
+            free.AddToClassList("market-refresh-free");
+            Bind(free, () =>
+            {
+                long remainTicks = _session.Market.FreeRefreshAtTicks - DateTime.UtcNow.Ticks;
+                if (remainTicks <= 0) return "免费刷新已就绪";
+                TimeSpan t = TimeSpan.FromTicks(remainTicks);
+                return $"免费刷新 {t.Hours:00}:{t.Minutes:00}:{t.Seconds:00}";
+            });
+            bar.Add(free);
+
+            _list.Add(bar);
+        }
+
+        /// <summary>Shelf row: icon + name / tier + effect + price + buy.</summary>
+        void AddStockRow(MarketSystem.StockItem item)
+        {
+            var row = new VisualElement();
+            row.AddToClassList("market-row");
+            if (item.Kind == MarketEntryKind.Empty) row.AddToClassList("market-row-empty");
+
+            if (item.Kind != MarketEntryKind.Empty)
+            {
+                var icon = new VisualElement();
+                icon.AddToClassList("market-row-icon");
+                var iconClass = IconClassOf(item.Kind, item.ItemId);
+                if (!string.IsNullOrEmpty(iconClass)) icon.AddToClassList(iconClass);
+                row.Add(icon);
+            }
+
+            var info = new VisualElement();
+            info.AddToClassList("market-row-info");
+            var name = new Label(item.Kind == MarketEntryKind.Empty || item.Tier <= 0
+                ? item.Name
+                : $"{item.Name} · {SkillLoadoutSystem.QualityNames[item.Tier]}");
+            name.AddToClassList("market-row-name");
+            name.AddToClassList("market-q" + Math.Max(item.Tier, 1));
+            var desc = new Label(StockEffectText(item));
+            desc.AddToClassList("market-row-desc");
+            info.Add(name);
+            info.Add(desc);
+            row.Add(info);
+
+            if (item.Kind != MarketEntryKind.Empty)
+            {
+                var price = new Label($"◇{NumberFormatter.Format(item.Price, 0)}{(item.Amount > 1 ? $" ×{item.Amount}" : string.Empty)}");
+                price.AddToClassList("market-row-price");
+                row.Add(price);
+
+                var buy = new Button(() =>
+                {
+                    if (!_session.Market.TryBuy(_activeTab, item.Slot))
+                        ShowInfo("无法购买", "灵石不足、背包已满或商品已售出。");
+                    RebuildAll();
+                });
+                buy.AddToClassList("market-buy-button");
+                buy.text = "购买";
+                Bind(buy, null, () => item.Price <= _session.Currencies.Get(CurrencyIds.SpiritStone) && item.CanBuy);
+                row.Add(buy);
+            }
+
+            _list.Add(row);
+        }
+
+        /// <summary>Shelf icon class: pills / artifacts use the generated market-icon-*; skills reuse SkillPanel's skill-icon-*.</summary>
+        string IconClassOf(MarketEntryKind kind, string itemId)
+        {
+            switch (kind)
+            {
+                case MarketEntryKind.Pill:
+                case MarketEntryKind.Artifact:
+                    return "market-icon-" + itemId;
+                case MarketEntryKind.Skill:
+                    return "skill-icon-" + itemId;
+                default:
+                    return null; // 空货架无专属图标，保留底座样式
+            }
+        }
+
+        /// <summary>Shelf second column: effect information of the item (user rework requirement).</summary>
+        string StockEffectText(MarketSystem.StockItem item)
+        {
+            switch (item.Kind)
+            {
+                case MarketEntryKind.Pill:
+                    string effect = _session.Configs.Pills.TryGet(item.ItemId, out PillRow pill)
+                        ? PillEffectText(pill)
+                        : string.Empty;
+                    double ratio = 1;
+                    var entry = _session.Save.run.marketStock?.FirstOrDefault(e => e != null && e.tab == _activeTab && e.slot == item.Slot);
+                    if (entry != null && entry.priceRatio > 0) ratio = entry.priceRatio;
+                    return string.IsNullOrEmpty(effect) ? $"炼制价 ×{ratio:0.#}" : $"{effect} · 炼制价 ×{ratio:0.#}";
+
+                case MarketEntryKind.Artifact:
+                    return _session.Configs.Artifacts.TryGet(item.ItemId, out ArtifactRow artifact)
+                        ? $"主属性：{StatIds.DisplayName(artifact.mainStatId)}"
+                        : "成品法宝";
+
+                case MarketEntryKind.Skill:
+                    return _session.Configs.Skills.TryGet(item.ItemId, out SkillRow skill)
+                        ? SkillEffectText(skill.effectStatId, skill.effectValuePerLevel, skill.effectKind)
+                        : "功法成长线";
+
+                default:
+                    return "该品级暂无满足条件的商品";
+            }
+        }
+
+        string PillEffectText(PillRow pill)
+        {
+            string value = pill.effectKind == 2 ? $"+{pill.effectValue * 100:0.#}%" : $"+{pill.effectValue:0.##}";
+            return $"{StatIds.DisplayName(pill.effectStatId)} {value} / {pill.durationSeconds:0} 秒";
+        }
+
+        string SkillEffectText(string statId, double perLevel, int effectKind)
+        {
+            string value = effectKind == 2 ? $"+{perLevel * 100:0.#}%" : $"+{perLevel:0.##}";
+            return $"{StatIds.DisplayName(statId)} 每级 {value}";
+        }
+
+        void ShowInfo(string title, string message)
+            => DialogRequested?.Invoke(title, message, "确定", null);
+
+        // ---------------- Inventory pane (icon grid) ----------------
+
+        void BuildInventoryPane()
+        {
+            if (_invScroll == null || _invTitle == null) return;
+
+            _invScroll.Clear();
+            // Return to the top after a tab switch / rebuild; otherwise the previous tab's scroll offset leaves blank space.
+            _invScroll.scrollOffset = Vector2.zero;
+            var grid = new VisualElement();
+            grid.AddToClassList("market-inv-grid");
+            _invScroll.Add(grid);
+
+            switch (_activeTab)
+            {
+                case MarketSystem.TabPills:
+                    _invTitle.text = "背包 · 丹药（点击图标查看与卖出）";
+                    BuildPillTiles(grid);
+                    break;
+                case MarketSystem.TabArtifacts:
+                    _invTitle.text = "背包 · 法宝（点击图标查看与卖出）";
+                    BuildArtifactTiles(grid);
+                    break;
+                default:
+                    _invTitle.text = "背包 · 功法（点击图标查看与卖出）";
+                    BuildSkillTiles(grid);
+                    break;
+            }
+        }
+
+        void AddTile(VisualElement grid, string iconClass, string badge, int tier, Action onClick)
+        {
+            var tile = new Button(onClick);
+            tile.AddToClassList("market-tile");
+
+            var icon = new VisualElement();
+            icon.AddToClassList("market-tile-icon");
+            if (!string.IsNullOrEmpty(iconClass)) icon.AddToClassList(iconClass);
+            tile.Add(icon);
+
+            if (!string.IsNullOrEmpty(badge))
+            {
+                var count = new Label(badge);
+                count.AddToClassList("market-tile-count");
+                tile.Add(count);
+            }
+
+            if (tier >= 1 && tier <= 4) tile.AddToClassList("market-tile-q" + tier);
+            grid.Add(tile);
+        }
+
+        void BuildPillTiles(VisualElement grid)
+        {
+            bool any = false;
+            foreach (PillRow pill in _session.Configs.Pills.Rows)
+            {
+                int count = _session.Inventory.Get(pill.id);
+                if (count <= 0) continue;
+                any = true;
+                AddTile(grid, "market-icon-" + pill.id, "×" + count, 0, () => OpenItemDetail(MarketEntryKind.Pill, pill.id));
+            }
+            if (!any) _invScroll.Add(MakeHint("背包里还没有丹药。"));
+        }
+
+        void BuildArtifactTiles(VisualElement grid)
+        {
+            bool any = false;
+            foreach (ArtifactRow artifact in _session.Configs.Artifacts.Rows)
+            {
+                int count = 0;
+                foreach (ArtifactInstanceSave inst in _session.Save.meta.artifactInstances)
+                {
+                    if (inst != null && inst.id == artifact.id) count++;
+                }
+                if (count <= 0) continue;
+                any = true;
+                AddTile(grid, "market-icon-" + artifact.id, "×" + count, Math.Clamp(artifact.qualityTier, 1, 4),
+                    () => OpenItemDetail(MarketEntryKind.Artifact, artifact.id));
+            }
+            if (!any) _invScroll.Add(MakeHint("尚未收集法宝：去秘境挑战 Boss，或在货架购买成品。"));
+        }
+
+        void BuildSkillTiles(VisualElement grid)
+        {
+            bool any = false;
+            foreach (SkillRow skill in _session.Configs.Skills.Rows)
+            {
+                if (!_session.SkillLoadout.IsOwned(skill.id)) continue;
+                any = true;
+                int level = _session.Upgrades.GetLevel(skill.id);
+                AddTile(grid, "skill-icon-" + skill.id, "Lv." + level, Math.Clamp(skill.quality, 1, 4),
+                    () => OpenItemDetail(MarketEntryKind.Skill, skill.id));
+            }
+            if (!any) _invScroll.Add(MakeHint("尚未拥有功法，可在上方货架购买。"));
+        }
+
+        VisualElement MakeHint(string text)
+        {
+            var label = new Label(text);
+            label.AddToClassList("market-hint");
+            return label;
+        }
+
+        // ---------------- Inventory info overlay (skill-detail styling; not a DialogPanel message box) ----------------
+
+        /// <summary>Open the item overlay: header icon + name / tier, effect description in the middle, sell (two-step) / close at bottom right.</summary>
+        void OpenItemDetail(MarketEntryKind kind, string itemId)
+        {
+            _detailKind = kind;
+            _detailId = itemId;
+            _sellArmed = false;
+            RefreshDetail();
+        }
+
+        void CloseDetail()
+        {
+            _detailId = null;
+            _sellArmed = false;
+            _sellArmReset?.Pause();
+            _sellArmReset = null;
+            _detailOverlay?.RemoveFromHierarchy();
+            _detailOverlay = null;
+        }
+
+        void RefreshDetail()
+        {
+            if (_detailOverlay == null && _detailId == null) return;
+
+            _detailOverlay?.RemoveFromHierarchy();
+            _detailOverlay = null;
+
+            if (_detailId == null || !IsVisible) return;
+
+            _detailOverlay = BuildItemDetailOverlay();
+            if (_detailOverlay == null) return;
+
+            // Same as SkillPanel: mount inside the drawer overlay-panel (mounting on the wrapper would cover the top bar).
+            var parent = _root.Q(className: "overlay-panel") ?? _root;
+            parent.Add(_detailOverlay);
+            UIFonts.Apply(_detailOverlay);
+        }
+
+        VisualElement BuildItemDetailOverlay()
+        {
+            switch (_detailKind)
+            {
+                case MarketEntryKind.Pill: return BuildPillDetail();
+                case MarketEntryKind.Artifact: return BuildArtifactDetail();
+                default: return BuildSkillDetail();
+            }
+        }
+
+        /// <summary>Detail card skeleton: reuses SkillPanel's skill-detail layout (icon box + title / subtitle + body + action row).</summary>
+        VisualElement BuildDetailShell(string iconClass, int qualityTier, string title, string subtitle,
+            out VisualElement body, out VisualElement actions)
+        {
+            var overlay = new VisualElement { name = "market-detail" };
+            overlay.AddToClassList("skill-detail");
+
+            var head = new VisualElement();
+            head.AddToClassList("skill-detail-head");
+            var frame = new VisualElement();
+            frame.AddToClassList("skill-slot-frame");
+            if (qualityTier >= 1 && qualityTier <= 4) frame.AddToClassList("skill-quality-" + qualityTier);
+            var icon = new VisualElement();
+            icon.AddToClassList("market-detail-icon");
+            if (!string.IsNullOrEmpty(iconClass)) icon.AddToClassList(iconClass);
+            frame.Add(icon);
+            head.Add(frame);
+
+            var titleBox = new VisualElement();
+            titleBox.AddToClassList("skill-detail-titlebox");
+            var titleLabel = new Label(title);
+            titleLabel.AddToClassList("skill-name");
+            if (qualityTier >= 1 && qualityTier <= 4) titleLabel.AddToClassList("skill-name-q" + qualityTier);
+            titleLabel.AddToClassList("skill-detail-title");
+            var subtitleLabel = new Label(subtitle);
+            subtitleLabel.AddToClassList("skill-detail-subtitle");
+            titleBox.Add(titleLabel);
+            titleBox.Add(subtitleLabel);
+            head.Add(titleBox);
+            overlay.Add(head);
+
+            body = new VisualElement();
+            body.AddToClassList("skill-detail-body");
+            overlay.Add(body);
+
+            actions = new VisualElement();
+            actions.AddToClassList("skill-detail-actions");
+            overlay.Add(actions);
+            return overlay;
+        }
+
+        /// <summary>Action row: sell (two-step: the first click becomes "Confirm sell?" and reverts after 3s) + close.</summary>
+        void BuildDetailActions(VisualElement actions, string sellText, Func<bool> canSell, Func<bool> doSell)
+        {
+            if (!string.IsNullOrEmpty(sellText))
+            {
+                var sellButton = new Button();
+                sellButton.AddToClassList("skill-action-button");
+                sellButton.text = sellText;
+                sellButton.SetEnabled(canSell());
+                sellButton.clicked += () =>
+                {
+                    if (!_sellArmed)
+                    {
+                        _sellArmed = true;
+                        sellButton.text = "确认出售？";
+                        _sellArmReset?.Pause();
+                        _sellArmReset = sellButton.schedule.Execute(() =>
+                        {
+                            _sellArmed = false;
+                            sellButton.text = sellText;
+                        }).StartingIn(3000);
+                        return;
+                    }
+
+                    _sellArmReset?.Pause();
+                    _sellArmReset = null;
+                    bool ok = doSell();
+                    if (ok)
+                    {
+                        CloseDetail();
+                        RebuildAll();
+                    }
+                    else
+                    {
+                        _sellArmed = false;
+                        sellButton.text = sellText;
+                        ShowInfo("无法卖出", "物品状态已变化（可能已上阵或已用完）。");
+                    }
+                };
+                actions.Add(sellButton);
+            }
+
+            var closeButton = new Button { text = "关闭" };
+            closeButton.AddToClassList("skill-action-button");
+            closeButton.clicked += CloseDetail;
+            actions.Add(closeButton);
+        }
+
+        VisualElement BuildPillDetail()
+        {
+            if (!_session.Configs.Pills.TryGet(_detailId, out PillRow pill)) return null;
+            int count = _session.Inventory.Get(pill.id);
+
+            VisualElement body, actions;
+            var overlay = BuildDetailShell("market-icon-" + pill.id, 0, pill.name,
+                $"持有 ×{count} · 携带上限 {pill.maxCarry}", out body, out actions);
+
+            var effectLine = new Label($"加成：{PillEffectText(pill)}\n服用冷却 {pill.cooldownSeconds:0} 秒");
+            effectLine.AddToClassList("skill-detail-line");
+            body.Add(effectLine);
+
+            var note = new Label("说明：卖出按炼制价的 30% 回收灵石，每次卖出 1 颗；服用后进入冷却并获得限时加成。");
+            note.AddToClassList("skill-detail-note");
+            body.Add(note);
+
+            BuildDetailActions(actions,
+                $"出售 ◇{NumberFormatter.Format(_session.Shop.GetSellValue(pill.id, 1), 0)}",
+                () => _session.Inventory.Get(pill.id) > 0,
+                () => _session.SellShopItem(pill.id, 1));
+            return overlay;
+        }
+
+        VisualElement BuildArtifactDetail()
+        {
+            if (!_session.Configs.Artifacts.TryGet(_detailId, out ArtifactRow artifact)) return null;
+
+            int tier = Math.Clamp(artifact.qualityTier, 1, 4);
+            int count = 0;
+            int affixes = 0;
+            foreach (ArtifactInstanceSave inst in _session.Save.meta.artifactInstances)
+            {
+                if (inst == null || inst.id != artifact.id) continue;
+                count++;
+                if (inst.affixes != null && inst.affixes.Count > affixes) affixes = inst.affixes.Count;
+            }
+
+            int sellable = _session.Market.GetSellableArtifactCount(artifact.id);
+            int equipped = count - sellable;
+            BigNumber sellValue = _session.Market.GetArtifactSellValue(artifact.id);
+
+            VisualElement body, actions;
+            var overlay = BuildDetailShell("market-icon-" + artifact.id, tier,
+                $"{artifact.name} · {SkillLoadoutSystem.QualityNames[tier]}",
+                $"持有 ×{count} · 可卖 {sellable}" + (equipped > 0 ? $" · 上阵 {equipped} 件" : string.Empty),
+                out body, out actions);
+
+            var statLine = new Label(
+                $"加成：主属性 {StatIds.DisplayName(artifact.mainStatId)}\n" +
+                (affixes > 0 ? $"最佳词条 {affixes} 条（融合可增加词条，同词条不叠加）" : "暂无词条"));
+            statLine.AddToClassList("skill-detail-line");
+            body.Add(statLine);
+
+            var note = new Label("说明：卖出回收品级定价的 30%（每件单独结算）；上阵中的法宝不可卖出；卖出后图鉴「曾拥有」保留，收集进度不回退。");
+            note.AddToClassList("skill-detail-note");
+            body.Add(note);
+
+            BuildDetailActions(actions,
+                sellable > 0 ? $"出售 ◇{NumberFormatter.Format(sellValue, 0)}" : null,
+                () => _session.Market.GetSellableArtifactCount(artifact.id) > 0,
+                () =>
+                {
+                    long uid = FirstSellableArtifactUid(artifact.id);
+                    return uid > 0 && _session.Market.TrySellArtifact(uid);
+                });
+            return overlay;
+        }
+
+        VisualElement BuildSkillDetail()
+        {
+            if (!_session.Configs.Skills.TryGet(_detailId, out SkillRow row)) return null;
+            var loadout = _session.SkillLoadout;
+            int tier = Math.Clamp(row.quality, 1, 4);
+            int level = _session.Upgrades.GetLevel(row.id);
+            int equippedSlot = loadout.GetEquippedSlot(row.id);
+            string slotText = equippedSlot != 0 ? $" · {SkillLoadoutSystem.SlotName(equippedSlot)}" : " · 库中";
+
+            VisualElement body, actions;
+            var overlay = BuildDetailShell("skill-icon-" + row.id, tier,
+                $"{row.name} · {SkillLoadoutSystem.QualityNames[tier]}",
+                $"Lv.{level}/{row.maxLevel}{slotText}" + (loadout.IsEquipped(row.id) ? " · 装备中" : string.Empty),
+                out body, out actions);
+
+            string per = row.effectKind == 2 ? $"+{row.effectValuePerLevel * 100:0.#}%" : $"+{row.effectValuePerLevel:0.##}";
+            double setBonus = loadout.GetActiveSetBonus();
+            double withSet = row.effectValuePerLevel * (1.0 + setBonus);
+            string perWithSet = row.effectKind == 2 ? $"+{withSet * 100:0.#}%" : $"+{withSet:0.##}";
+            double total = row.effectValuePerLevel * level * (1.0 + setBonus);
+            string totalText = row.effectKind == 2 ? $"+{total * 100:0.#}%" : $"+{total:0.##}";
+
+            var effectLine = new Label(
+                $"加成：{StatIds.DisplayName(row.effectStatId)} 每级 {per}（成套时 {perWithSet}）\n" +
+                (level > 0
+                    ? $"当前 Lv.{level}：{StatIds.DisplayName(row.effectStatId)} {totalText}"
+                    : $"获得后升级生效：{StatIds.DisplayName(row.effectStatId)} 每级 {per}"));
+            effectLine.AddToClassList("skill-detail-line");
+            body.Add(effectLine);
+
+            var mates = new List<string>();
+            int worn = 0;
+            foreach (SkillRow mate in _session.Configs.Skills.Rows)
+            {
+                if (mate.setId != row.setId) continue;
+                mates.Add(mate.name);
+                if (loadout.IsEquipped(mate.id)) worn++;
+            }
+            double setBonusOfQuality = SkillLoadoutSystem.GetSetBonusForQuality(row.quality);
+            string setName = SkillPanel.SetDisplayNames.TryGetValue(row.setId, out string sn) ? sn : row.setId;
+            var setLine = new Label(
+                $"套装：{setName}（{string.Join("/", mates)}）\n" +
+                $"三件佩戴成套：套内效果 +{setBonusOfQuality * 100:0}%（当前佩戴 {worn}/3，{(worn >= 3 ? "已激活" : "未激活")}）");
+            setLine.AddToClassList("skill-detail-line");
+            body.Add(setLine);
+
+            var note = new Label(
+                $"说明：卖出自动下槽并清零等级，返还累计升级消耗的 {SkillLoadoutSystem.RefundRatio * 100:0}%（购买价不退）；本体获得价不返还，买进卖出必亏。");
+            note.AddToClassList("skill-detail-note");
+            body.Add(note);
+
+            BuildDetailActions(actions,
+                $"出售 ◇{NumberFormatter.Format(loadout.GetRefundAmount(row), 0)}",
+                () => loadout.IsOwned(row.id),
+                () => loadout.TrySell(row.id));
+            return overlay;
+        }
+
+        long FirstSellableArtifactUid(string templateId)
+        {
+            foreach (ArtifactInstanceSave inst in _session.Save.meta.artifactInstances)
+            {
+                if (inst == null || inst.id != templateId) continue;
+                if (_session.Save.run.equippedArtifactIds != null &&
+                    _session.Save.run.equippedArtifactIds.Contains(inst.uid.ToString())) continue;
+                return inst.uid;
+            }
+            return 0;
+        }
+
+        // ---------------- Exchange tab ----------------
+
+        void AddExchangeSection()
+        {
+            AddTitle("灵石 → 修为（单向兑换）");
+            for (int tier = 0; tier < ConvertNames.Length; tier++)
+                AddConvertRow(tier);
+
+            AddTitle("灵石摸奖");
+
+            var gachaButton = new Button(OnGachaClicked);
+            gachaButton.AddToClassList("market-gacha-button");
+            Bind(gachaButton,
+                () => $"单抽 ◇{NumberFormatter.Format(_session.Market.GetGachaCost(), 0)}",
+                () => _session.Market.GetGachaCost() <= _session.Currencies.Get(CurrencyIds.SpiritStone));
+            _list.Add(gachaButton);
+
+            var pity = new Label();
+            pity.AddToClassList("market-pity-label");
+            Bind(pity, () =>
+                $"珍品保底还差 {_session.Market.PityRareLeft} 抽 · 法宝保底还差 {_session.Market.PityArtifactLeft} 抽");
+            _list.Add(pity);
+
+            AddHint("奖池：灵石返现 / 丹药 / 成品法宝 / 大奖（仙品优先）。摸奖为高方差渠道，商店货架更适合定向购买。");
+        }
+
+        void AddConvertRow(int tier)
+        {
+            var row = new VisualElement();
+            row.AddToClassList("market-convert-row");
+
+            var info = new VisualElement();
+            info.AddToClassList("market-row-info");
+            var name = new Label(ConvertNames[tier]);
+            name.AddToClassList("market-row-name");
+            var desc = new Label($"立即获得 当前修为秒产 ×{_session.Market.GetConvertSeconds(tier)} 秒 的修为");
+            desc.AddToClassList("market-row-desc");
+            info.Add(name);
+            info.Add(desc);
+            row.Add(info);
+
+            var price = new Label();
+            price.AddToClassList("market-row-price");
+            Bind(price, () => $"◇{NumberFormatter.Format(_session.Market.GetConvertCost(tier), 0)}");
+            row.Add(price);
+
+            var button = new Button(() =>
+            {
+                if (_session.Market.TryConvert(tier, out BigNumber gain))
+                    DialogRequested?.Invoke("兑换成功", $"获得 {NumberFormatter.Format(gain, 0)} 修为。", "确定", null);
+                else
+                    ShowInfo("无法兑换", "灵石不足或兑换仍在冷却中。");
+                RebuildAll();
+            });
+            button.AddToClassList("market-convert-button");
+            Bind(button,
+                () => _session.Market.ConvertOnCooldown(tier) ? CooldownText(_session.Market.GetConvertReadyTicks(tier)) : "兑换",
+                () => !_session.Market.ConvertOnCooldown(tier)
+                      && _session.Market.GetConvertCost(tier) <= _session.Currencies.Get(CurrencyIds.SpiritStone));
+            row.Add(button);
+
+            _list.Add(row);
+        }
+
+        static string CooldownText(long readyTicks)
+        {
+            long remain = readyTicks - DateTime.UtcNow.Ticks;
+            if (remain <= 0) return "兑换";
+            TimeSpan t = TimeSpan.FromTicks(remain);
+            return t.TotalHours >= 1 ? $"冷却 {t.Hours:00}:{t.Minutes:00}:{t.Seconds:00}" : $"冷却 {t.Minutes:00}:{t.Seconds:00}";
+        }
+
+        void OnGachaClicked()
+        {
+            MarketSystem.GachaResult result = _session.Market.TryGacha();
+            if (result == null)
+            {
+                ShowInfo("灵石不足", "摸奖需要更多灵石。");
+                return;
+            }
+
+            string message = result.Detail;
+            if (result.StoneGain > BigNumber.Zero)
+                message += $"\n获得 ◇{NumberFormatter.Format(result.StoneGain, 0)}。";
+            DialogRequested?.Invoke($"摸奖 · {result.Title}", message, "确定", null);
+            RebuildAll();
+        }
+    }
+}

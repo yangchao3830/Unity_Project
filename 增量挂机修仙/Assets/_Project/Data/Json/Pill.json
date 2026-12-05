@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"pill_juqi","name":"聚气丹","desc":"修为产出 +10% / 60秒","cost":80,"effectStatId":"CultivationPerSec","effectValue":0.1,"effectKind":2,"durationSeconds":60,"maxCarry":20,"useKind":1,"herbId":"herb_juqi","herbCount":2,"costTimeSeconds":120,"cooldownSeconds":90},
+    {"id":"pill_jizhu","name":"气血丹","desc":"修为产出 +20% / 60秒","cost":300,"effectStatId":"CultivationPerSec","effectValue":0.2,"effectKind":2,"durationSeconds":60,"maxCarry":10,"useKind":1,"herbId":"herb_xueshen","herbCount":2,"costTimeSeconds":0,"cooldownSeconds":90},
+    {"id":"pill_hujie","name":"赤焰丹","desc":"战力 +30% / 30秒","cost":500,"effectStatId":"CombatPower","effectValue":0.3,"effectKind":2,"durationSeconds":30,"maxCarry":5,"useKind":1,"herbId":"herb_chiyanhua","herbCount":2,"costTimeSeconds":0,"cooldownSeconds":0},
+    {"id":"pill_xuanbing","name":"玄冰丹","desc":"灵石产出 +40% / 60秒","cost":1500,"effectStatId":"SpiritStonePerSec","effectValue":0.4,"effectKind":2,"durationSeconds":60,"maxCarry":20,"useKind":1,"herbId":"herb_xuanbingzhi","herbCount":2,"costTimeSeconds":0,"cooldownSeconds":90},
+    {"id":"pill_youming","name":"幽冥丹","desc":"修为产出 +50% / 60秒","cost":8000,"effectStatId":"CultivationPerSec","effectValue":0.5,"effectKind":2,"durationSeconds":60,"maxCarry":20,"useKind":1,"herbId":"herb_youminglian","herbCount":2,"costTimeSeconds":0,"cooldownSeconds":90},
+    {"id":"pill_liekong","name":"裂空丹","desc":"战力 +60% / 30秒","cost":40000,"effectStatId":"CombatPower","effectValue":0.6,"effectKind":2,"durationSeconds":30,"maxCarry":10,"useKind":1,"herbId":"herb_liekongguo","herbCount":2,"costTimeSeconds":0,"cooldownSeconds":0},
+    {"id":"pill_hundun","name":"混沌丹","desc":"修为产出 +70% / 60秒","cost":200000,"effectStatId":"CultivationPerSec","effectValue":0.7,"effectKind":2,"durationSeconds":60,"maxCarry":5,"useKind":1,"herbId":"herb_hundunlinggen","herbCount":2,"costTimeSeconds":0,"cooldownSeconds":90}
+  ]
+}

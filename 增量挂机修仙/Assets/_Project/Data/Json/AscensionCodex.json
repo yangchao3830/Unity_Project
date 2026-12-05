@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"codex_qinglian","name":"青莲道种","cost":5,"effectStatId":"CultivationPerSec","effectKind":2,"effectValue":0.1},
+    {"id":"codex_fentian","name":"焚天宝箓","cost":10,"effectStatId":"CultivationPerTap","effectKind":2,"effectValue":0.25},
+    {"id":"codex_juling","name":"聚灵盆纹","cost":20,"effectStatId":"SpiritStonePerSec","effectKind":2,"effectValue":0.1},
+    {"id":"codex_zixiao","name":"紫霄雷典","cost":40,"effectStatId":"CultivationCritMultiplier","effectKind":1,"effectValue":0.5},
+    {"id":"codex_qiankun","name":"乾坤袋","cost":80,"effectStatId":"SpiritStonePerTap","effectKind":2,"effectValue":0.25},
+    {"id":"codex_zhenyue","name":"镇岳玄符","cost":160,"effectStatId":"CombatPower","effectKind":2,"effectValue":0.1},
+    {"id":"codex_jiuzhuan","name":"九转玄功","cost":320,"effectStatId":"CultivationPerSec","effectKind":3,"effectValue":1.25},
+    {"id":"codex_tiancan","name":"天蚕宝衣","cost":640,"effectStatId":"CombatPower","effectKind":2,"effectValue":0.25},
+    {"id":"codex_hetu","name":"河图洛书","cost":1280,"effectStatId":"SpiritStonePerSec","effectKind":2,"effectValue":0.3},
+    {"id":"codex_taixu","name":"太虚道图","cost":2560,"effectStatId":"CultivationPerSec","effectKind":4,"effectValue":1.5}
+  ]
+}

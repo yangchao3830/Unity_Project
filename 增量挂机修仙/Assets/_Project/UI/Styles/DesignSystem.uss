@@ -1,0 +1,2802 @@
+/* ==========================================================================
+   修仙挂机 · 设计系统（UI Toolkit）
+   基准分辨率 1080 × 1920（竖屏），所有尺寸按这个基准写，缩放交给 PanelSettings。
+   ========================================================================== */
+
+/* 主界面根：背景图 + 压暗层 + 内容，三层叠放 */
+.app-root {
+    flex-grow: 1;
+}
+
+/* 背景图（无人物+无静态石阵版）：ui_main_bg_nofigure_plain_1080x1920.png
+   静态石雕法阵已 AI 擦除（平台素石面），动态金色法阵由 meditation-vfx 承担；
+   原无石阵版 ui_main_bg_nofigure_1080x1920.png 与含人物版 ui_main_bg_portrait_1080x1920.png 均保留可回退 */
+.app-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_bg_nofigure_plain_1080x1920.png?fileID=2800000&guid=ed062ececdbbda74b99ce86b80535cf7&type=3");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* 舞台容器：背景/光环/金尘/人物四层统一按 1080x1920 设计坐标排版并整体缩放。
+   面板偏离 16:9 时 MeditationStageFitter 按 cover 公式缩放居中（等价背景 scale-and-crop），
+   层与层不再错位；1080x1920 时缩放为 1，与原布局完全一致 */
+.meditation-stage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1080px;
+    height: 1920px;
+    margin-left: -540px;
+    margin-top: -960px;
+    transform-origin: center;
+}
+
+/* 压暗层：背景图中央是亮色的白衣打坐人物，不压暗的话金色数值看不清 */
+.app-scrim {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(8, 10, 16, 0.42);
+}
+
+/* 打坐光环容器：正方形布局 1080x1080 铺满屏宽（中心 540,1332 仍对齐台面法阵椭圆），
+   两侧环带完全露在人物衣摆之外不再被衣服压住；
+   MeditationRingAnimator 对容器做 scaleY 压扁（贴地倾斜，比例 0.174） */
+.meditation-vfx {
+    position: absolute;
+    left: 0;
+    top: 792px;
+    width: 1080px;
+    height: 1080px;
+    transform-origin: center;
+}
+
+/* 光环自转层：圆形符文环贴图（900x894）在压扁空间内自转，先转圆后压扁＝绕地面法线旋转 */
+.meditation-ring-spin {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url("project://database/Assets/_Project/Art/UI/VFX/ui_main_fx_aura_ring.png?fileID=2800000&guid=d5c9be55574d12a4c9f4e9acac156723&type=3");
+    -unity-background-scale-mode: scale-to-fit;
+    transform-origin: center;
+}
+
+/* 打坐人物层：从背景拆分的透明人物立绘（1132x959），按 0.75 比例映射回设计坐标，
+   盖在光环之上，特效不再遮挡人物（top 634 = 拆层 bbox 675+170 后按 0.75 折算） */
+.meditation-figure {
+    position: absolute;
+    left: 116px;
+    top: 634px;
+    width: 849px;
+    height: 719px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure.png?fileID=2800000&guid=d50304704803aa1489c37d4b2479b5a8&type=3");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* 筑基期打坐人物（MainScreenController 按大境界序号切换此类，仅覆盖底图；后续境界类同） */
+.meditation-figure-zhuji {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_zhuji.png?fileID=2800000&guid=8775da2c4406fc04c9bde5ced75eb82e&type=3");
+}
+
+/* 结丹期：丹田鎏金光丹 */
+.meditation-figure-jindan {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_jindan.png?fileID=2800000&guid=f5200e6df5cd4d842964c71e10e62173&type=3");
+}
+
+/* 元婴期：头顶青玉元婴显化 */
+.meditation-figure-yuanying {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_yuanying.png?fileID=2800000&guid=fae06b9fbcf835a40a507e089d25675c&type=3");
+}
+
+/* 化神期：紫金神辉背光 */
+.meditation-figure-huashen {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_huashen.png?fileID=2800000&guid=c203dc270a5d1ea418182c7a64fe49e9&type=3");
+}
+
+/* 炼虚期：星空虚空纹袍 */
+.meditation-figure-lianxu {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_lianxu.png?fileID=2800000&guid=be7052875f0a4d842a3a1cd291e1270c&type=3");
+}
+
+/* 合体期：金色法则光环 */
+.meditation-figure-heti {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_heti.png?fileID=2800000&guid=c0f8d8789f8dd384492459c6dd6a06d1&type=3");
+}
+
+/* 大乘境：鎏金佛光金身 */
+.meditation-figure-dacheng {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_dacheng.png?fileID=2800000&guid=48abafc5142242a4faa50689ab5cc116&type=3");
+}
+
+/* 修为金尘粒子层：铺满全屏、插在光环与人物之间（UXML 顺序在 figure 之前＝人物身后渲染，永不遮挡人物）。
+   粒子个体（.meditation-mote）的位置/尺寸/透明度/染色由 MeditationMoteVfx 每帧驱动 */
+.meditation-motes {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.meditation-mote {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 16px;
+    height: 16px;
+    display: none;
+    background-image: url("project://database/Assets/_Project/Art/UI/VFX/ui_fx_mote_soft.png?fileID=2800000&guid=61eaaa37962fa974081d3e8d6700cec1&type=3");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.screen {
+    flex-grow: 1;
+    background-color: rgba(0, 0, 0, 0);
+    padding: 32px 28px 24px 28px;
+}
+
+/* ---------- ① 顶部信息条 ---------- */
+
+/* 顶部信息条：整条一块青玉石牌底图（Assets/_Project/Art/UI/Panels/ui_top_bar.png）
+   左右 padding 按石牌两端龙首纹宽度预留，正文只落在中间平坦区 */
+.top-bar {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 110px 8px 110px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_top_bar.png?fileID=2800000&guid=c74e5e542fffeb648bd499cf8fafc2b0&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 300;
+    -unity-slice-right: 300;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+/* 境界名：与修炼槽进度数字同一套嵌金效果（暖金填充 + 深描边 + 投影），字号保持标题层级 */
+.realm-title {
+    font-size: 34px;
+    color: rgb(255, 247, 224);
+    -unity-font-style: bold;
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.95);
+    -unity-text-outline: rgb(30, 20, 8);
+    -unity-text-outline-width: 1.5px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 0 12px 0 16px;
+    min-width: 112px;
+    -unity-text-align: middle-left;
+}
+
+.progress-wrap {
+    flex-grow: 1;
+    justify-content: center;
+    margin-right: 18px;
+    position: relative;
+}
+
+/* 修为条：古铜金浮雕凹槽石条 + 暖金灵气流光填充（宽度仍由 MainScreenController 按 percentage 驱动）。
+   小端头版：端头仅占宽 2%，slice 14 保收边；凹槽净区为垂直 17%~79%（图高 52），填充以 padding 嵌入槽中心 */
+.progress-track {
+    height: 52px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 12px 16px 14px 16px;
+    overflow: hidden;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_progress_track.png?fileID=2800000&guid=95456c8d6405ea04583d45ff8735b1b8&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 14;
+    -unity-slice-right: 14;
+    -unity-slice-top: 13;
+    -unity-slice-bottom: 13;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_progress_fill.png?fileID=2800000&guid=f588866a00a3e9e48b7731ad7009378b&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 13;
+    -unity-slice-right: 13;
+    -unity-slice-top: 13;
+    -unity-slice-bottom: 13;
+}
+
+/* 进度数字：金字嵌在黄色填充条内部，跟随填充段水平居中、凹槽内垂直居中
+   （Label 铺满 progress-fill，文字超宽时向两侧溢出，由凹槽 overflow:hidden 裁边） */
+.progress-text {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    white-space: nowrap;
+    font-size: 22px;
+    color: rgb(255, 247, 224);
+    -unity-font-style: bold;
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.95);
+    -unity-text-outline: rgb(30, 20, 8);
+    -unity-text-outline-width: 1.5px;
+    -unity-text-align: middle-center;
+}
+
+/* 灵石：整块宝石石板胶囊（左侧蓝绿灵石宝石，右侧留空叠数值），尺寸与192x48底图一致 */
+.stat-chip {
+    width: 192px;
+    height: 48px;
+    flex-shrink: 0;
+    font-size: 22px;
+    color: rgb(255, 236, 190);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.95);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 0 8px 0 62px;
+    margin-right: 10px;
+    -unity-text-align: middle-left;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_chip_stone.png?fileID=2800000&guid=88ea316ecb151d74db3689baf6be9254&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* 设置：全局按钮，太极八卦石牌图标，absolute 固定在屏幕右上角石牌装饰区，不占顶栏 flex 空间 */
+.icon-button {
+    position: absolute;
+    top: 4px;
+    right: 2px;
+    width: 64px;
+    height: 64px;
+    font-size: 0px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 0;
+    margin: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_icon_settings.png?fileID=2800000&guid=bcf4d77870eaf644cbd29321db3b3d93&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* 突破按钮：突破玩法暂未开放，CSS 固定隐藏（首帧即不显示；恢复时去掉 display:none 并还原 controller 显隐判断） */
+.breakthrough-chip {
+    display: none;
+    width: 120px;
+    height: 50px;
+    flex-shrink: 0;
+    font-size: 24px;
+    color: rgb(255, 227, 158);
+    -unity-font-style: bold;
+    text-shadow: 0 2px 6px rgba(6, 8, 14, 0.95);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 0;
+    margin-right: 10px;
+    -unity-text-align: middle-center;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_btn_breakthrough.png?fileID=2800000&guid=4c849413a4d1d7f46802bcd4673b6594&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* ---------- 顶部信息区：修为 / 战力 / 灵石 三枚等宽等高徽章 ---------- */
+/* 统一设计：深色圆角底 + 金边，左侧金环图标底座 + 右侧标题/速率/风格化数值；
+   三卡同一底框（不再用灵石宝石拉伸底图），宽度收窄居中，高度统一。 */
+
+.stats-strip {
+    flex-direction: row;
+    justify-content: center;
+    padding: 10px 0 4px 0;
+    margin-bottom: 6px;
+}
+
+/* 广告接入测试按钮：第三枚灵石徽章正下方居中（.screen 内容区两侧各内缩 28px，97=66+31 运行态校准值） */
+.ad-test-button {
+    align-self: flex-end;
+    width: 190px;
+    height: 44px;
+    margin: 0 97px 6px 0;
+    font-size: 20px;
+    color: rgb(255, 231, 168);
+    background-color: rgba(10, 14, 24, 0.62);
+    border-radius: 14px;
+    border-width: 2px;
+    border-color: rgba(168, 140, 90, 0.9);
+}
+
+.stat-badge {
+    width: 308px;
+    height: 84px;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 14px 0 12px;
+    margin: 0 6px;
+    background-color: rgba(10, 14, 24, 0.62);
+    border-radius: 20px;
+    border-width: 2px;
+    border-color: rgba(168, 140, 90, 0.9);
+}
+
+.stat-icon {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    margin-right: 12px;
+    border-radius: 28px;
+    border-width: 2px;
+    border-color: rgba(222, 186, 110, 0.95);
+    background-color: rgba(48, 40, 20, 0.55);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.stat-icon-cultivation {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_icon_cultivation.png?fileID=2800000&guid=2859f976dfecb3949b3b3be7c1cae33d&type=3");
+}
+
+.stat-icon-power {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_icon_power.png?fileID=2800000&guid=c6cb286ac8f2efe4abe1ba987a176057&type=3");
+}
+
+.stat-icon-stone {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_icon_stone.png?fileID=2800000&guid=ca4471ca935d8ac4797987bbdeecae62&type=3");
+}
+
+/* 列表行小图标（图鉴/天赋共用）：与 .stat-icon 同款金环底座，逐名 background-image 见下方 #codex-icon-* / #talent-icon-* 规则 */
+.codex-icon,
+.talent-icon {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    margin-right: 14px;
+    border-radius: 28px;
+    border-width: 2px;
+    border-color: rgba(222, 186, 110, 0.95);
+    background-color: rgba(48, 40, 20, 0.55);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* 图鉴卡片标题行：图标 + 名称水平排列 */
+.row-name-line {
+    flex-direction: row;
+    align-items: center;
+}
+
+/* 修炼图鉴逐名底图（ui_codex_*.png，128px 切片，与 AscensionCodex.csv 一一对应） */
+#codex-icon-codex_qinglian {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_qinglian.png?fileID=2800000&guid=90b654a035179954f903b677e9facfbe&type=3");
+}
+
+#codex-icon-codex_fentian {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_fentian.png?fileID=2800000&guid=3239d8546d2a4a448b6bfd4b4c475570&type=3");
+}
+
+#codex-icon-codex_juling {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_juling.png?fileID=2800000&guid=b88a323dfc66f7d4a8136d69fada1e7a&type=3");
+}
+
+#codex-icon-codex_zixiao {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_zixiao.png?fileID=2800000&guid=a2b4ba265a54cda41aff25416400fcee&type=3");
+}
+
+#codex-icon-codex_qiankun {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_qiankun.png?fileID=2800000&guid=5a6ab174f6e03b046bab3837bd1262f3&type=3");
+}
+
+#codex-icon-codex_zhenyue {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_zhenyue.png?fileID=2800000&guid=fed07cb515f06284e8154de8ba2d07f6&type=3");
+}
+
+#codex-icon-codex_jiuzhuan {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_jiuzhuan.png?fileID=2800000&guid=7b3509a476892df4fb957905edfb0291&type=3");
+}
+
+#codex-icon-codex_tiancan {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_tiancan.png?fileID=2800000&guid=eec7af0dbc63c0f4b8444d8f75b1006f&type=3");
+}
+
+#codex-icon-codex_hetu {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_hetu.png?fileID=2800000&guid=3fa025ad32b40a3469fbc49ba97b887b&type=3");
+}
+
+#codex-icon-codex_taixu {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_codex_taixu.png?fileID=2800000&guid=36f56dfce6a24944ebcd3d1a06c19419&type=3");
+}
+
+/* 天赋逐名底图（ui_talent_*.png，128px 切片，与 Talent.csv 一一对应） */
+#talent-icon-talent_insight {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_talent_insight.png?fileID=2800000&guid=ba9a07fc84b853346ae77c61fee1b201&type=3");
+}
+
+#talent-icon-talent_power {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_talent_power.png?fileID=2800000&guid=8ee5702176afa7a4aa47ba89cadb1cb4&type=3");
+}
+
+#talent-icon-talent_fortune {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_talent_fortune.png?fileID=2800000&guid=342fe582ee8faf743b09843baaf02083&type=3");
+}
+
+#talent-icon-talent_daoxin {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_talent_daoxin.png?fileID=2800000&guid=58344371157430344a124a8eff556440&type=3");
+}
+
+#talent-icon-talent_void {
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_talent_void.png?fileID=2800000&guid=117988ca5280cda47b67603ae8ebdea2&type=3");
+}
+
+.stat-text {
+    flex-grow: 1;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.stat-title-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.stat-title {
+    font-size: 24px;
+    color: rgb(216, 198, 158);
+    -unity-font-style: bold;
+}
+
+.stat-rate {
+    font-size: 20px;
+    margin-left: 10px;
+    color: rgb(140, 214, 168);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.9);
+}
+
+.stat-value {
+    font-size: 36px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.9);
+    -unity-text-outline: rgb(12, 10, 8);
+    -unity-text-outline-width: 1px;
+}
+
+.stat-value-cultivation {
+    color: rgb(255, 236, 190);
+}
+
+.stat-value-power {
+    color: rgb(238, 196, 122);
+}
+
+.stat-value-stone {
+    color: rgb(158, 220, 255);
+}
+
+/* ---------- 打坐区细节：飘字在人物头顶，按钮本身完全透明 ---------- */
+
+/* 点击反馈行：头顶上方三列平齐（左·修为黄 / 中·连击 / 右·灵石蓝），粒子汇聚目标 */
+.tap-feedback {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 15%;
+    height: 52px;
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-end;
+}
+
+.tap-gain {
+    font-size: 34px;
+    color: rgb(255, 228, 158);
+    -unity-font-style: bold;
+    -unity-text-align: middle-right;
+    text-shadow: 0 2px 8px rgba(6, 8, 14, 0.95);
+    -unity-text-outline: rgb(30, 20, 8);
+    -unity-text-outline-width: 2px;
+    min-width: 210px;
+    margin-right: 16px;
+}
+
+/* 灵石飘字：与修为同一行右侧，蓝色 */
+.tap-stone {
+    font-size: 34px;
+    color: rgb(158, 220, 255);
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+    text-shadow: 0 2px 8px rgba(6, 8, 14, 0.95);
+    -unity-text-outline: rgb(30, 20, 8);
+    -unity-text-outline-width: 2px;
+    min-width: 210px;
+    margin-left: 16px;
+}
+
+.combo-label {
+    font-size: 24px;
+    color: rgb(255, 190, 120);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    text-shadow: 0 2px 6px rgba(6, 8, 14, 0.9);
+    min-width: 140px;
+    margin-bottom: 4px;
+}
+
+/* 挂机为主：自动打坐常开，开关按钮隐藏（保留节点便于日后恢复） */
+.auto-status {
+    display: none;
+}
+
+/* ---------- ⑥ 中央区 ---------- */
+
+.center-area {
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.center-core {
+    flex-grow: 1;
+    align-self: stretch;
+    position: relative;
+}
+
+/* 隐形点击区：整块中央区域都能点，透明无色不挡人物 */
+.tap-zone {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    color: rgba(0, 0, 0, 0);
+    font-size: 1px;
+}
+
+/* 面板底部主按钮：翡翠玉按钮底图（ui_btn_jade_9s.png），保留飞升的绿色主题 */
+.primary-button {
+    margin-top: 24px;
+    min-height: 104px;
+    min-width: 320px;
+    font-size: 34px;
+    color: rgb(20, 34, 24);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_jade_9s.png?fileID=2800000&guid=0d70f19e3fe7e134b978201ba6b33251&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 180;
+    -unity-slice-right: 180;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+.primary-button:disabled {
+    opacity: 0.25;
+}
+
+/* ---------- ⑤⑦ 侧栏 ---------- */
+
+.side-column {
+    justify-content: center;
+    padding: 0 4px;
+}
+
+/* 两侧入口：专属石牌底图（图标烤入上半部，下半部留空；文字缩小放底部） */
+.side-button {
+    min-height: 92px;
+    min-width: 120px;
+    font-size: 20px;
+    color: rgb(232, 214, 176);
+    background-color: rgba(0, 0, 0, 0);
+    border-radius: 18px;
+    margin: 6px 0;
+    padding: 6px 8px 8px 8px;
+    border-width: 0;
+    white-space: normal;
+    -unity-text-align: lower-center;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_btn_common_side.png?fileID=2800000&guid=e15b506f73ec94540b1107e429b9288a&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 10;
+    -unity-slice-right: 10;
+    -unity-slice-top: 10;
+    -unity-slice-bottom: 10;
+}
+
+/* ---------- 红点角标（任务可领 / 奇遇待抉择 / 秘境剩次数 / 塔可打 / 可飞升） ---------- */
+
+/* 侧栏与底栏入口都用"槽位"包一层，红点绝对定位在右上角 */
+.nav-slot {
+    position: relative;
+    margin: 6px 0;
+}
+
+.nav-slot .side-button {
+    margin: 0;
+}
+
+/* 底部入口等宽：flex-basis:0 让 6 个 slot 平分整行；margin 收窄到 4px，给两端端饰让位后尽量保按钮宽度 */
+.grid-slot {
+    position: relative;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    margin: 0 4px;
+}
+
+.grid-slot .grid-button {
+    flex-grow: 1;
+    margin: 0;
+}
+
+.red-dot {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    min-width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    padding: 0 8px;
+    background-color: rgb(214, 78, 78);
+    color: rgb(255, 244, 240);
+    font-size: 22px;
+    -unity-text-align: middle-center;
+    border-width: 2px;
+    border-color: rgb(16, 18, 28);
+    display: none;
+}
+
+.red-dot.shown {
+    display: flex;
+}
+
+/* ---------- ⑧ 底部 6 入口 ---------- */
+
+/* 底栏横条底图：深墨玉石纯色 + 金边（ui_bottom_bar_9s.png 1080x146，v2 小端饰版：
+   两端卷云饰实测 49px，slice 56 盖住饰区）。margin 抵消 .screen 左右 28px 内边距实现全出血；
+   竖向 padding 16/18 + 按钮 112 = 条高 146 与图 1:1；左右 padding 62px 按钮行贴近端饰、铺满中间纯色区 */
+.bottom-grid {
+    flex-direction: row;
+    margin: 0 -28px;
+    padding-top: 16px;
+    padding-bottom: 18px;
+    padding-left: 62px;
+    padding-right: 62px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_bottom_bar_9s.png?fileID=2800000&guid=f2327d73ad575c248861911f11fb2348&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 56;
+    -unity-slice-right: 56;
+    -unity-slice-top: 22;
+    -unity-slice-bottom: 22;
+}
+
+/* 底部 5 入口：专属石牌底图（图标烤入上半部，下半部留空；文字缩小放底部） */
+.grid-button {
+    flex-grow: 1;
+    margin: 0 5px;
+    min-height: 112px;
+    font-size: 24px;
+    color: rgb(238, 224, 190);
+    background-color: rgba(0, 0, 0, 0);
+    border-radius: 20px;
+    border-width: 0;
+    padding: 6px 8px 10px 8px;
+    -unity-text-align: lower-center;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_btn_common_bottom.png?fileID=2800000&guid=fe4a675571ef48d42a2921d85c67ca79&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 12;
+    -unity-slice-right: 12;
+    -unity-slice-top: 12;
+    -unity-slice-bottom: 12;
+}
+
+.grid-button:active {
+    opacity: 0.78;
+}
+
+/* 未解锁的入口（如未到化神的飞升）置灰不可点 */
+.grid-button:disabled {
+    opacity: 0.35;
+    color: rgb(140, 146, 162);
+    border-color: rgb(52, 58, 74);
+}
+
+/* ---------- 导航入口专属底图：每按钮独立石牌+图标，1:1 尺寸（侧 120x92 / 底 195x112） ---------- */
+
+#nav-quest {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_quest.png?fileID=2800000&guid=92078a238134b0e48bac249f80b611cf&type=3");
+}
+
+#nav-encounter {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_encounter.png?fileID=2800000&guid=9f7e51997cfe32d4fab0351467975742&type=3");
+}
+
+#nav-secret {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_secret.png?fileID=2800000&guid=2d2a647df63516e4791986afc1b001b4&type=3");
+}
+
+#nav-tower {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_tower.png?fileID=2800000&guid=0063c5c22f53a6143a5a2b515a177ddf&type=3");
+}
+
+#nav-skill {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_skill.png?fileID=2800000&guid=89a3e02ae8f757a4894e6c9ca13b4593&type=3");
+}
+
+#nav-pill {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_pill.png?fileID=2800000&guid=7d4bf1cd29b2f4c4292731ab52b92d61&type=3");
+}
+
+#nav-shop {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_shop.png?fileID=2800000&guid=7e5ba2a7e97e36b4e87466ed5d2787c3&type=3");
+}
+
+#nav-cave {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_cave.png?fileID=2800000&guid=95e37cb08378da148bc17f7e46315859&type=3");
+}
+
+#nav-artifact {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_artifact.png?fileID=2800000&guid=e1848441140fd444caf277eb2c5fe1e3&type=3");
+}
+
+#nav-ascension {
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_nav_ascension.png?fileID=2800000&guid=e0c9b05e5fc620c40ae39e9a81c5bc78&type=3");
+}
+
+/* ---------- 二级面板 ---------- */
+
+.overlay-container {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.overlay-panel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    /* 同时给 100% 尺寸：Tuanjie 的 UI Toolkit 对 top+bottom 拉伸解析不稳定，这里双保险 */
+    width: 100%;
+    height: 100%;
+    /* 与主界面同款洞府插画做底（面板 1080x1920 与图同尺寸，1:1 铺满不裁切），
+       不再是纯色深底；压暗交给首个子元素 .panel-scrim（见各面板 UXML） */
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_bg_portrait_1080x1920.png?fileID=2800000&guid=f136d13ea4852ca4d871f95eb2ceb9c7&type=3");
+    -unity-background-scale-mode: scale-and-crop;
+    background-color: rgb(8, 10, 16);
+    padding: 40px 28px 32px 28px;
+}
+
+/* 镇妖塔专属背景：CreateActionPanel 的 panel-bg-{id} 类挂在 Instantiate() 的包装容器上，
+   真面板 .overlay-panel 是其子层且自带洞府底图（子层后画会盖掉父层背景），
+   因此用后代选择器把塔楼底图下推到 .overlay-panel 本身替换洞府图；其余属性沿用基类 */
+.panel-bg-tower .overlay-panel {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_tower_bg_portrait_1080x1920.png?fileID=2800000&guid=d570c5ac6b2050346aa61c556c61a7f0&type=3");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* 底部半屏通用二级面板（2026-12-02，功法阁已启用）：wrapper 整屏透明挡住主界面点击
+   （2026-12-02 应用户要求去掉半透明压暗，不再叠黑），
+   真面板 .overlay-panel 改成贴底纯色圆角抽屉——高 700px（约屏幕 36%），上沿落在打坐人物
+   下方，不铺插画也不占满窗口。其余二级面板启用方式：wrapper 追加 .panel-bottom-sheet 类，
+   或把对应 .panel-bg-{id} 追加进下面三条选择器 */
+.panel-bottom-sheet,
+.panel-bg-skill {
+    background-color: rgba(8, 10, 16, 0);
+}
+
+.panel-bottom-sheet .overlay-panel,
+.panel-bg-skill .overlay-panel {
+    position: absolute;
+    left: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    height: 700px;
+    background-image: none;
+    background-color: rgb(16, 20, 32);
+    border-color: rgb(168, 140, 90);
+    border-top-width: 2px;
+    border-top-left-radius: 36px;
+    border-top-right-radius: 36px;
+}
+
+/* 纯色抽屉自带足够深的底色，关闭插画压暗层避免再叠一层黑 */
+.panel-bottom-sheet .panel-scrim,
+.panel-bg-skill .panel-scrim {
+    display: none;
+}
+
+/* ---------- 半屏抽屉内部适配（2026-12-02）：全屏时代字号偏大，700px 抽屉整体收紧 ----------
+   标题上靠（顶衬 40→20、匾额 96→72）、返回/关闭/灵石徽章同步缩小、
+   行内文字降一档（名 34→27 / 描述 26→21 / 按钮 72→56 高）、列表底部留出底栏高度 ---------- */
+
+.panel-bottom-sheet .overlay-panel {
+    padding: 20px 24px 0 24px;
+}
+
+.panel-bottom-sheet .panel-header {
+    margin-bottom: 4px;
+}
+
+.panel-bottom-sheet .back-button {
+    width: 72px;
+    height: 64px;
+    font-size: 30px;
+    margin-right: 10px;
+}
+
+.panel-bottom-sheet .panel-title-bar {
+    height: 72px;
+    margin-right: 10px;
+}
+
+.panel-bottom-sheet .panel-title {
+    font-size: 34px;
+}
+
+.panel-bottom-sheet .close-button {
+    min-width: 104px;
+    min-height: 60px;
+    font-size: 24px;
+}
+
+.panel-bottom-sheet .panel-stone {
+    min-height: 44px;
+    padding: 0 18px 0 6px;
+}
+
+.panel-bottom-sheet .panel-stone-icon {
+    width: 32px;
+    height: 32px;
+    margin-right: 8px;
+    border-radius: 16px;
+}
+
+.panel-bottom-sheet .panel-stone-value {
+    font-size: 22px;
+}
+
+.panel-bottom-sheet .panel-status {
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 22px;
+}
+
+.panel-bottom-sheet .group-title {
+    font-size: 22px;
+    margin: 4px 0 8px 2px;
+}
+
+.panel-bottom-sheet .upgrade-list {
+    padding-bottom: 24px;
+}
+
+.panel-bottom-sheet .upgrade-row {
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+}
+
+.panel-bottom-sheet .upgrade-name {
+    font-size: 27px;
+}
+
+.panel-bottom-sheet .upgrade-level {
+    font-size: 24px;
+}
+
+.panel-bottom-sheet .upgrade-desc {
+    font-size: 21px;
+    margin: 5px 0 8px 0;
+}
+
+.panel-bottom-sheet .upgrade-cost {
+    font-size: 21px;
+}
+
+.panel-bottom-sheet .upgrade-button {
+    min-width: 140px;
+    min-height: 56px;
+    font-size: 22px;
+}
+
+.panel-bottom-sheet .upgrade-button.small {
+    min-width: 104px;
+    min-height: 50px;
+    font-size: 20px;
+    margin-left: 8px;
+}
+
+.panel-bottom-sheet .panel-summary {
+    font-size: 22px;
+    margin-top: 8px;
+}
+
+.panel-bottom-sheet .segment-bar {
+    padding: 2px 0 10px 0;
+}
+
+.panel-bottom-sheet .segment-button {
+    min-height: 64px;
+    font-size: 26px;
+}
+
+/* 丹药/洞府/法宝/飞升专属背景：同塔楼模式，panel-bg-{id} 挂在包装容器上，
+   后代选择器把专属底图下推到子层 .overlay-panel 替换洞府图（源图 720x1280，ASTC 压缩） */
+
+.panel-bg-pill .overlay-panel {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_pill_bg_portrait_720x1280.png?fileID=2800000&guid=cb72260c47147434c986759cafe849c3&type=3");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.panel-bg-cave .overlay-panel {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_cave_bg_portrait_720x1280.png?fileID=2800000&guid=9233f3b87aa172a4aa3f47d06707549d&type=3");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* 法宝面板 v2（T9）：改为底部抽屉纯色深底——700px 高度铺 720x1280 插画会严重裁切 */
+.panel-bg-artifact .overlay-panel {
+    background-image: none;
+    background-color: rgb(16, 20, 32);
+}
+
+.panel-bg-ascension .overlay-panel {
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_ascension_bg_portrait_720x1280.png?fileID=2800000&guid=ee2c1e9afa2d4874b962a482cccc0296&type=3");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* 面板压暗层：插画中央是亮色白衣人物，不压暗金色/白色文字会糊。
+   与主界面 .app-scrim 同款铺法：绝对定位以父级 padding box 为包含块，
+   left/top:0 + 100% 尺寸正好盖满整块面板（此版本 USS 不支持 calc()） */
+.panel-scrim {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(8, 10, 16, 0.46);
+}
+
+/* 面板标题条 v2：整条不再铺主界面龙首老图（拉伸变形 + 按钮/文字压到两端装饰上）。
+   结构分离：石匾底图只托标题（.panel-title-bar，弹窗 v2 同款 ui_dialog_title_9s，
+   1024x115 与面板内容区 1024 宽正好 1:1 不拉伸），返回/关闭保持各自石牌底图，
+   灵石改独立徽章，从布局上保证互不重叠 */
+.panel-header {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+/* 返回：侧栏入口同款石牌按钮底图（ui_btn_common_side.png） */
+.back-button {
+    width: 96px;
+    height: 84px;
+    font-size: 40px;
+    color: rgb(232, 214, 176);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    background-color: rgba(0, 0, 0, 0);
+    border-radius: 18px;
+    border-width: 0;
+    margin-right: 14px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_chip_stone_9s.png?fileID=2800000&guid=a319cd87db8d99843a9cb74e45113d2f&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 100;
+    -unity-slice-right: 100;
+    -unity-slice-top: 95;
+    -unity-slice-bottom: 95;
+}
+
+/* 标题：刻在石匾上的金字，居中于 .panel-title-bar 的平坦中段 */
+.panel-title {
+    font-size: 44px;
+    color: rgb(240, 222, 178);
+    -unity-font-style: bold;
+    text-shadow: 0 2px 6px rgba(6, 8, 14, 0.9);
+    -unity-text-align: middle-center;
+}
+
+/* 标题石匾：弹窗 v2 同款；slice 155 保留两端龙头端饰，中段平坦区只放标题文字 */
+.panel-title-bar {
+    flex-grow: 1;
+    flex-shrink: 1;
+    height: 96px;
+    margin-right: 12px;
+    align-items: center;
+    justify-content: center;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_dialog_title_9s.png?fileID=2800000&guid=82f2f9ffe9ab1cb4b9cd519fec261a45&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 155;
+    -unity-slice-right: 155;
+    -unity-slice-top: 18;
+    -unity-slice-bottom: 18;
+}
+
+/* 徽章行：标题匾下方的独立居中一行，灵石/状态徽章放这里，石匾保持整行宽 */
+.panel-meta {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+/* 灵石徽章：主界面 stats-strip 同款蓝水晶图标 + 数字，深色金边胶囊（旧菱形 ◆ 已弃用） */
+.panel-stone {
+    flex-direction: row;
+    align-items: center;
+    min-height: 56px;
+    padding: 0 24px 0 8px;
+    background-color: rgba(8, 12, 20, 0.55);
+    border-radius: 30px;
+    border-width: 2px;
+    border-color: rgb(168, 140, 90);
+}
+
+.panel-stone-icon {
+    width: 40px;
+    height: 40px;
+    margin-right: 10px;
+    border-radius: 20px;
+    border-width: 2px;
+    border-color: rgba(222, 186, 110, 0.95);
+    background-color: rgba(48, 40, 20, 0.55);
+    -unity-background-scale-mode: scale-to-fit;
+    background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_icon_stone.png?fileID=2800000&guid=ca4471ca935d8ac4797987bbdeecae62&type=3");
+}
+
+.panel-stone-value {
+    font-size: 26px;
+    color: rgb(255, 236, 190);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    -unity-text-align: middle-center;
+}
+
+/* 页签状态徽章（可领 N / 收录 N/M）：与灵石徽章同款胶囊，无图标 */
+.panel-status {
+    min-height: 56px;
+    padding: 0 24px;
+    font-size: 26px;
+    color: rgb(255, 236, 190);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    background-color: rgba(8, 12, 20, 0.55);
+    border-radius: 30px;
+    border-width: 2px;
+    border-color: rgb(168, 140, 90);
+    -unity-text-align: middle-center;
+}
+
+/* 关闭：石牌芯片底图（ui_btn_chip_stone_9s.png，高清 1:1 生成，不再拉伸旧小图） */
+.close-button {
+    min-width: 140px;
+    min-height: 80px;
+    font-size: 30px;
+    color: rgb(232, 214, 176);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_chip_stone_9s.png?fileID=2800000&guid=a319cd87db8d99843a9cb74e45113d2f&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 100;
+    -unity-slice-right: 100;
+    -unity-slice-top: 95;
+    -unity-slice-bottom: 95;
+}
+
+.panel-primary {
+    margin-top: 18px;
+    min-height: 104px;
+    font-size: 34px;
+    color: rgb(28, 24, 16);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png?fileID=2800000&guid=683ad8acd3cb6554684b3f58cf76b80e&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 180;
+    -unity-slice-right: 180;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+/* 次级操作（洞府「挖矿」）：深色石板按钮底图，与底部主按钮同尺寸 */
+.panel-primary.secondary {
+    margin-top: 12px;
+    color: rgb(232, 214, 176);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 180;
+    -unity-slice-right: 180;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+.panel-primary.secondary:disabled {
+    opacity: 0.35;
+}
+
+/* 升级面板分组标题（自动产出 / 点击产出 / 暴击产出） */
+.group-title {
+    font-size: 28px;
+    color: rgb(226, 186, 110);
+    text-shadow: 0 2px 4px rgba(6, 8, 14, 0.85);
+    margin: 6px 0 12px 4px;
+    -unity-font-style: bold;
+}
+
+.panel-primary:disabled {
+    opacity: 0.35;
+}
+
+/* ---------- 列表卡片（竖屏单列） ---------- */
+
+.upgrade-list {
+    flex-grow: 1;
+}
+
+/* 列表卡片：主界面修为条同款"深色凹槽 + 金边"，半透明叠在插画背景上也能读清 */
+.upgrade-row {
+    flex-direction: column;
+    background-color: rgba(8, 12, 20, 0.62);
+    border-radius: 18px;
+    border-width: 2px;
+    border-color: rgb(154, 128, 82);
+    padding: 24px 26px;
+    margin-bottom: 16px;
+}
+
+.row-title-line {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.upgrade-name {
+    font-size: 34px;
+    color: rgb(240, 228, 196);
+    text-shadow: 0 2px 4px rgba(6, 8, 14, 0.8);
+}
+
+.upgrade-level {
+    font-size: 30px;
+    color: rgb(226, 186, 110);
+    text-shadow: 0 2px 4px rgba(6, 8, 14, 0.8);
+}
+
+.upgrade-desc {
+    font-size: 26px;
+    color: rgb(168, 178, 196);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.8);
+    margin: 8px 0 12px 0;
+    white-space: normal;
+}
+
+.row-action-line {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.upgrade-cost {
+    font-size: 26px;
+    color: rgb(212, 220, 238);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.8);
+}
+
+/* 列表行按钮：全新古金按钮底图（ui_btn_gold_9s.png，4:1 设计），九宫格端头云纹。
+   slice-scale 随渲染高度分级（大行 0.3 / 小行 0.25 / 弹窗 0.38 / 一键升级 0.6），
+   让端头装饰始终占按钮宽度的自然比例，不再出现纯色"大黄条" */
+.upgrade-button {
+    min-width: 180px;
+    min-height: 72px;
+    font-size: 28px;
+    color: rgb(28, 24, 16);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png?fileID=2800000&guid=683ad8acd3cb6554684b3f58cf76b80e&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 180;
+    -unity-slice-right: 180;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+.upgrade-button:disabled {
+    background-image: none;
+    background-color: rgb(60, 64, 78);
+    color: rgb(120, 126, 140);
+}
+
+/* 双按钮行（丹药/商店/秘境/镇妖塔共用） */
+.row-buttons {
+    flex-direction: row;
+    align-items: center;
+}
+
+.upgrade-button.small {
+    min-width: 132px;
+    min-height: 66px;
+    font-size: 26px;
+    margin-left: 10px;
+}
+
+/* 次级小按钮：全新深色石板按钮底图（ui_btn_dark_9s.png），与主按钮的金色拉开层级 */
+.upgrade-button.small.secondary {
+    color: rgb(226, 214, 182);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.8);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 180;
+    -unity-slice-right: 180;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+.upgrade-button.small.secondary:disabled {
+    background-image: none;
+    color: rgb(110, 116, 130);
+    border-color: rgb(52, 58, 74);
+}
+
+/* ---------- 页签面板（任务 / 图鉴） ---------- */
+
+.segment-bar {
+    flex-direction: row;
+    padding: 2px 0 16px 0;
+}
+
+/* 页签：未选中用深色石板按钮底图，选中换古金按钮底图 + 金字点亮（不再拉伸旧石牌图） */
+.segment-button {
+    flex-grow: 1;
+    margin: 0 6px;
+    min-height: 88px;
+    font-size: 32px;
+    color: rgb(196, 184, 152);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 180;
+    -unity-slice-right: 180;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+.segment-button.selected {
+    color: rgb(48, 38, 22);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png?fileID=2800000&guid=683ad8acd3cb6554684b3f58cf76b80e&type=3");
+}
+
+.panel-summary {
+    margin-top: 14px;
+    font-size: 26px;
+    color: rgb(176, 184, 202);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.85);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+/* ---------- 新手引导 ---------- */
+
+.guide-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.55);
+    display: none;
+}
+
+/* 目标高亮框：位置由代码按 worldBound 计算 */
+.guide-ring {
+    position: absolute;
+    border-width: 3px;
+    border-color: rgb(226, 186, 110);
+    border-radius: 18px;
+    background-color: rgba(226, 186, 110, 0.10);
+}
+
+.guide-bubble {
+    position: absolute;
+    left: 40px;
+    right: 40px;
+    bottom: 240px;
+    padding: 28px 30px 24px 30px;
+    background-color: rgb(26, 30, 44);
+    border-radius: 24px;
+    border-width: 2px;
+    border-color: rgb(226, 186, 110);
+}
+
+.guide-title {
+    font-size: 34px;
+    color: rgb(232, 214, 176);
+    -unity-font-style: bold;
+}
+
+.guide-text {
+    font-size: 28px;
+    color: rgb(200, 206, 220);
+    white-space: normal;
+    margin: 10px 0 18px 0;
+}
+
+.guide-buttons {
+    flex-direction: row;
+    justify-content: flex-end;
+}
+
+/* ---------- 占位面板 ---------- */
+.placeholder-body {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+}
+
+.placeholder-text {
+    font-size: 34px;
+    color: rgb(176, 184, 202);
+    text-shadow: 0 2px 4px rgba(6, 8, 14, 0.85);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+/* ---------- 通用弹窗 ---------- */
+
+.dialog-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.72);
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+}
+
+/* 弹窗盒：全新生成的深青灰石板底图（ui_dialog_box_9s.png），九宫格拉伸。
+   四角金云纹由 slice 原样保留（装饰约 210px），中心平坦区承载文字，
+   不再复用面板卡片样式，避免拉伸老图 */
+.dialog-box {
+    width: 100%;
+    max-width: 860px;
+    padding: 48px 60px 48px 60px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_dialog_box_9s.png?fileID=2800000&guid=92876992bdb602943a66fcedffbc78e6&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 210;
+    -unity-slice-right: 210;
+    -unity-slice-top: 165;
+    -unity-slice-bottom: 165;
+}
+
+/* 弹窗标题条：全新生成的龙首石匾长条（ui_dialog_title_9s.png，8:1 设计），
+   两端龙纹各约 15% 由 slice 保留，中心平坦区放标题文字 */
+.dialog-title-bar {
+    align-items: center;
+    justify-content: center;
+    min-height: 92px;
+    margin-bottom: 28px;
+    padding: 0 40px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_dialog_title_9s.png?fileID=2800000&guid=82f2f9ffe9ab1cb4b9cd519fec261a45&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 155;
+    -unity-slice-right: 155;
+    -unity-slice-top: 18;
+    -unity-slice-bottom: 18;
+}
+
+/* 标题：面板标题同款金字投影（在标题条内时外边距由条承担） */
+.dialog-title {
+    font-size: 44px;
+    color: rgb(240, 222, 178);
+    -unity-font-style: bold;
+    text-shadow: 0 2px 6px rgba(6, 8, 14, 0.9);
+    -unity-text-align: middle-center;
+    margin-bottom: 24px;
+}
+
+.dialog-title-bar .dialog-title {
+    margin-bottom: 0;
+}
+
+.dialog-message {
+    font-size: 30px;
+    color: rgb(212, 220, 238);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.8);
+    white-space: normal;
+    -unity-text-align: middle-center;
+    margin-bottom: 28px;
+}
+
+.dialog-buttons {
+    flex-direction: row;
+}
+
+/* 弹窗第三个按钮（可选）：小境界突破的「服用筑基丹」——深色石板按钮底图 */
+.dialog-extra {
+    margin-bottom: 18px;
+    min-height: 88px;
+    font-size: 30px;
+    color: rgb(226, 186, 110);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.8);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 180;
+    -unity-slice-right: 180;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+.dialog-extra:hover { background-color: rgba(20, 28, 42, 0.55); border-color: rgb(206, 172, 110); }
+.dialog-extra:active { background-color: rgba(28, 38, 56, 0.72); border-color: rgb(236, 202, 132); }
+.dialog-extra:disabled {
+    color: rgb(120, 126, 140);
+    border-color: rgb(64, 68, 82);
+}
+
+/* 主按钮：古金按钮底图（奇遇倒计时文案也打在这个按钮上） */
+.dialog-primary {
+    flex-grow: 1;
+    margin-left: 20px;
+    min-height: 92px;
+    font-size: 32px;
+    color: rgb(28, 24, 16);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png?fileID=2800000&guid=683ad8acd3cb6554684b3f58cf76b80e&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 180;
+    -unity-slice-right: 180;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+/* 取消按钮：深色石板按钮底图，与主按钮成对 */
+.dialog-secondary {
+    flex-grow: 1;
+    margin-right: 20px;
+    min-height: 92px;
+    font-size: 32px;
+    color: rgb(232, 214, 176);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 180;
+    -unity-slice-right: 180;
+    -unity-slice-top: 60;
+    -unity-slice-bottom: 60;
+}
+
+/* ---------- Boss 战 ---------- */
+
+/* 怪物血条:金边黑曜石凹槽 + 血红液体填充(战斗界面专属;主界面修为条仍用 progress-track/progress-fill) */
+.hp-track {
+    height: 52px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 12px 16px 14px 16px;
+    overflow: hidden;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_hp_track.png?fileID=2800000&guid=59acb32a0ce4b494d87c51d30a3675cb&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 14;
+    -unity-slice-right: 14;
+    -unity-slice-top: 13;
+    -unity-slice-bottom: 13;
+}
+
+.hp-fill {
+    height: 100%;
+    width: 0%;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_hp_fill.png?fileID=2800000&guid=d20897078995d9c4081037f1621e137a&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 13;
+    -unity-slice-right: 13;
+    -unity-slice-top: 13;
+    -unity-slice-bottom: 13;
+}
+
+/* Boss 战：专属斗法台背景（720x1280 与其他面板背景同规格，压缩导入控包体）+ .panel-scrim 压暗（见 BattleScreen.uxml） */
+.battle-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_battle_bg_portrait_720x1280.png?fileID=2800000&guid=d6c25584f80601540aa611b56b06be10&type=3");
+    -unity-background-scale-mode: scale-and-crop;
+    background-color: rgb(8, 10, 16);
+    padding: 48px 40px 40px 40px;
+}
+
+.battle-boss-name {
+    font-size: 54px;
+    color: rgb(236, 176, 176);
+    -unity-font-style: bold;
+    text-shadow: 0 2px 6px rgba(6, 8, 14, 0.9);
+    -unity-text-align: middle-center;
+    margin-bottom: 18px;
+}
+
+.battle-hp-text {
+    font-size: 28px;
+    color: rgb(212, 220, 238);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.8);
+    -unity-text-align: middle-center;
+    margin-top: 10px;
+}
+
+.battle-info-row {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-top: 14px;
+}
+
+.battle-info {
+    font-size: 30px;
+    color: rgb(150, 200, 180);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.8);
+}
+
+.damage-layer {
+    flex-grow: 1;
+    position: relative;
+}
+
+.damage-float {
+    position: absolute;
+    font-size: 30px;
+    color: rgb(255, 150, 120);
+    -unity-font-style: bold;
+    text-shadow: 0 2px 4px rgba(6, 8, 14, 0.9);
+}
+
+.battle-timer {
+    font-size: 34px;
+    color: rgb(226, 186, 110);
+    text-shadow: 0 2px 4px rgba(6, 8, 14, 0.85);
+}
+
+.battle-actions {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-top: 20px;
+}
+
+.battle-boost {
+    flex-grow: 1;
+    margin-right: 16px;
+    min-height: 104px;
+    font-size: 32px;
+    color: rgb(28, 24, 16);
+    background-color: rgb(120, 200, 160);
+    border-radius: 52px;
+    border-width: 0;
+}
+
+/* 退出：石牌芯片底图按钮（与面板关闭键同族） */
+.battle-exit {
+    min-width: 200px;
+    min-height: 104px;
+    font-size: 32px;
+    color: rgb(232, 214, 176);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_chip_stone_9s.png?fileID=2800000&guid=a319cd87db8d99843a9cb74e45113d2f&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 100;
+    -unity-slice-right: 100;
+    -unity-slice-top: 95;
+    -unity-slice-bottom: 95;
+}
+
+/* ==========================================================================
+   交互反馈（按下 :active / 悬停 :hover）
+   --------------------------------------------------------------------------
+   二级面板里的按钮原来只有 :disabled，点下去没有任何视觉变化，玩家会以为没点上。
+   这里给所有按钮类统一补一档：金色按钮按下变深、深色按钮按下变亮，
+   只用纯色，不新增图片资源。UI Toolkit 支持 :active（按住）与 :hover（桌面端）。
+   ========================================================================== */
+
+/* ---- 顶部/侧栏小按钮 ---- */
+.realm-title:hover { color: rgb(255, 240, 210); }
+.realm-title:active { color: rgb(198, 172, 128); }
+
+/* 顶栏胶囊按钮：金色细边反馈 */
+.stat-chip:hover,
+.icon-button:hover {
+    background-color: rgba(20, 28, 42, 0.55);
+    border-color: rgb(206, 172, 110);
+}
+
+.stat-chip:active,
+.icon-button:active {
+    background-color: rgba(28, 38, 56, 0.72);
+    border-color: rgb(236, 202, 132);
+}
+
+/* 侧栏按钮已有石牌底图，悬停/按下改用整体明暗变化 */
+.side-button:hover {
+    opacity: 0.88;
+}
+
+.side-button:active {
+    opacity: 0.78;
+}
+
+/* ---- 底部 6 入口 ---- */
+.grid-button:hover {
+    opacity: 0.9;
+}
+
+.grid-button:active {
+    opacity: 0.8;
+}
+
+/* ---- 通用主按钮（底图上改色看不见，用整体明暗反馈） ---- */
+.panel-primary.secondary:hover { opacity: 0.88; }
+.panel-primary.secondary:active { opacity: 0.76; }
+
+.primary-button:hover { opacity: 0.9; }
+.primary-button:active { opacity: 0.78; }
+
+.breakthrough-chip:hover { background-color: rgb(240, 204, 136); }
+.breakthrough-chip:active { background-color: rgb(198, 158, 92); }
+
+/* ---- 二级面板头部：石牌底图上改色看不见，用整体明暗反馈（同侧栏按钮） ---- */
+.back-button:hover,
+.close-button:hover { opacity: 0.88; }
+
+.back-button:active,
+.close-button:active { opacity: 0.76; }
+
+/* ---- 页签 / 列表行按钮（任务、图鉴、秘境、镇妖塔、丹药、坊市、奇遇、设置共用） ---- */
+/* 页签石牌底图上的悬停/按下：明暗反馈，选中项保持金框金字不换图 */
+.segment-button:hover {
+    opacity: 0.88;
+    color: rgb(226, 220, 190);
+}
+
+.segment-button:active { opacity: 0.76; }
+
+.segment-button.selected:hover { opacity: 1; color: rgb(30, 24, 14); }
+.segment-button.selected:active { opacity: 0.92; }
+
+.upgrade-button:hover { opacity: 0.9; }
+.upgrade-button:active { opacity: 0.78; }
+
+.upgrade-button.small:hover { opacity: 0.9; }
+.upgrade-button.small:active { opacity: 0.78; }
+
+.upgrade-button.small.secondary:hover { opacity: 0.9; }
+
+.upgrade-button.small.secondary:active { opacity: 0.78; }
+
+/* ---- 弹窗：按钮均为底图，统一明暗反馈 ---- */
+.dialog-primary:hover { opacity: 0.9; }
+.dialog-primary:active { opacity: 0.78; }
+
+.dialog-secondary:hover,
+.battle-exit:hover { opacity: 0.88; }
+
+.dialog-secondary:active,
+.battle-exit:active { opacity: 0.76; }
+
+/* ---- Boss 战 ---- */
+.battle-boost:hover { background-color: rgb(142, 216, 178); }
+.battle-boost:active { background-color: rgb(96, 170, 132); }
+
+/* ---- 秘境面板专属皮肤（2026-11-30） ---- */
+
+/* 秘境面板背景：CreateActionPanel 给面板根挂 panel-bg-{id} 类（此处 id=secret），
+   幽蓝秘境洞窟插画 scale-and-crop 铺满；尺寸/内边距沿用 .overlay-panel，压暗交给 UXML 的 .panel-scrim */
+.panel-bg-secret {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_bg_portrait_1080x1920.png?fileID=2800000&guid=b2dd90861bb0477459e04764c48c9b98&type=3");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* 秘境面板压暗层调轻（默认 .panel-scrim 是 0.46）：秘境背景整体偏暗，
+   压得太重会被误认为还是旧背景，行卡片两侧露出的背景要能看出洞窟质感 */
+.panel-bg-secret .panel-scrim {
+    background-color: rgba(8, 10, 16, 0.32);
+}
+
+/* 秘境 7 阶行框：按境界分档的九宫格长条卡片底图（炼气青玉/筑基铁蓝/结丹赤焰/元婴玄冰/
+   化神幽冥/炼虚罡金/合体混沌），替换 .upgrade-row 的纯色描边卡片 ——
+   同优先级声明后者胜出，必须写在 .upgrade-row 之后；边框角/端头装饰已在落盘时压平中段 */
+.secret-row-1 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_1.png?fileID=2800000&guid=bf27b3bcad59f734db57ded328e4a761&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 170;
+    -unity-slice-right: 170;
+    -unity-slice-top: 45;
+    -unity-slice-bottom: 45;
+    /* 原始 .upgrade-row 卡片整体隐藏：底色置透明，边框/圆角归零，只留新框底图 */
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    /* 统一行高 340 = 新框源图 1000x340 1:1，端头装饰零拉伸；
+       左右内收 24px 露出面板背景；文字避开 170px 端头装饰与 45px 边框带 */
+    height: 340px;
+    margin: 0 24px 16px 24px;
+    padding: 50px 180px 46px 180px;
+}
+
+.secret-row-2 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_2.png?fileID=2800000&guid=1bedb40838f1460439acfea01eb302f5&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 170;
+    -unity-slice-right: 170;
+    -unity-slice-top: 45;
+    -unity-slice-bottom: 45;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    height: 340px;
+    margin: 0 24px 16px 24px;
+    padding: 50px 180px 46px 180px;
+}
+
+.secret-row-3 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_3.png?fileID=2800000&guid=35a6c8a95d6c5e449bfefcec9bca2710&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 170;
+    -unity-slice-right: 170;
+    -unity-slice-top: 45;
+    -unity-slice-bottom: 45;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    height: 340px;
+    margin: 0 24px 16px 24px;
+    padding: 50px 180px 46px 180px;
+}
+
+.secret-row-4 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_4.png?fileID=2800000&guid=2061cdd615b60264a900a5243f5e4c3a&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 170;
+    -unity-slice-right: 170;
+    -unity-slice-top: 45;
+    -unity-slice-bottom: 45;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    height: 340px;
+    margin: 0 24px 16px 24px;
+    padding: 50px 180px 46px 180px;
+}
+
+.secret-row-5 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_5.png?fileID=2800000&guid=ea2ebbf87ebf7cb4184b6f5e59fa3895&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 170;
+    -unity-slice-right: 170;
+    -unity-slice-top: 40;
+    -unity-slice-bottom: 40;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    height: 340px;
+    margin: 0 24px 16px 24px;
+    padding: 46px 180px 42px 180px;
+}
+
+.secret-row-6 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_6.png?fileID=2800000&guid=1329e314b1c08b640ac5c74ba3ee0e22&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 170;
+    -unity-slice-right: 170;
+    -unity-slice-top: 45;
+    -unity-slice-bottom: 45;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    height: 340px;
+    margin: 0 24px 16px 24px;
+    padding: 50px 180px 46px 180px;
+}
+
+.secret-row-7 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_7.png?fileID=2800000&guid=2bedf8592b2323b47a62d37ded19a681&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 170;
+    -unity-slice-right: 170;
+    -unity-slice-top: 45;
+    -unity-slice-bottom: 45;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    height: 340px;
+    margin: 0 24px 16px 24px;
+    padding: 50px 180px 46px 180px;
+}
+
+/* Boss 战怪物立绘：BattleScreen.uxml damage 层首子元素（picking-mode Ignore），
+   scale-to-fit 透明底全身像，伤害飘字叠在立绘之上；
+   秘境战斗由 BattleScreenPanel 按 BossId 挂 boss-portrait-secret-N 换图，其余战斗（镇妖塔等）整块隐藏 */
+.battle-boss-portrait {
+    position: absolute;
+    left: 10%;
+    bottom: 0;
+    width: 80%;
+    height: 74%;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.boss-portrait-secret-1 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_monster_secret_1.png?fileID=2800000&guid=d31a155368b3a7347a5f75c67d5ae782&type=3");
+}
+
+/* 镇妖塔基础怪图（灰黑基调）：TowerBossPortrait 运行时按塔层染色成各层妖气色 */
+.boss-portrait-tower {
+    background-image: url("project://database/Assets/_Project/Art/UI/Tower/ui_monster_tower.png?fileID=2800000&guid=cbf0b5bb3211e2c42b6b884903092a2e&type=3");
+}
+
+.boss-portrait-secret-2 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_monster_secret_2.png?fileID=2800000&guid=070ea17918955074983cdaabd360390e&type=3");
+}
+
+.boss-portrait-secret-3 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_monster_secret_3.png?fileID=2800000&guid=5013ee6e0bdc9e94392541e4e720d79c&type=3");
+}
+
+.boss-portrait-secret-4 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_monster_secret_4.png?fileID=2800000&guid=7134290ca0d20ef4d9a7fe857ba2ab85&type=3");
+}
+
+.boss-portrait-secret-5 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_monster_secret_5.png?fileID=2800000&guid=a03a7d2d10f9796468c31b021692eb8c&type=3");
+}
+
+.boss-portrait-secret-6 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_monster_secret_6.png?fileID=2800000&guid=5817098f1b73b2641bf97963a4bb9355&type=3");
+}
+
+.boss-portrait-secret-7 {
+    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_monster_secret_7.png?fileID=2800000&guid=2953412bd4f05904dbca2100af09e013&type=3");
+}
+
+/* ---- 列表滚动条主题化：替换团结默认灰条样式（所有列表面板共用 name=panel-list） ---- */
+
+#panel-list .unity-scroller--vertical {
+    width: 16px;
+}
+
+/* 默认的上下箭头按钮与新风格不符，隐藏 */
+#panel-list .unity-scroller--vertical .unity-scroller__low-button {
+    display: none;
+}
+
+#panel-list .unity-scroller--vertical .unity-scroller__high-button {
+    display: none;
+}
+
+/* 轨道：深色凹槽 + 金边（与列表卡片同族） */
+#panel-list .unity-scroller--vertical .unity-base-slider__tracker {
+    width: 12px;
+    background-color: rgba(10, 14, 22, 0.88);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: rgb(154, 128, 82);
+}
+
+/* 滑块：古金圆条，悬停提亮 */
+#panel-list .unity-scroller--vertical .unity-base-slider__dragger {
+    width: 12px;
+    min-height: 56px;
+    background-color: rgb(196, 160, 96);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: rgb(240, 204, 136);
+}
+
+#panel-list .unity-scroller--vertical .unity-base-slider__dragger:hover {
+    background-color: rgb(226, 186, 110);
+}
+
+/* ---------- 底栏 6 入口统一底部抽屉（2026-12-02）：追加在文件尾保证覆盖上文
+   .panel-bg-{id} .overlay-panel 的整屏插画背景规则；wrapper 压暗与抽屉几何
+   复用 .panel-bottom-sheet 组（wrapper 由 C# 统一挂类，底边已被钉到栏顶） ----- */
+.panel-bg-pill .overlay-panel,
+.panel-bg-shop .overlay-panel,
+.panel-bg-cave .overlay-panel,
+.panel-bg-artifact .overlay-panel,
+.panel-bg-ascension .overlay-panel {
+    top: auto;
+    bottom: 0;
+    height: 700px;
+    background-image: none;
+    background-color: rgb(16, 20, 32);
+    border-color: rgb(168, 140, 90);
+    border-top-width: 2px;
+    border-top-left-radius: 36px;
+    border-top-right-radius: 36px;
+}
+
+/* 抽屉自带深底色，关闭面板内插画压暗层避免再叠黑 */
+.panel-bg-pill .panel-scrim,
+.panel-bg-shop .panel-scrim,
+.panel-bg-cave .panel-scrim,
+.panel-bg-artifact .panel-scrim,
+.panel-bg-ascension .panel-scrim {
+    display: none;
+}
+
+/* ---------- 功法阁 v2（2026-12-04）：三槽 + 功法库 + 品级色，追加在文件尾保证覆盖上文 ---------- */
+/* skill 面板并入底栏抽屉组：与丹药/坊市等成长面板同几何 */
+.panel-bg-skill .overlay-panel {
+    top: auto;
+    bottom: 0;
+    height: 820px;
+    background-image: none;
+    background-color: rgb(16, 20, 32);
+    border-color: rgb(168, 140, 90);
+    border-top-width: 2px;
+    border-top-left-radius: 36px;
+    border-top-right-radius: 36px;
+}
+
+.panel-bg-skill .panel-scrim { display: none; }
+
+/* 套装状态行 */
+.skill-set-active {
+    color: rgb(255, 200, 70);
+    font-size: 22px;
+    -unity-font-style: bold;
+    padding: 4px 0 2px 10px;
+}
+
+.skill-set-hint {
+    color: rgb(150, 145, 130);
+    font-size: 20px;
+    padding: 4px 0 2px 10px;
+}
+
+/* 三槽区 */
+.skill-slots-row {
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 10px 16px 6px 16px;
+}
+
+.skill-slot { width: 170px; align-items: center; }
+
+.skill-slot-frame {
+    width: 104px;
+    height: 104px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Skills/skill_frame_quality.png?fileID=2800000&guid=eebc2e5e63edcb84eb8f18129306a2ca&type=3");
+    -unity-background-image-tint-color: rgb(230, 230, 230);
+    align-items: center;
+    justify-content: center;
+}
+
+.skill-slot-empty {
+    width: 104px;
+    height: 104px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Skills/skill_slot.png?fileID=2800000&guid=7c22b80d7809ae040a78d61e2aca70e2&type=3");
+    align-items: center;
+    justify-content: center;
+}
+
+.skill-slot-empty-hint { color: rgb(140, 135, 120); font-size: 26px; }
+
+.skill-icon {
+    width: 72px;
+    height: 72px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.skill-slot-name { color: rgb(240, 232, 210); font-size: 22px; -unity-font-style: bold; }
+.skill-slot-name-empty { color: rgb(150, 145, 130); font-size: 20px; }
+.skill-slot-level { color: rgb(190, 184, 165); font-size: 18px; }
+
+/* 槽位升级按钮：对齐二级界面（功法阁抽屉）的墨底金框芯片。
+   小尺寸按钮用 9-slice 会把端头云纹压扁，这里改用纯色：深蓝墨底 = 面板/功法格底色，
+   1px 金边 = .overlay-panel 描边，暖金文字 = 槽位标题同族色。 */
+.skill-slot-upgrade {
+    min-width: 150px;
+    height: 46px;
+    margin-top: 6px;
+    padding: 0 12px;
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgb(244, 222, 174);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.9);
+    background-color: rgba(26, 32, 48, 0.92);
+    background-image: none;
+    border-width: 1px;
+    border-color: rgb(168, 140, 90);
+    border-top-color: rgb(214, 180, 116);
+    border-bottom-color: rgb(118, 96, 62);
+    border-radius: 10px;
+}
+
+.skill-slot-upgrade:hover {
+    color: rgb(255, 238, 198);
+    background-color: rgba(38, 46, 66, 0.95);
+    border-color: rgb(214, 178, 110);
+}
+
+.skill-slot-upgrade:active {
+    color: rgb(222, 200, 158);
+    background-color: rgba(18, 22, 34, 0.96);
+    border-color: rgb(140, 116, 74);
+}
+
+/* 满级 / 灵石不足：退成冷灰石板，替换默认主题的亮灰胶囊 */
+.skill-slot-upgrade:disabled {
+    color: rgb(126, 124, 118);
+    background-color: rgba(30, 34, 44, 0.8);
+    background-image: none;
+    border-color: rgba(96, 100, 110, 0.7);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+}
+
+/* 槽位图标可点（弹详情）：与背包格同款悬停/按下反馈。
+   选择器限定在 .skill-slot 内，详情浮层头部的同款图标框不受影响。 */
+.skill-slot .skill-slot-frame:hover { opacity: 0.9; }
+.skill-slot .skill-slot-frame:active { opacity: 0.8; }
+
+/* 品级色：边框 tint（槽位框）与名称文字色（功法库行） */
+.skill-quality-1 { -unity-background-image-tint-color: rgb(230, 230, 230); }
+.skill-quality-2 { -unity-background-image-tint-color: rgb(110, 170, 255); }
+.skill-quality-3 { -unity-background-image-tint-color: rgb(190, 120, 255); }
+.skill-quality-4 { -unity-background-image-tint-color: rgb(255, 200, 70); }
+
+/* 背包网格（v2.1）：6 列图标格，点击格子弹详情浮层 */
+.skill-bag-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding: 4px 12px 10px 12px;
+}
+
+.skill-bag-cell {
+    width: 110px;
+    height: 110px;
+    background-color: rgba(24, 30, 48, 0.92);
+    border-width: 2px;
+    border-radius: 14px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 5px;
+}
+
+/* 品级描边（背包格）：白/蓝/紫/金 */
+.skill-quality-border-1 { border-color: rgb(214, 214, 214); }
+.skill-quality-border-2 { border-color: rgb(110, 170, 255); }
+.skill-quality-border-3 { border-color: rgb(190, 120, 255); }
+.skill-quality-border-4 { border-color: rgb(255, 200, 70); }
+
+/* 固定三槽区：不随背包滚动 */
+.skill-fixed-zone {
+    background-color: rgb(16, 20, 32);
+    border-bottom-width: 2px;
+    border-bottom-color: rgb(120, 100, 66);
+    padding-bottom: 6px;
+}
+
+/* 替换模式提示条：显示目标槽/换下返还，右侧「取消」退出 */
+.skill-replace-hint {
+    display: none;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 16px 2px 16px;
+}
+
+.skill-replace-hint-text {
+    flex-grow: 1;
+    color: rgb(255, 200, 70);
+    font-size: 19px;
+    -unity-font-style: bold;
+}
+
+.skill-replace-cancel {
+    width: 88px;
+    height: 40px;
+    margin-left: 10px;
+    font-size: 18px;
+    color: rgb(244, 222, 174);
+    background-color: rgba(26, 32, 48, 0.92);
+    background-image: none;
+    border-width: 1px;
+    border-color: rgb(168, 140, 90);
+    border-radius: 8px;
+}
+
+.skill-replace-cancel:hover { background-color: rgba(38, 46, 66, 0.95); }
+.skill-replace-cancel:active { background-color: rgba(18, 22, 34, 0.96); }
+
+/* 替换模式下的可选背包格：金色高亮描边 */
+.skill-bag-cell-replace {
+    border-width: 3px;
+    border-color: rgb(255, 200, 70);
+    background-color: rgba(56, 46, 22, 0.92);
+}
+
+.skill-bag-cell:hover { opacity: 0.9; }
+.skill-bag-cell:active { opacity: 0.8; }
+
+
+.skill-bag-level {
+    position: absolute;
+    bottom: 4px;
+    right: 8px;
+    color: rgb(240, 204, 136);
+    font-size: 16px;
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(20, 14, 6);
+}
+
+.skill-bag-equipped-mark {
+    position: absolute;
+    top: 3px;
+    right: 6px;
+    color: rgb(255, 214, 110);
+    font-size: 18px;
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(20, 14, 6);
+}
+
+
+.skill-detail {
+    position: absolute;
+    top: 150px;
+    bottom: 170px;
+    left: 24px;
+    right: 24px;
+    background-color: rgba(14, 18, 30, 0.97);
+    border-color: rgb(168, 140, 90);
+    border-width: 2px;
+    border-radius: 18px;
+    padding: 16px 20px;
+}
+
+.skill-detail-head {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.skill-detail-titlebox { flex-grow: 1; padding-left: 14px; }
+.skill-detail-title { font-size: 28px; }
+.skill-detail-subtitle { color: rgb(180, 174, 156); font-size: 20px; margin-top: 4px; }
+
+.skill-detail-body { flex-grow: 1; }
+
+.skill-detail-line {
+    color: rgb(216, 210, 190);
+    font-size: 20px;
+    white-space: normal;
+    margin-bottom: 10px;
+}
+
+.skill-detail-note {
+    color: rgb(150, 145, 130);
+    font-size: 18px;
+    white-space: normal;
+}
+
+.skill-detail-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 10px;
+}
+
+.skill-detail-actions .skill-action-button { width: 220px; margin-left: 12px; }
+
+.skill-name { font-size: 22px; -unity-font-style: bold; }
+.skill-name-q1 { color: rgb(230, 230, 230); }
+.skill-name-q2 { color: rgb(110, 170, 255); }
+.skill-name-q3 { color: rgb(190, 120, 255); }
+.skill-name-q4 { color: rgb(255, 200, 70); }
+.skill-action-button {
+    min-height: 64px;
+    min-width: 200px;
+    font-size: 24px;
+    color: rgb(232, 214, 176);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    padding: 0 20px;
+}
+
+.skill-action-button:hover { opacity: 0.92; }
+.skill-action-button:active { opacity: 0.8; }
+/* 30 个功法图标（class = skill-icon-{SkillRow.id}，文件名与 id 一致，2026-12-05 重建） */
+.skill-icon-skill_tuna_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_tuna_auto.png?fileID=2800000&guid=f7eafbe4918ee8b4c925fbbfa3c84186&type=3"); }
+.skill-icon-skill_tuna_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_tuna_tap.png?fileID=2800000&guid=6e78894163f47c145b1bd27eca32dbf6&type=3"); }
+.skill-icon-skill_tuna_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_tuna_crit.png?fileID=2800000&guid=c24807e21eb400f459de0b084d522de1&type=3"); }
+.skill-icon-skill_ningqi_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_ningqi_auto.png?fileID=2800000&guid=20b2e5e1b36b0004eb5940abce742663&type=3"); }
+.skill-icon-skill_ningqi_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_ningqi_tap.png?fileID=2800000&guid=9c7bf4ecfa6199a4d82574226f6bd4c2&type=3"); }
+.skill-icon-skill_ningqi_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_ningqi_crit.png?fileID=2800000&guid=c4cac1ca1ddbe384ab7227e87a08cc5e&type=3"); }
+.skill-icon-skill_changchun_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_changchun_auto.png?fileID=2800000&guid=c3988665bcf130a4883a2fd268c86fe8&type=3"); }
+.skill-icon-skill_changchun_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_changchun_tap.png?fileID=2800000&guid=9db200b9d9b1d0a4e9764539cebd129b&type=3"); }
+.skill-icon-skill_changchun_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_changchun_crit.png?fileID=2800000&guid=c08441d86e8419042ab3e65770d56429&type=3"); }
+.skill-icon-skill_zhuangong_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_zhuangong_auto.png?fileID=2800000&guid=752792fac100e7340879c7d3c1fa9d68&type=3"); }
+.skill-icon-skill_zhuangong_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_zhuangong_tap.png?fileID=2800000&guid=3904d2d151380c340bbdd2d7ae775ba5&type=3"); }
+.skill-icon-skill_zhuangong_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_zhuangong_crit.png?fileID=2800000&guid=e0e900ea4c02ec14987176e31037421d&type=3"); }
+.skill-icon-skill_wuxing_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_wuxing_auto.png?fileID=2800000&guid=57626cc8a37a67747b27ec3114c3dd75&type=3"); }
+.skill-icon-skill_wuxing_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_wuxing_tap.png?fileID=2800000&guid=d99577e46cd34384eb0b0b6e1c0d0a10&type=3"); }
+.skill-icon-skill_wuxing_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_wuxing_crit.png?fileID=2800000&guid=1171106cbd084354baa3c7e3fddd8b85&type=3"); }
+.skill-icon-skill_xuanyang_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_xuanyang_auto.png?fileID=2800000&guid=bdabdbcc65e518142a6eeaff4245e638&type=3"); }
+.skill-icon-skill_xuanyang_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_xuanyang_tap.png?fileID=2800000&guid=ced663122924ed948ac31ca96a0e45ef&type=3"); }
+.skill-icon-skill_xuanyang_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_xuanyang_crit.png?fileID=2800000&guid=96fd31e5965c7f2468746009e03c9bde&type=3"); }
+.skill-icon-skill_qingxin_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_qingxin_auto.png?fileID=2800000&guid=2bf9795d930400b4f916f284a9bb4923&type=3"); }
+.skill-icon-skill_qingxin_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_qingxin_tap.png?fileID=2800000&guid=c4268631154ed7343a7232da9a42190a&type=3"); }
+.skill-icon-skill_qingxin_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_qingxin_crit.png?fileID=2800000&guid=362e11274c73f8e4a822ded01ae0bb06&type=3"); }
+.skill-icon-skill_zifu_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_zifu_auto.png?fileID=2800000&guid=1c0453af4eda6e540814f68871b6d7e5&type=3"); }
+.skill-icon-skill_zifu_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_zifu_tap.png?fileID=2800000&guid=8a9ecf519cecee04397a9e084038584b&type=3"); }
+.skill-icon-skill_zifu_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_zifu_crit.png?fileID=2800000&guid=b893927d78b7f0b4d89102d3b6198a7a&type=3"); }
+.skill-icon-skill_zhoutian_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_zhoutian_auto.png?fileID=2800000&guid=3c2206fc6d0520f4e9e82587d44fb13e&type=3"); }
+.skill-icon-skill_zhoutian_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_zhoutian_tap.png?fileID=2800000&guid=fa576cd68dd8ebe4fb8da3633a0ee442&type=3"); }
+.skill-icon-skill_zhoutian_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_zhoutian_crit.png?fileID=2800000&guid=baf886b13b0e81041990eae3983b1750&type=3"); }
+.skill-icon-skill_taishang_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_taishang_auto.png?fileID=2800000&guid=a9d25739699fe4e4c9a0d22d0124f2a2&type=3"); }
+.skill-icon-skill_taishang_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_taishang_tap.png?fileID=2800000&guid=0f1a537ebf2e65b40b970c806233e734&type=3"); }
+.skill-icon-skill_taishang_crit { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_taishang_crit.png?fileID=2800000&guid=4a6fba662d7858446b6aec635a2f54e4&type=3"); }
+
+
+/* 坊市四 Tab 分段条（横向四列；此前被外部编辑误删导致 Tab 竖排，2026-12-05 恢复） */
+.market-tab-bar {
+    flex-direction: row;
+    margin: 4px 10px 8px;
+}
+
+.market-tab {
+    flex-grow: 1;
+    height: 56px;
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: rgb(200, 190, 168);
+    background-color: rgba(30, 36, 54, 0.9);
+    border-color: rgb(120, 110, 85);
+    border-width: 1px;
+    border-radius: 10px;
+    margin: 0 3px;
+}
+
+.market-tab-active {
+    color: rgb(255, 216, 130);
+    background-color: rgba(90, 70, 32, 0.95);
+    border-color: rgb(226, 186, 110);
+}
+
+.market-refresh-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    background-color: rgba(24, 30, 48, 0.85);
+    border-color: rgb(120, 110, 85);
+    border-width: 1px;
+    border-radius: 10px;
+    padding: 6px 10px;
+    margin: 0 10px 8px;
+}
+
+.market-refresh-button {
+    width: 280px;
+    height: 52px;
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgb(255, 224, 150);
+    background-color: rgba(96, 74, 34, 0.95);
+    border-color: rgb(226, 186, 110);
+    border-width: 1px;
+    border-radius: 10px;
+}
+
+.market-refresh-free {
+    font-size: 20px;
+    color: rgb(175, 172, 158);
+}
+
+.market-row,
+.market-inv-row,
+.market-convert-row {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(24, 30, 48, 0.85);
+    border-color: rgb(120, 110, 85);
+    border-width: 1px;
+    border-radius: 12px;
+    padding: 8px;
+    margin: 4px 10px;
+}
+
+.market-row-empty { opacity: 0.5; }
+.market-row-info { flex-grow: 1; padding-left: 8px; }
+.market-row-name { font-size: 22px; -unity-font-style: bold; }
+.market-row-desc { color: rgb(175, 172, 158); font-size: 17px; white-space: normal; }
+.market-row-price { font-size: 21px; color: rgb(255, 216, 130); -unity-font-style: bold; margin: 0 10px; }
+
+.market-buy-button,
+.market-convert-button {
+    width: 150px;
+    height: 52px;
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgb(255, 224, 150);
+    background-color: rgba(96, 74, 34, 0.95);
+    border-color: rgb(226, 186, 110);
+    border-width: 1px;
+    border-radius: 10px;
+}
+
+.market-inv-sell {
+    width: 180px;
+    height: 48px;
+    font-size: 18px;
+    color: rgb(210, 196, 168);
+    background-color: rgba(52, 58, 78, 0.95);
+    border-color: rgb(150, 132, 96);
+    border-width: 1px;
+    border-radius: 10px;
+}
+
+.market-gacha-button {
+    height: 64px;
+    margin: 4px 10px;
+    font-size: 24px;
+    -unity-font-style: bold;
+    color: rgb(255, 216, 130);
+    background-color: rgba(96, 74, 34, 0.95);
+    border-color: rgb(226, 186, 110);
+    border-width: 1px;
+    border-radius: 12px;
+}
+
+.market-pity-label {
+    font-size: 18px;
+    color: rgb(175, 172, 158);
+    margin: 0 14px;
+}
+
+.market-hint {
+    font-size: 17px;
+    color: rgb(140, 136, 122);
+    white-space: normal;
+    margin: 4px 14px 8px;
+}
+
+/* 品级配色：与功法阁一致（凡/上/珍/仙） */
+.market-q1 { color: rgb(230, 230, 230); }
+.market-q2 { color: rgb(110, 170, 255); }
+.market-q3 { color: rgb(190, 120, 255); }
+.market-q4 { color: rgb(255, 200, 70); }
+
+/* 坊市内容多（5 槽货架 + 刷新条 + 背包区 / 兑换三档 + 摸奖）：
+   700px 抽屉壳只能露 2 行商品（Play 冒烟实测），坊市单独加高 */
+.panel-bg-shop .overlay-panel {
+    height: 1200px;
+}
+
+/* ---------- market inventory icon classes (auto-generated) ---------- */
+.market-icon-pill_juqi { background-image: url("project://database/Assets/_Project/Art/UI/Icons/icon_pill_pill_juqi.png?fileID=2800000&guid=255f4a1079e19c0458b505ae8e5af47a&type=3"); }
+.market-icon-pill_jizhu { background-image: url("project://database/Assets/_Project/Art/UI/Icons/icon_pill_pill_jizhu.png?fileID=2800000&guid=7d7a5e9782e97b84db78dbbe52c010fa&type=3"); }
+.market-icon-pill_hujie { background-image: url("project://database/Assets/_Project/Art/UI/Icons/icon_pill_pill_hujie.png?fileID=2800000&guid=57825edae9b60df4e932e12c4fb8d608&type=3"); }
+.market-icon-pill_xuanbing { background-image: url("project://database/Assets/_Project/Art/UI/Icons/icon_pill_pill_xuanbing.png?fileID=2800000&guid=b225c4eeaae481d4285024190a7157b1&type=3"); }
+.market-icon-pill_youming { background-image: url("project://database/Assets/_Project/Art/UI/Icons/icon_pill_pill_youming.png?fileID=2800000&guid=3a125c85b84c7624389b4e8082a0c3e3&type=3"); }
+.market-icon-pill_liekong { background-image: url("project://database/Assets/_Project/Art/UI/Icons/icon_pill_pill_liekong.png?fileID=2800000&guid=9c143a2b78b21a846afbc156e8d5fe00&type=3"); }
+.market-icon-pill_hundun { background-image: url("project://database/Assets/_Project/Art/UI/Icons/icon_pill_pill_hundun.png?fileID=2800000&guid=981871ad2aae99749a054f00111dc868&type=3"); }
+.market-icon-artifact_1_cult_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_cult_auto.png?fileID=2800000&guid=5b716df76ef35d64195a0ba797150ead&type=3"); }
+.market-icon-artifact_1_cult_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_cult_tap.png?fileID=2800000&guid=db04b37f9ae8a6e48ac5716346f8730e&type=3"); }
+.market-icon-artifact_1_cult_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_cult_crit.png?fileID=2800000&guid=515acc65a31dc7e408eb8ce9ab054cc2&type=3"); }
+.market-icon-artifact_1_stone_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_stone_auto.png?fileID=2800000&guid=a7ff327da25a8884dbca5452688930a8&type=3"); }
+.market-icon-artifact_1_stone_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_stone_tap.png?fileID=2800000&guid=433d8f13b040d7949a3ae8f836657765&type=3"); }
+.market-icon-artifact_1_stone_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_stone_crit.png?fileID=2800000&guid=0a036db86d840e540bb771d43793714c&type=3"); }
+.market-icon-artifact_1_power { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_power.png?fileID=2800000&guid=c161663d93c6020469bf6cbdcc057601&type=3"); }
+.market-icon-artifact_2_cult_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_cult_auto.png?fileID=2800000&guid=054774ae37c4d8b40a8cfafc0425ee7b&type=3"); }
+.market-icon-artifact_2_cult_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_cult_tap.png?fileID=2800000&guid=2925480573f5d6745b1dcfc18ce6bf23&type=3"); }
+.market-icon-artifact_2_cult_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_cult_crit.png?fileID=2800000&guid=cb9f453edf5212e4f8db73094b9b1b83&type=3"); }
+.market-icon-artifact_2_stone_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_stone_auto.png?fileID=2800000&guid=e88176bc9f9f69a41b5fc0fd28fcb537&type=3"); }
+.market-icon-artifact_2_stone_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_stone_tap.png?fileID=2800000&guid=25d9c0d32c296084b8f25fa074539194&type=3"); }
+.market-icon-artifact_2_stone_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_stone_crit.png?fileID=2800000&guid=b6ffd760596e61441b2b2c0919d2fc92&type=3"); }
+.market-icon-artifact_2_power { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_power.png?fileID=2800000&guid=164ae3960a9c33d4d9d91bf8c7460ec3&type=3"); }
+.market-icon-artifact_3_cult_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_cult_auto.png?fileID=2800000&guid=b61bfc50e033c2242b3e101ad954a5e7&type=3"); }
+.market-icon-artifact_3_cult_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_cult_tap.png?fileID=2800000&guid=63eaa279f0845514eb75a0960e76663f&type=3"); }
+.market-icon-artifact_3_cult_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_cult_crit.png?fileID=2800000&guid=feb3df9ba53cfeb41a02462210fefa55&type=3"); }
+.market-icon-artifact_3_stone_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_stone_auto.png?fileID=2800000&guid=e20501bb1ed75464fa517172e3c793c8&type=3"); }
+.market-icon-artifact_3_stone_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_stone_tap.png?fileID=2800000&guid=cbb0c96cc760c3d4896e4cc8c455c163&type=3"); }
+.market-icon-artifact_3_stone_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_stone_crit.png?fileID=2800000&guid=bcc407e78b18abb4b8c20fa236be2809&type=3"); }
+.market-icon-artifact_3_power { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_power.png?fileID=2800000&guid=ca4d58e4607c7784293e051963fafad7&type=3"); }
+.market-icon-artifact_4_cult_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_auto.png?fileID=2800000&guid=568d8a9f61cde8b448005dac4497447c&type=3"); }
+.market-icon-artifact_4_cult_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_tap.png?fileID=2800000&guid=21c1cca433248b843a4cb512f1f11a95&type=3"); }
+.market-icon-artifact_4_cult_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_crit.png?fileID=2800000&guid=6810e0d4907467a43b7cbcfbab880c54&type=3"); }
+.market-icon-artifact_4_stone_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_auto.png?fileID=2800000&guid=36038742d8f67d94c9ebef464717c5e4&type=3"); }
+.market-icon-artifact_4_stone_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_tap.png?fileID=2800000&guid=572ec32970ba5074092edb5ca2f4a876&type=3"); }
+.market-icon-artifact_4_stone_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_crit.png?fileID=2800000&guid=5541a7e620e88ea4b8aec65d51ece27d&type=3"); }
+.market-icon-artifact_4_power { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_power.png?fileID=2800000&guid=cde6a7012a07a5746846d0dcca198438&type=3"); }
+
+/* ---------- 坊市背包区 v2：与商品区分离的图标网格（2026-12-04 用户改版） ---------- */
+
+/* 高度固定 320px：背包再满也只在内部竖向滚动，不再撑高面板把上方货架挤小
+   （2026-12-05 实踩：30 件时背包涨到 608px，货架从 682px 被压到 436px） */
+.market-inv-pane {
+    height: 320px;
+    min-height: 200px;
+    margin: 6px 10px 10px;
+    padding: 6px 8px 8px;
+    background-color: rgba(28, 34, 52, 0.92);
+    border-color: rgb(168, 140, 90);
+    border-width: 1px;
+    border-radius: 12px;
+}
+
+.market-inv-title {
+    font-size: 19px;
+    -unity-font-style: bold;
+    color: rgb(226, 186, 110);
+    margin: 0 2px 4px;
+}
+
+.market-inv-scroll {
+    flex-grow: 1;
+}
+
+/* 背包区滚动条：与 #panel-list 同款古金圆条，避免背包满时"没有下拉" */
+.market-inv-scroll .unity-scroller--vertical {
+    width: 16px;
+}
+
+.market-inv-scroll .unity-scroller--vertical .unity-scroller__low-button,
+.market-inv-scroll .unity-scroller--vertical .unity-scroller__high-button {
+    display: none;
+}
+
+.market-inv-scroll .unity-scroller--vertical .unity-base-slider__tracker {
+    width: 12px;
+    background-color: rgba(10, 14, 22, 0.88);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: rgb(154, 128, 82);
+}
+
+.market-inv-scroll .unity-scroller--vertical .unity-base-slider__dragger {
+    width: 12px;
+    min-height: 40px;
+    background-color: rgb(196, 160, 96);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: rgb(240, 204, 136);
+}
+
+.market-inv-scroll .unity-scroller--vertical .unity-base-slider__dragger:hover {
+    background-color: rgb(226, 186, 110);
+}
+
+.market-inv-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    /* 固定 8 列宽（8 × 112px 行距 = 896px）并整体水平居中：
+       整排左右留白相等，最后一排不满时仍从左侧起排（保持从左到右的顺序）。
+       改格子尺寸（.market-tile 宽/边距）时这里的宽度要同步改 */
+    justify-content: flex-start;
+    width: 896px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.market-tile {
+    width: 104px;
+    height: 104px;
+    margin: 4px;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(36, 43, 64, 0.95);
+    border-color: rgb(120, 110, 85);
+    border-width: 1px;
+    border-radius: 12px;
+}
+
+.market-tile-q2 { border-color: rgb(110, 170, 255); }
+.market-tile-q3 { border-color: rgb(190, 120, 255); }
+.market-tile-q4 { border-color: rgb(255, 200, 70); }
+
+.market-tile-icon {
+    width: 72px;
+    height: 72px;
+}
+
+.market-tile-count {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    font-size: 17px;
+    -unity-font-style: bold;
+    color: rgb(255, 224, 150);
+    text-shadow: 0 1px 2px rgba(6, 8, 14, 0.9);
+}
+
+/* 商品行图标（左端 56px，正方形，随品级略带描边） */
+.market-row-icon {
+    width: 56px;
+    height: 56px;
+    border-color: rgb(120, 110, 85);
+    border-width: 1px;
+    border-radius: 10px;
+    margin-right: 6px;
+}
+
+/* 背包详情浮层的图标（挂在 skill-slot-frame 框内，与功法阁详情一致） */
+.market-detail-icon {
+    width: 88px;
+    height: 88px;
+}
+
+/* ==========================================================================
+   法宝面板（T9，2026-12-05）：3 上阵位固定区 + 库存网格 + 详情/融合浮层
+   零新增底图：品级底座用纯色圆角 + 品级描边；图标走 .artifact-icon-{id}
+   ========================================================================== */
+
+.artifact-fixed-zone {
+    background-color: rgb(16, 20, 32);
+    border-bottom-width: 2px;
+    border-bottom-color: rgb(120, 100, 66);
+    padding: 2px 0 6px 0;
+}
+
+.artifact-slots-row {
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 8px 16px 4px 16px;
+}
+
+.artifact-slot { width: 180px; align-items: center; }
+
+.artifact-slot-frame {
+    width: 104px;
+    height: 104px;
+    background-color: rgba(24, 30, 48, 0.95);
+    border-width: 2px;
+    border-color: rgb(214, 214, 214);
+    border-radius: 16px;
+    align-items: center;
+    justify-content: center;
+}
+
+.artifact-slot-empty {
+    width: 104px;
+    height: 104px;
+    background-color: rgba(12, 16, 26, 0.95);
+    border-width: 2px;
+    border-color: rgb(74, 80, 98);
+    border-radius: 16px;
+    align-items: center;
+    justify-content: center;
+}
+
+.artifact-slot-empty-hint { color: rgb(140, 135, 120); font-size: 26px; }
+.artifact-slot-icon { width: 72px; height: 72px; }
+.artifact-slot-name { color: rgb(240, 232, 210); font-size: 22px; -unity-font-style: bold; }
+.artifact-slot-name-empty { color: rgb(150, 145, 130); font-size: 20px; }
+.artifact-slot-sub { color: rgb(190, 184, 165); font-size: 18px; }
+
+.artifact-slot-mark {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    color: rgb(255, 214, 110);
+    font-size: 18px;
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(20, 14, 6);
+}
+
+/* 品级色：装备位/详情框描边 */
+.artifact-quality-1 { border-color: rgb(214, 214, 214); }
+.artifact-quality-2 { border-color: rgb(110, 170, 255); }
+.artifact-quality-3 { border-color: rgb(190, 120, 255); }
+.artifact-quality-4 { border-color: rgb(255, 200, 70); }
+
+/* 库存网格：固定 8 列（8 × 120px 行距 + 左右内边距 24 = 984px）并整体水平居中；
+   最后一排不满时仍从左侧起排，与坊市背包网格同规则。
+   改格子尺寸（.artifact-bag-cell 宽/边距）时这里的宽度要同步改 */
+.artifact-bag-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: 984px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 6px 12px 10px 12px;
+}
+
+.artifact-bag-cell {
+    width: 110px;
+    height: 110px;
+    background-color: rgba(24, 30, 48, 0.92);
+    border-width: 2px;
+    border-radius: 14px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 5px;
+}
+
+.artifact-quality-border-1 { border-color: rgb(214, 214, 214); }
+.artifact-quality-border-2 { border-color: rgb(110, 170, 255); }
+.artifact-quality-border-3 { border-color: rgb(190, 120, 255); }
+.artifact-quality-border-4 { border-color: rgb(255, 200, 70); }
+
+.artifact-bag-cell:hover { opacity: 0.9; }
+.artifact-bag-cell:active { opacity: 0.8; }
+.artifact-bag-icon { width: 76px; height: 76px; }
+
+.artifact-bag-mark {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    color: rgb(255, 214, 110);
+    font-size: 18px;
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(20, 14, 6);
+}
+
+.artifact-bag-count {
+    position: absolute;
+    bottom: 3px;
+    right: 6px;
+    color: rgb(180, 210, 255);
+    font-size: 15px;
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(12, 16, 26);
+}
+
+.artifact-bag-empty {
+    color: rgb(150, 145, 130);
+    font-size: 21px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    padding: 30px 24px;
+}
+
+/* 详情浮层：挂在抽屉面板内，覆盖背包但保留标题 */
+.artifact-detail {
+    position: absolute;
+    top: 150px;
+    bottom: 88px;
+    left: 24px;
+    right: 24px;
+    background-color: rgba(14, 18, 30, 0.98);
+    border-color: rgb(168, 140, 90);
+    border-width: 2px;
+    border-radius: 18px;
+    padding: 14px 18px;
+}
+
+.artifact-detail-head {
+    flex-direction: row;
+    align-items: center;
+    padding-bottom: 8px;
+}
+
+.artifact-detail-titlebox { margin-left: 14px; flex-shrink: 1; }
+.artifact-detail-title { font-size: 26px; -unity-font-style: bold; color: rgb(240, 232, 210); }
+.artifact-detail-subtitle { font-size: 19px; color: rgb(180, 174, 156); margin-top: 2px; }
+
+.artifact-quality-text-1 { color: rgb(230, 230, 230); }
+.artifact-quality-text-2 { color: rgb(110, 170, 255); }
+.artifact-quality-text-3 { color: rgb(190, 120, 255); }
+.artifact-quality-text-4 { color: rgb(255, 200, 70); }
+
+.artifact-detail-body { flex-grow: 1; }
+.artifact-detail-line { font-size: 20px; color: rgb(224, 216, 196); margin: 2px 0; white-space: normal; }
+
+/* 词条档位配色：普通白 / 优秀绿 / 完美金 */
+.artifact-affix-line { font-size: 20px; margin: 2px 0; }
+.artifact-affix-1 { color: rgb(230, 230, 230); }
+.artifact-affix-2 { color: rgb(120, 220, 140); }
+.artifact-affix-3 { color: rgb(255, 200, 70); -unity-font-style: bold; }
+.artifact-affix-empty { font-size: 19px; color: rgb(126, 122, 110); margin: 2px 0; }
+
+.artifact-detail-note {
+    font-size: 18px;
+    color: rgb(150, 145, 130);
+    margin-top: 8px;
+    white-space: normal;
+}
+
+.artifact-detail-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+.artifact-action-button {
+    height: 52px;
+    min-width: 104px;
+    font-size: 20px;
+    margin: 4px 0 4px 10px;
+    padding: 0 16px;
+}
+
+.artifact-action-button.primary { border-color: rgb(255, 200, 70); color: rgb(255, 224, 150); }
+.artifact-action-button.compact { min-width: 88px; padding: 0 12px; }
+
+/* 融合选材列表 */
+.artifact-fuse-list {
+    flex-grow: 1;
+    margin-top: 6px;
+}
+
+.artifact-fuse-row {
+    flex-direction: row;
+    align-items: center;
+    height: 84px;
+    margin: 4px 2px;
+    padding: 4px 10px;
+    background-color: rgba(28, 34, 52, 0.92);
+    border-color: rgb(120, 110, 85);
+    border-width: 1px;
+    border-radius: 12px;
+}
+
+.artifact-fuse-frame { width: 64px; height: 64px; border-radius: 10px; }
+.artifact-fuse-icon { width: 48px; height: 48px; }
+.artifact-fuse-textbox { margin-left: 12px; align-items: flex-start; }
+.artifact-fuse-name { font-size: 21px; -unity-font-style: bold; }
+.artifact-fuse-sub { font-size: 18px; color: rgb(176, 170, 152); margin-top: 2px; }
+
+/* 法宝图标基类：尺寸由各处的容器类覆盖 */
+.artifact-icon {
+    width: 72px;
+    height: 72px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* 28 件法宝图标（class = artifact-icon-{ArtifactRow.id}；规则由编辑器按真实 GUID 追加在文件末尾） */
+
+
+/* 28 件法宝图标（自动生成：Tuanjie 加密 GUID 经 AssetDatabase 解析为真实 GUID） */
+.artifact-icon-artifact_1_cult_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_cult_auto.png?fileID=2800000&guid=5b716df76ef35d64195a0ba797150ead&type=3"); }
+.artifact-icon-artifact_1_cult_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_cult_crit.png?fileID=2800000&guid=515acc65a31dc7e408eb8ce9ab054cc2&type=3"); }
+.artifact-icon-artifact_1_cult_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_cult_tap.png?fileID=2800000&guid=db04b37f9ae8a6e48ac5716346f8730e&type=3"); }
+.artifact-icon-artifact_1_power { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_power.png?fileID=2800000&guid=c161663d93c6020469bf6cbdcc057601&type=3"); }
+.artifact-icon-artifact_1_stone_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_stone_auto.png?fileID=2800000&guid=a7ff327da25a8884dbca5452688930a8&type=3"); }
+.artifact-icon-artifact_1_stone_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_stone_crit.png?fileID=2800000&guid=0a036db86d840e540bb771d43793714c&type=3"); }
+.artifact-icon-artifact_1_stone_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_1_stone_tap.png?fileID=2800000&guid=433d8f13b040d7949a3ae8f836657765&type=3"); }
+.artifact-icon-artifact_2_cult_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_cult_auto.png?fileID=2800000&guid=054774ae37c4d8b40a8cfafc0425ee7b&type=3"); }
+.artifact-icon-artifact_2_cult_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_cult_crit.png?fileID=2800000&guid=cb9f453edf5212e4f8db73094b9b1b83&type=3"); }
+.artifact-icon-artifact_2_cult_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_cult_tap.png?fileID=2800000&guid=2925480573f5d6745b1dcfc18ce6bf23&type=3"); }
+.artifact-icon-artifact_2_power { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_power.png?fileID=2800000&guid=164ae3960a9c33d4d9d91bf8c7460ec3&type=3"); }
+.artifact-icon-artifact_2_stone_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_stone_auto.png?fileID=2800000&guid=e88176bc9f9f69a41b5fc0fd28fcb537&type=3"); }
+.artifact-icon-artifact_2_stone_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_stone_crit.png?fileID=2800000&guid=b6ffd760596e61441b2b2c0919d2fc92&type=3"); }
+.artifact-icon-artifact_2_stone_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_2_stone_tap.png?fileID=2800000&guid=25d9c0d32c296084b8f25fa074539194&type=3"); }
+.artifact-icon-artifact_3_cult_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_cult_auto.png?fileID=2800000&guid=b61bfc50e033c2242b3e101ad954a5e7&type=3"); }
+.artifact-icon-artifact_3_cult_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_cult_crit.png?fileID=2800000&guid=feb3df9ba53cfeb41a02462210fefa55&type=3"); }
+.artifact-icon-artifact_3_cult_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_cult_tap.png?fileID=2800000&guid=63eaa279f0845514eb75a0960e76663f&type=3"); }
+.artifact-icon-artifact_3_power { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_power.png?fileID=2800000&guid=ca4d58e4607c7784293e051963fafad7&type=3"); }
+.artifact-icon-artifact_3_stone_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_stone_auto.png?fileID=2800000&guid=e20501bb1ed75464fa517172e3c793c8&type=3"); }
+.artifact-icon-artifact_3_stone_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_stone_crit.png?fileID=2800000&guid=bcc407e78b18abb4b8c20fa236be2809&type=3"); }
+.artifact-icon-artifact_3_stone_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_3_stone_tap.png?fileID=2800000&guid=cbb0c96cc760c3d4896e4cc8c455c163&type=3"); }
+.artifact-icon-artifact_4_cult_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_auto.png?fileID=2800000&guid=568d8a9f61cde8b448005dac4497447c&type=3"); }
+.artifact-icon-artifact_4_cult_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_crit.png?fileID=2800000&guid=6810e0d4907467a43b7cbcfbab880c54&type=3"); }
+.artifact-icon-artifact_4_cult_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_tap.png?fileID=2800000&guid=21c1cca433248b843a4cb512f1f11a95&type=3"); }
+.artifact-icon-artifact_4_power { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_power.png?fileID=2800000&guid=cde6a7012a07a5746846d0dcca198438&type=3"); }
+.artifact-icon-artifact_4_stone_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_auto.png?fileID=2800000&guid=36038742d8f67d94c9ebef464717c5e4&type=3"); }
+.artifact-icon-artifact_4_stone_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_crit.png?fileID=2800000&guid=5541a7e620e88ea4b8aec65d51ece27d&type=3"); }
+.artifact-icon-artifact_4_stone_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_tap.png?fileID=2800000&guid=572ec32970ba5074092edb5ca2f4a876&type=3"); }

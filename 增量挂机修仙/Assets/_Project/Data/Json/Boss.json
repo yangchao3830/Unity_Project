@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"boss_lianqi","name":"炼气劫","kind":1,"hpBase":5600,"hpGrowth":1,"timeLimitSeconds":60,"expectSeconds":40,"rewardId":"spirit_stone","rewardCount":100,"unlockRealm":"","herbDropId":"","herbDropCount":0,"rewardTimeSeconds":0},
+    {"id":"boss_zhuji","name":"筑基劫","kind":1,"hpBase":28000,"hpGrowth":1,"timeLimitSeconds":60,"expectSeconds":45,"rewardId":"spirit_stone","rewardCount":500,"unlockRealm":"realm_02","herbDropId":"","herbDropCount":0,"rewardTimeSeconds":0},
+    {"id":"boss_jindan","name":"结丹劫","kind":1,"hpBase":130000,"hpGrowth":1,"timeLimitSeconds":60,"expectSeconds":45,"rewardId":"spirit_stone","rewardCount":2000,"unlockRealm":"realm_03","herbDropId":"","herbDropCount":0,"rewardTimeSeconds":0},
+    {"id":"boss_yuanying","name":"元婴劫","kind":1,"hpBase":675000,"hpGrowth":1,"timeLimitSeconds":60,"expectSeconds":45,"rewardId":"spirit_stone","rewardCount":8000,"unlockRealm":"realm_04","herbDropId":"","herbDropCount":0,"rewardTimeSeconds":0},
+    {"id":"boss_huashen","name":"化神劫","kind":1,"hpBase":2830000,"hpGrowth":1,"timeLimitSeconds":60,"expectSeconds":45,"rewardId":"spirit_stone","rewardCount":30000,"unlockRealm":"realm_05","herbDropId":"","herbDropCount":0,"rewardTimeSeconds":0},
+    {"id":"boss_lianxu","name":"炼虚劫","kind":1,"hpBase":12600000,"hpGrowth":1,"timeLimitSeconds":60,"expectSeconds":45,"rewardId":"spirit_stone","rewardCount":100000,"unlockRealm":"realm_06","herbDropId":"","herbDropCount":0,"rewardTimeSeconds":0},
+    {"id":"boss_heti","name":"合体劫","kind":1,"hpBase":40000000,"hpGrowth":1,"timeLimitSeconds":60,"expectSeconds":45,"rewardId":"spirit_stone","rewardCount":400000,"unlockRealm":"realm_07","herbDropId":"","herbDropCount":0,"rewardTimeSeconds":0},
+    {"id":"boss_tower_01","name":"镇妖塔一层","kind":3,"hpBase":50000,"hpGrowth":1.8,"timeLimitSeconds":45,"expectSeconds":0,"rewardId":"spirit_stone","rewardCount":10,"unlockRealm":"realm_06","herbDropId":"","herbDropCount":0,"rewardTimeSeconds":0},
+    {"id":"boss_secret_01","name":"青毛山魈","kind":2,"hpBase":2500,"hpGrowth":1,"timeLimitSeconds":30,"expectSeconds":25,"rewardId":"spirit_stone","rewardCount":150,"unlockRealm":"realm_01","herbDropId":"herb_juqi","herbDropCount":1,"rewardTimeSeconds":1200},
+    {"id":"boss_secret_02","name":"铁背狼王","kind":2,"hpBase":14000,"hpGrowth":1,"timeLimitSeconds":30,"expectSeconds":25,"rewardId":"spirit_stone","rewardCount":500,"unlockRealm":"realm_02","herbDropId":"herb_xueshen","herbDropCount":1,"rewardTimeSeconds":1800},
+    {"id":"boss_secret_03","name":"赤焰虎妖","kind":2,"hpBase":55000,"hpGrowth":1,"timeLimitSeconds":30,"expectSeconds":25,"rewardId":"spirit_stone","rewardCount":2000,"unlockRealm":"realm_03","herbDropId":"herb_chiyanhua","herbDropCount":1,"rewardTimeSeconds":2700},
+    {"id":"boss_secret_04","name":"玄冰蛟龙","kind":2,"hpBase":258750,"hpGrowth":1,"timeLimitSeconds":35,"expectSeconds":25,"rewardId":"spirit_stone","rewardCount":7000,"unlockRealm":"realm_04","herbDropId":"herb_xuanbingzhi","herbDropCount":2,"rewardTimeSeconds":3600},
+    {"id":"boss_secret_05","name":"九幽鬼将","kind":2,"hpBase":1270000,"hpGrowth":1,"timeLimitSeconds":35,"expectSeconds":25,"rewardId":"spirit_stone","rewardCount":25000,"unlockRealm":"realm_05","herbDropId":"herb_youminglian","herbDropCount":2,"rewardTimeSeconds":4500},
+    {"id":"boss_secret_06","name":"裂空鹏王","kind":2,"hpBase":5090000,"hpGrowth":1,"timeLimitSeconds":40,"expectSeconds":25,"rewardId":"spirit_stone","rewardCount":90000,"unlockRealm":"realm_06","herbDropId":"herb_liekongguo","herbDropCount":2,"rewardTimeSeconds":5400},
+    {"id":"boss_secret_07","name":"混沌饕餮","kind":2,"hpBase":21600000,"hpGrowth":1,"timeLimitSeconds":45,"expectSeconds":25,"rewardId":"spirit_stone","rewardCount":320000,"unlockRealm":"realm_07","herbDropId":"herb_hundunlinggen","herbDropCount":2,"rewardTimeSeconds":7200}
+  ]
+}

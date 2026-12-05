@@ -1,0 +1,23 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/DesignSystem.uss?fileID=7433441132597879392&amp;guid=126b9a9aad097104296dce8c018a981d&amp;type=3" />
+
+    <!-- 通用双按钮行：丹药 / 商店 / 秘境 / 镇妖塔共用 -->
+    <ui:VisualElement name="row-root" class="upgrade-row">
+
+        <ui:VisualElement name="row-title-line" class="row-title-line">
+            <ui:Label name="row-name" text="名称" class="upgrade-name" />
+            <ui:Label name="row-extra" text="" class="upgrade-level" />
+        </ui:VisualElement>
+
+        <ui:Label name="row-desc" text="说明" class="upgrade-desc" />
+
+        <ui:VisualElement name="row-action-line" class="row-action-line">
+            <ui:Label name="row-cost" text="" class="upgrade-cost" />
+            <ui:VisualElement name="row-buttons" class="row-buttons">
+                <ui:Button name="row-secondary" text="次" class="upgrade-button small secondary" />
+                <ui:Button name="row-primary" text="主" class="upgrade-button small" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

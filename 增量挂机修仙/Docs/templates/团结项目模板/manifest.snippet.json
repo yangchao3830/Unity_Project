@@ -1,0 +1,12 @@
+{
+  "scopedRegistries": [
+    {
+      "name": "package.openupm.com",
+      "url": "https://package.openupm.com",
+      "scopes": ["com.coplaydev"]
+    }
+  ],
+  "dependencies": {
+    "com.coplaydev.unity-mcp": "10.3.0"
+  }
+}

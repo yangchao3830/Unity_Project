@@ -1,0 +1,2600 @@
+using System;
+using System.Collections.Generic;
+using Game.Battle;
+using Game.Core;
+using Game.Data;
+using Game.Framework.Numbers;
+using Game.Framework.Platform;
+using Game.Framework.UI;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Game.UI
+{
+    /// <summary>
+    /// Main screen controller (UI Toolkit, portrait 1080x1920).
+    ///
+    /// Layout matches the UI hierarchy doc:
+    /// (1) realm name (2) cultivation bar (3) spirit stones (4) settings (5) quest / encounter on the left (6) cultivate in the center (7) secret realm / tower on the right (8) six bottom entries.
+    /// Every entry opens a panel; implemented systems use UpgradePanel, unimplemented ones use SimplePanel as a placeholder.
+    /// </summary>
+    [RequireComponent(typeof(UIDocument))]
+    public sealed class MainScreenController : MonoBehaviour
+    {
+        [SerializeField] GameBootstrap bootstrap;
+        [SerializeField] VisualTreeAsset upgradePanelTemplate;
+        [SerializeField] VisualTreeAsset upgradeRowTemplate;
+        [SerializeField] VisualTreeAsset placeholderPanelTemplate;
+        [SerializeField] VisualTreeAsset dialogPanelTemplate;
+        [SerializeField] VisualTreeAsset battleScreenTemplate;
+        [SerializeField] VisualTreeAsset ascensionPanelTemplate;
+        [SerializeField] VisualTreeAsset actionRowTemplate;
+        [SerializeField] VisualTreeAsset tabbedPanelTemplate;
+
+        [Tooltip("设计系统样式表（DesignSystem.uss）。UXML 里已用 project://database 引用，这里是兜底。")]
+        [SerializeField] StyleSheet designSystem;
+
+        [Tooltip("UI 统一字体（思源黑体-Regular SDF Dynamic）")]
+        [SerializeField] UnityEngine.TextCore.Text.FontAsset uiFont;
+
+        const float RefreshInterval = 0.1f;
+        const int Decimals = 2;
+
+        UIDocument _document;
+        GameSession _session;
+        UIManager _ui;
+        VisualElement _overlay;
+
+        Button _realmButton;
+        Label _stoneButton;
+        Button _settingsButton;
+        VisualElement _progressFill;
+        Label _progressText;
+        Label _cultivationLabel;
+        Label _perSecondLabel;
+        Label _stoneRateLabel;
+        Label _powerLabel;
+        Label _tapGainLabel;
+        Label _tapStoneLabel;
+        float _tapGainShownAt = -99f;
+
+        // Tap feedback -> particle convergence -> top settlement: pending = tap gain already booked but not yet flown into the top number (display-layer delay).
+        MeditationMoteVfx _moteVfx;
+        VisualElement _badgeCultivation;
+        VisualElement _badgeStone;
+        BigNumber _pendingCultivation = BigNumber.Zero;
+        BigNumber _pendingStone = BigNumber.Zero;
+
+        // Cultivate hint "+X cultivation" shows briefly after a tap and hides otherwise (keeps a placeholder so the button does not jump).
+        const float TapGainVisibleSeconds = 0.9f;
+        Label _comboLabel;
+        Button _tapButton;
+        Button _breakthroughButton;
+        Button _adBonusButton;
+        Button _autoButton;
+        Button _ascensionNavButton;
+
+        // Red-dot badges (quest claimable / encounter pending / secret realm available / tower available / ascension available).
+        Label _dotQuest;
+        Label _dotEncounter;
+        Label _dotSecret;
+        Label _dotTower;
+        Label _dotAscension;
+        float _badgeTimer;
+
+        // Tutorial steps (0 = cultivate, 1 = cave, 2 = breakthrough, 3 = explore, 4 = done).
+        const int GuideStepTap = 0;
+        const int GuideStepUpgrade = 1;
+        const int GuideStepBreakthrough = 2;
+        const int GuideStepExplore = 3;
+        const int GuideStepDone = 4;
+
+        VisualElement _guideLayer;
+        VisualElement _guideRing;
+        Label _guideTitle;
+        Label _guideText;
+        int _guideStep = GuideStepDone;
+
+        /// <summary>Sub-realm tier seen at the previous Refresh (-1 = uninitialized). Qi Refining auto tier-ups are silent; the tier change advances tutorial step 3.</summary>
+        int _lastSeenSubLevel = -1;
+
+        /// <summary>Realm order seen at the previous Refresh (-1 = uninitialized). An order change means a breakthrough happened; plays the breakthrough sound.</summary>
+        int _lastSeenRealmOrder = -1;
+        Button _navCaveButton;
+        Button _navSecretButton;
+        VisualElement _progressWrap;
+        VisualElement _meditationFigure;
+        string _figureClass;
+
+        // Bottom pop-up menu (six bottom entries): a persistent overlay panel with pop / switch / retract plus slide-up / slide-down animation.
+        static readonly string[] SheetPanelIds = { "skill", "pill", "shop", "cave", "artifact", "ascension" };
+        static readonly string[] NavModalPanelIds = { "quest", "encounter", "secret", "tower", "codex", "settings" };
+        const float SheetEnterSeconds = 0.24f;
+        const float SheetExitSeconds = 0.2f;
+        const float SheetOffscreenY = 2200f;
+        readonly Dictionary<string, VisualElement> _sheetRoots = new Dictionary<string, VisualElement>();
+        VisualElement _bottomBar;
+        string _openSheetId;
+        string _closingSheetId;
+        IVisualElementScheduledItem _sheetCloseSchedule;
+
+        /// <summary>Realm order -> cultivate art class name (highest available tier up to the order; Qi Refining uses the base default art and is not listed here).</summary>
+        static readonly (int order, string figureClass)[] FigureByRealm =
+        {
+            (2, "meditation-figure-zhuji"),
+            (3, "meditation-figure-jindan"),
+            (4, "meditation-figure-yuanying"),
+            (5, "meditation-figure-huashen"),
+            (6, "meditation-figure-lianxu"),
+            (7, "meditation-figure-heti"),
+            (8, "meditation-figure-dacheng"),
+        };
+
+        readonly List<UpgradePanel> _upgradablePanels = new List<UpgradePanel>();
+        SkillPanel _skillPanel;
+        MarketPanel _marketPanel;
+        ArtifactPanel _artifactPanel;
+        readonly List<ActionListPanel> _actionPanels = new List<ActionListPanel>();
+        readonly List<TabbedListPanel> _tabbedPanels = new List<TabbedListPanel>();
+        DialogPanel _dialog;
+        BattleScreenPanel _battle;
+        AscensionPanel _ascension;
+        BattleOutcome _pendingOutcome;
+        bool _hasPendingOutcome;
+        // Secret-realm and tribulation battles share the battle screen; different result popups play by type.
+        bool _pendingOutcomeIsSecret;
+        bool _pendingOutcomeIsTower;
+        bool _towerLastFightWasAuto;
+        BossRow _pendingSecretBoss;
+        string _pendingSecretReveal;
+
+        /// <summary>Encounter received but not yet shown (queued while a popup is occupied; never overwrite critical ones such as breakthrough confirmation).</summary>
+        EncounterRow _queuedEncounter;
+        IPlatformService _platform;
+
+        float _refreshTimer;
+
+        // Combo / crit (design 6: combo x12 · Crit!)
+        // Crit is decided centrally by GameSession (every 10th tap); the UI only displays it.
+        const float ComboWindow = 1.5f;
+        int _comboCount;
+        float _lastTapTime = -99f;
+
+        void Awake()
+        {
+            _document = GetComponent<UIDocument>();
+            if (bootstrap == null) bootstrap = FindObjectOfType<GameBootstrap>();
+            if (GetComponent<MeditationStageFitter>() == null)
+                gameObject.AddComponent<MeditationStageFitter>();
+            if (GetComponent<SafeAreaFitter>() == null)
+                gameObject.AddComponent<SafeAreaFitter>();
+        }
+
+        void Start()
+        {
+            if (bootstrap == null || !bootstrap.IsReady)
+            {
+                Debug.LogError("[UI] GameBootstrap 未就绪，主界面不初始化");
+                return;
+            }
+
+            _session = bootstrap.Session;
+            UIFonts.Initialize(uiFont);
+
+            // The settings SFX toggle is the global volume; applies right after load (audio assets wired later).
+            UnityEngine.AudioListener.volume = _session.Save.settings.soundOn ? 1f : 0f;
+            _platform = PlatformFactory.Create();
+
+            VisualElement root = _document.rootVisualElement;
+            if (root == null)
+            {
+                Debug.LogError("[UI] UIDocument 没有 rootVisualElement，检查 visualTreeAsset / PanelSettings");
+                return;
+            }
+
+            QueryElements(root);
+
+            // UXML already references the stylesheet via project://database paths;
+            // add it once more as a fallback (in case a UI file misses it); duplicates are skipped.
+            if (designSystem != null && !root.styleSheets.Contains(designSystem))
+                root.styleSheets.Add(designSystem);
+
+            _ui = new UIManager(_session.Events);
+            CreatePanels();
+            // Secondary / battle panels are created at this point; apply safe-area padding again so they get it too.
+            GetComponent<SafeAreaFitter>()?.Apply();
+            BindNavigation();
+
+            if (_session != null)
+            {
+                _session.Events.Subscribe<EncounterOffered>(OnEncounterOffered);
+                // Panel-stack backstop: every path that toggles a sheet (including DebugCloseAll) keeps the scrim and animation state in sync.
+                _session.Events.Subscribe<PanelStateChanged>(OnPanelStateChanged);
+
+                // Loading / init may already have auto-advanced and thrown an encounter before subscription; hook it once here.
+                if (_session.Encounters.HasPending) _queuedEncounter = _session.Encounters.Pending;
+            }
+
+            // All panels and popups are instantiated; apply the font once (including dynamically created rows).
+            UIFonts.Apply(root);
+
+            Refresh();
+            UpdateBadges();
+            ShowOfflineSummaryIfAny();
+            InitGuide();
+        }
+
+        // ---------------- Offline reward popup ----------------
+
+        /// <summary>
+        /// Tell the player the offline settlement result at startup (design: offline popup).
+        /// Gains are already booked in GameSession.ApplyOffline; this only displays them. Doubling via ad grants the extra reward.
+        /// Do not disturb the player when offline time is under 1 minute.
+        /// </summary>
+        void ShowOfflineSummaryIfAny()
+        {
+            if (bootstrap == null || _session == null) return;
+
+            Game.Framework.Time.OfflineResult gain = bootstrap.LastOfflineResult;
+            if (gain.EffectiveSeconds < 60) return;
+
+            Game.Framework.Time.OfflineResult stone = _session.LastOfflineStoneResult;
+            double capHours = _session.Configs.Settings.offlineCapHours;
+
+            string message =
+                "离线 " + FormatDuration(gain.EffectiveSeconds) +
+                (gain.WasCapped ? $"（已达 {capHours:0.#} 小时上限）" : "") + "\n" +
+                "修为 +" + NumberFormatter.Format(gain.Gain, 1) + "\n" +
+                "灵石 +" + NumberFormatter.Format(stone.Gain, 1);
+
+            bool canDouble = _platform != null && _platform.Supports(PlatformFeature.RewardedAd);
+            ShowDialog(
+                "离线收益",
+                message,
+                "收下", null,
+                null, null,
+                canDouble ? "看广告翻倍" : null,
+                canDouble ? (System.Action)(() => RequestOfflineDouble(gain.Gain)) : null,
+                3f); // 不点确认 3 秒后自动收下（收益启动时已入账，弹窗只是通知）
+        }
+
+        void RequestOfflineDouble(BigNumber cultivationGain)
+        {
+            if (_platform == null) return;
+
+            _platform.ShowRewardedAd("offline_double", result =>
+            {
+                if (result == AdResult.Completed)
+                {
+                    _session.Currencies.Add(CurrencyIds.Cultivation, cultivationGain);
+                    ShowDialog("翻倍成功", "修为 +" + NumberFormatter.Format(cultivationGain, 1), "确定", null);
+                    RefreshAll();
+                }
+                else
+                {
+                    ShowDialog("未获得翻倍", "需要完整看完广告才能翻倍。", "确定", null);
+                }
+            });
+        }
+
+        /// <summary>Ad boost entry: after a rewarded video, auto production / tap gain / tap crit +30% for 30 minutes; re-watching stacks.</summary>
+        void ShowAdTest()
+        {
+            if (_platform == null)
+            {
+                ShowDialog("广告加成", "平台服务未初始化。", "知道了", null);
+                return;
+            }
+
+            if (!_platform.Supports(PlatformFeature.RewardedAd))
+            {
+                ShowDialog("广告加成",
+                    "当前平台不支持激励视频：" + _platform.Name +
+                    "\n（编辑器未接 SDK，或 TapPlatform.RewardedVideoAdUnitId 未配置时走此降级）",
+                    "知道了", null);
+                return;
+            }
+
+            _platform.ShowRewardedAd("ad_bonus", result =>
+            {
+                if (result == AdResult.Completed)
+                {
+                    _session.GrantAdBonus();
+                    ShowDialog("广告加成",
+                        "自动增长 / 点击获取 / 点击暴击 +30%\n加成剩余 " + FormatAdBonusClock(_session.AdBonusRemainSeconds),
+                        "知道了", null, autoAcceptSeconds: 3f);
+                    RefreshAll();
+                }
+                else
+                {
+                    UnityEngine.Debug.Log("[Platform] 广告加成未达成：" + result);
+                    ShowDialog("未获得加成", "需要完整看完广告才能获得加成。", "知道了", null);
+                }
+            });
+        }
+
+        /// <summary>Remaining boost time as m:ss (still m:ss above one hour, e.g. 75:20).</summary>
+        static string FormatAdBonusClock(double seconds)
+        {
+            int total = System.Math.Max(0, (int)seconds);
+            return (total / 60) + ":" + (total % 60).ToString("00");
+        }
+
+        /// <summary>Always-visible countdown: remaining time while boosted, entry text otherwise (driven by the 1 Hz Refresh).</summary>
+        void RefreshAdBonusButton()
+        {
+            if (_adBonusButton == null) return;
+            double remain = _session != null ? _session.AdBonusRemainSeconds : 0;
+            _adBonusButton.text = remain > 0 ? "加成 " + FormatAdBonusClock(remain) : "看广告加成";
+        }
+
+        static string FormatDuration(double seconds)
+        {
+            var span = System.TimeSpan.FromSeconds(seconds);
+            if (span.TotalHours >= 1) return $"{(int)span.TotalHours} 小时 {span.Minutes} 分";
+            return $"{span.Minutes} 分 {span.Seconds} 秒";
+        }
+
+        // ---------------- Red dots ----------------
+
+        /// <summary>Refresh badges once per second: counts come from systems; the UI never counts (avoids walking lists every frame).</summary>
+        void UpdateBadges()
+        {
+            if (_session == null) return;
+
+            SetBadge(_dotQuest, _session.Quests.ClaimableCount);
+            SetBadge(_dotEncounter, _session.Encounters.HasPending ? 1 : 0);
+            SetBadge(_dotSecret, CountWinnableSecrets());
+            SetBadge(_dotTower, _session.Tower.CanWinCurrentFloor ? 1 : 0);
+            SetBadge(_dotAscension, _session.CanAscend ? 1 : 0);
+        }
+
+        int CountWinnableSecrets()
+        {
+            if (_session.Secrets.AttemptsLeft <= 0) return 0;
+
+            int count = 0;
+            foreach (BossRow boss in _session.Secrets.GetAvailableBosses())
+            {
+                if (_session.Secrets.EstimateSeconds(boss) <= boss.timeLimitSeconds) count++;
+            }
+            return count;
+        }
+
+        static void SetBadge(Label dot, int count)
+        {
+            if (dot == null) return;
+
+            bool show = count > 0;
+            dot.EnableInClassList("shown", show);
+            if (!show) return;
+
+            string text = count > 9 ? "9+" : count.ToString();
+            if (dot.text != text) dot.text = text;
+        }
+
+        // ---------------- Tutorial ----------------
+
+        /// <summary>
+        /// First-run step-by-step guide: cultivate -> cave -> breakthrough -> explore.
+        /// Highlight + bubble only; the scrim does not eat clicks, so the highlighted button still works;
+        /// each step writes Save.settings.guideStep, so quitting mid-way resumes next time.
+        /// </summary>
+        void InitGuide()
+        {
+            if (_session == null || _guideLayer == null) return;
+
+            int saved = _session.Save.settings.guideStep;
+            _guideStep = saved < GuideStepTap || saved > GuideStepDone ? GuideStepDone : saved;
+
+            var skip = _guideLayer.Q<Button>("guide-skip");
+            if (skip != null) skip.clicked += () => { GameAudio.Click(); EndGuide(); };
+            var next = _guideLayer.Q<Button>("guide-next");
+            if (next != null) next.clicked += () => { GameAudio.Click(); AdvanceGuide(); };
+
+            UpdateGuide();
+        }
+
+        void AdvanceGuide() => SetGuideStep(_guideStep + 1);
+
+        void EndGuide() => SetGuideStep(GuideStepDone);
+
+        void SetGuideStep(int step)
+        {
+            if (step < GuideStepTap) step = GuideStepTap;
+            if (step > GuideStepDone) step = GuideStepDone;
+
+            _guideStep = step;
+            if (_session != null)
+            {
+                _session.Save.settings.guideStep = step;
+                PersistSettings();
+            }
+            UpdateGuide();
+        }
+
+        /// <summary>Auto-advance when the step's action is actually performed; ignored while not on that step.</summary>
+        void CompleteGuideStep(int step)
+        {
+            if (_guideStep == step) AdvanceGuide();
+        }
+
+        void UpdateGuide()
+        {
+            if (_guideLayer == null) return;
+
+            bool done = _guideStep >= GuideStepDone;
+            bool blocked = _ui != null && _ui.IsBlockedByModal; // 面板/弹窗打开时先藏起来
+            _guideLayer.style.display = done || blocked ? DisplayStyle.None : DisplayStyle.Flex;
+            if (done || blocked) return;
+
+            string title;
+            string text;
+            VisualElement target;
+
+            switch (_guideStep)
+            {
+                case GuideStepTap:
+                    title = "第一步 · 打坐";
+                    text = "点画面中央的打坐区域积累修为。修为会自动增长，点击能额外加速（10% 暴击、连点有连击加成）。";
+                    target = _tapButton;
+                    break;
+
+                case GuideStepUpgrade:
+                    title = "第二步 · 提升产出";
+                    text = "打开「洞府」升级建筑提升灵石产出，或去「功法」提升修为产出——两者越高，升级和突破越快。";
+                    target = _navCaveButton;
+                    break;
+
+                case GuideStepBreakthrough:
+                    title = "第三步 · 境界提升";
+                    // Qi Refining auto tier-ups; breakthrough is not open yet, so the guide points at the bar (target falls back to the bar when the button is hidden).
+                    text = "修为攒够下一层消耗会自动升层（炼气期共十三层，无需手动突破）。";
+                    target = _breakthroughButton != null &&
+                             _breakthroughButton.resolvedStyle.display != DisplayStyle.None
+                        ? (VisualElement)_breakthroughButton
+                        : _progressWrap;
+                    break;
+
+                case GuideStepExplore:
+                    title = "第四步 · 四处看看";
+                    text = "左侧是任务与奇遇，右侧是秘境与镇妖塔，底部是成长入口。先看看秘境能打哪只 Boss 吧。";
+                    target = _navSecretButton;
+                    break;
+
+                default:
+                    return;
+            }
+
+            if (_guideTitle != null) _guideTitle.text = title;
+            if (_guideText != null) _guideText.text = text;
+            PlaceGuideRing(target);
+        }
+
+        void PlaceGuideRing(VisualElement target)
+        {
+            if (_guideRing == null) return;
+
+            if (target == null)
+            {
+                _guideRing.style.display = DisplayStyle.None;
+                return;
+            }
+
+            Rect bounds = target.worldBound;
+            if (bounds.width <= 1f || bounds.height <= 1f)
+            {
+                _guideRing.style.display = DisplayStyle.None;
+                return;
+            }
+
+            // The highlight box extends 10px outward but must not exceed the screen (a box on an edge button would be clipped).
+            float areaWidth = _guideLayer.layout.width;
+            float areaHeight = _guideLayer.layout.height;
+
+            float left = System.Math.Max(4f, bounds.x - 10f);
+            float top = System.Math.Max(4f, bounds.y - 10f);
+            float right = bounds.xMax + 10f;
+            float bottom = bounds.yMax + 10f;
+            if (areaWidth > 0f) right = System.Math.Min(areaWidth - 4f, right);
+            if (areaHeight > 0f) bottom = System.Math.Min(areaHeight - 4f, bottom);
+
+            _guideRing.style.display = DisplayStyle.Flex;
+            _guideRing.style.left = left;
+            _guideRing.style.top = top;
+            _guideRing.style.width = System.Math.Max(1f, right - left);
+            _guideRing.style.height = System.Math.Max(1f, bottom - top);
+        }
+
+        void QueryElements(VisualElement root)
+        {
+            _realmButton = root.Q<Button>("realm-button");
+            _stoneButton = root.Q<Label>("stone-button");
+            _settingsButton = root.Q<Button>("settings-button");
+            _progressFill = root.Q<VisualElement>("progress-fill");
+            _progressText = root.Q<Label>("progress-text");
+            _cultivationLabel = root.Q<Label>("cultivation-label");
+            _perSecondLabel = root.Q<Label>("per-sec-label");
+            _stoneRateLabel = root.Q<Label>("stone-rate-label");
+            _adBonusButton = root.Q<Button>("ad-test-button");
+            _powerLabel = root.Q<Label>("power-label");
+            _tapGainLabel = root.Q<Label>("tap-gain-label");
+            // Hidden initially (visibility instead of display: keeps the placeholder so the button does not jump on tap).
+            if (_tapGainLabel != null) _tapGainLabel.style.visibility = Visibility.Hidden;
+            _tapStoneLabel = root.Q<Label>("tap-stone-label");
+            if (_tapStoneLabel != null) _tapStoneLabel.style.visibility = Visibility.Hidden;
+            _comboLabel = root.Q<Label>("combo-label");
+            _tapButton = root.Q<Button>("tap-button");
+            _breakthroughButton = root.Q<Button>("breakthrough-button");
+            _autoButton = root.Q<Button>("auto-button");
+            _ascensionNavButton = root.Q<Button>("nav-ascension");
+            _meditationFigure = root.Q<VisualElement>("meditation-figure");
+
+            _dotQuest = root.Q<Label>("dot-quest");
+            _dotEncounter = root.Q<Label>("dot-encounter");
+            _dotSecret = root.Q<Label>("dot-secret");
+            _dotTower = root.Q<Label>("dot-tower");
+            _dotAscension = root.Q<Label>("dot-ascension");
+
+            _navCaveButton = root.Q<Button>("nav-cave");
+            _navSecretButton = root.Q<Button>("nav-secret");
+            _progressWrap = root.Q<VisualElement>("progress-wrap");
+
+            _guideLayer = root.Q<VisualElement>("guide-layer");
+            _guideRing = root.Q<VisualElement>("guide-ring");
+            _guideTitle = root.Q<Label>("guide-title");
+            _guideText = root.Q<Label>("guide-text");
+            _overlay = root.Q<VisualElement>("overlay-container");
+            _bottomBar = root.Q<VisualElement>("bottom-bar");
+
+            // Top badge target for settlement particles.
+            _badgeCultivation = root.Q<VisualElement>("badge-cultivation");
+            _badgeStone = root.Q<VisualElement>("badge-stone");
+
+            // Tap convergence / settlement particles (same GameObject; degrades silently on failure: no convergence, numbers shown instantly).
+            _moteVfx = GetComponent<MeditationMoteVfx>();
+            if (_moteVfx != null) _moteVfx.SettleParticleArrived += OnSettleParticleArrived;
+        }
+
+        void CreatePanels()
+        {
+            // Implemented growth systems
+            // Cave = expansion (cross-ascension meta layer, batch 5 P1-1) + spirit-vein buildings, carried by action list rows.
+            CreateActionPanel("cave", "洞府", BuildCaveRows, BuildStoneFooter);
+            // Skill pavilion = three slots + skill library (skills v2: acquire / equip / overwrite refund / set bonus).
+            CreateSkillPanel();
+            // Artifacts = 3 equipped slots + inventory grid + detail / fuse overlay (T9).
+            CreateArtifactPanel();
+
+            // Implemented feature panels
+            CreateActionPanel("pill", "丹药坊", BuildPillRows, BuildStoneFooter);
+            CreateMarketPanel();
+            CreateAscensionPanel();
+            CreateQuestPanel();
+            CreateActionPanel("encounter", "奇遇", BuildEncounterRows, null, BuildEncounterFooter);
+            CreateActionPanel("secret", "秘境", BuildSecretRows, null, BuildSecretFooter);
+            CreateActionPanel("tower", "镇妖塔", BuildTowerRows, null);
+            CreateCodexPanel();
+            CreateActionPanel("settings", "设置", BuildSettingsRows, null, BuildSettingsFooter);
+
+            CreateDialog();
+            CreateBattleScreen();
+        }
+
+        void CreateBattleScreen()
+        {
+            if (battleScreenTemplate == null || _overlay == null) return;
+
+            VisualElement element = battleScreenTemplate.Instantiate();
+            StretchFullScreen(element);
+            _overlay.Add(element);
+
+            _battle = new BattleScreenPanel("battle", element);
+            _battle.Finished += OnBattlePlaybackFinished;
+            // Quit during playback = skip the cutscene and see the result directly (the outcome is already decided, no retry).
+            _battle.CancelRequested += OnBattlePlaybackFinished;
+
+            _ui.Register(_battle);
+        }
+
+        void CreateAscensionPanel()
+        {
+            if (ascensionPanelTemplate == null || _overlay == null) return;
+
+            VisualElement element = ascensionPanelTemplate.Instantiate();
+            // Attach the panel's dedicated background class: same rule as CreateActionPanel's panel-bg-{id}.
+            element.AddToClassList("panel-bg-ascension");
+            StretchFullScreen(element);
+            _overlay.Add(element);
+
+            RegisterSheetRoot("ascension", element);
+            _ascension = new AscensionPanel(_session, element);
+            _ascension.CloseRequested += () => ClosePanelRequested("ascension");
+            _ascension.AscendRequested += OnAscendRequested;
+            _ui.Register(_ascension);
+        }
+
+        void OnAscendRequested()
+        {
+            // Design 3.6: ascension needs a second confirmation.
+            BigNumber reward = _session.ComputeAscensionReward();
+            ShowDialog(
+                "确认飞升？",
+                $"将重置本轮：\n境界回到起点、修为清零、功法/法宝/建筑等级清零\n\n" +
+                $"可获得天赋点：+{NumberFormatter.Format(reward, 0)}\n" +
+                $"灵石保留 10%\n天赋与飞升次数永久保留",
+                "确认飞升", DoAscend,
+                "取消", null);
+        }
+
+        void DoAscend()
+        {
+            AscensionResult result = _session.Ascend();
+
+            ShowDialog(
+                "飞升成功",
+                $"天赋点 +{NumberFormatter.Format(result.TalentPointsGained, 0)}\n" +
+                $"灵石保留 {NumberFormatter.Format(result.KeptSpiritStone, 0)}\n" +
+                $"累计飞升 {result.AscensionCount} 次\n\n新的轮回开始了。",
+                "确定", null);
+
+            Refresh();
+        }
+
+        /// <summary>
+        /// Pin an overlay element to full screen.
+        /// Done in code rather than USS only: Tuanjie's UI Toolkit is unreliable at resolving "absolute + top/bottom" stretching,
+        /// and a USS-only approach may collapse the panel height to content height (the panel fails to cover the main screen).
+        /// </summary>
+        static void StretchFullScreen(VisualElement element)
+        {
+            if (element == null) return;
+            element.style.position = Position.Absolute;
+            element.style.left = 0;
+            element.style.top = 0;
+            element.style.right = 0;
+            element.style.bottom = 0;
+        }
+
+        // ---------------- Generic action panel (pills / market / secret realm / tower) ----------------
+
+        void CreateActionPanel(string panelId, string title,
+            System.Func<List<ActionListPanel.RowModel>> buildRows,
+            System.Func<string> buildFooter,
+            System.Func<string> buildStatus = null)
+        {
+            if (upgradePanelTemplate == null || actionRowTemplate == null || _overlay == null) return;
+
+            VisualElement element = upgradePanelTemplate.Instantiate();
+            // Attach panel-bg-{id} to the panel root: USS can give a panel a dedicated background skin (e.g. the tower art).
+            element.AddToClassList("panel-bg-" + panelId);
+            StretchFullScreen(element);
+            _overlay.Add(element);
+            RegisterSheetRoot(panelId, element);
+
+            var panel = new ActionListPanel(panelId, title, element, actionRowTemplate, buildRows, buildFooter, buildStatus);
+            panel.CloseRequested += () => ClosePanelRequested(panelId);
+
+            _ui.Register(panel);
+            _actionPanels.Add(panel);
+        }
+
+        string BuildStoneFooter()
+            => NumberFormatter.Format(_session.Currencies.Get(CurrencyIds.SpiritStone), 0);
+
+        // ---------------- Tabbed panels (quest / codex) ----------------
+
+        void CreateQuestPanel()
+            => CreateTabbedPanel("quest", "任务",
+                new[] { "日常", "成就" }, BuildQuestRows, BuildQuestStatus, BuildQuestSummary);
+
+        void CreateCodexPanel()
+            => CreateTabbedPanel("codex", "图鉴",
+                new[] { "境界", "法宝", "Boss" }, BuildCodexRows, BuildCodexStatus, BuildCodexSummary);
+
+        void CreateTabbedPanel(string panelId, string title, string[] tabTitles,
+            System.Func<int, List<ActionListPanel.RowModel>> buildRows,
+            System.Func<int, string> buildStatus,
+            System.Func<int, string> buildSummary)
+        {
+            if (tabbedPanelTemplate == null || actionRowTemplate == null || _overlay == null) return;
+
+            VisualElement element = tabbedPanelTemplate.Instantiate();
+            StretchFullScreen(element);
+            _overlay.Add(element);
+
+            var panel = new TabbedListPanel(panelId, title, element, actionRowTemplate,
+                tabTitles, buildRows, buildStatus, buildSummary);
+            panel.CloseRequested += () => ClosePanelRequested(panelId);
+
+            _ui.Register(panel);
+            _tabbedPanels.Add(panel);
+        }
+
+        List<ActionListPanel.RowModel> BuildQuestRows(int tab)
+        {
+            var rows = new List<ActionListPanel.RowModel>();
+            int category = tab == 0 ? QuestCategories.Daily : QuestCategories.Achievement;
+
+            foreach (QuestRow quest in _session.Quests.GetRows(category))
+            {
+                QuestRow target = quest;
+                bool unlocked = _session.Quests.IsUnlocked(target);
+                bool claimed = _session.Quests.IsClaimed(target);
+                bool canClaim = _session.Quests.CanClaim(target);
+                int progress = _session.Quests.GetProgress(target);
+
+                string desc = unlocked
+                    ? target.desc
+                    : "达到「" + RealmName(target.unlockRealm) + "」后解锁";
+
+                rows.Add(new ActionListPanel.RowModel
+                {
+                    Name = unlocked ? target.name : "？？？",
+                    Extra = unlocked ? $"{progress}/{target.target}" : "未解锁",
+                    Desc = desc + " · 奖励 " + QuestSystem.DescribeReward(target),
+                    Cost = !unlocked ? "达到境界后解锁" : (claimed ? "已领取" : (canClaim ? "奖励可领取" : "进行中")),
+                    // Locked quests collapse with their button, avoiding a gray button that does nothing.
+                    PrimaryText = unlocked ? (claimed ? "已领" : "领取") : null,
+                    PrimaryEnabled = canClaim,
+                    OnPrimary = () => { if (_session.Quests.Claim(target.id)) RefreshAll(); }
+                });
+            }
+
+            if (rows.Count == 0)
+            {
+                rows.Add(new ActionListPanel.RowModel
+                {
+                    Name = "暂无任务",
+                    Desc = "在 ConfigSource/Export/Quest.csv 里配置日常/成就条目"
+                });
+            }
+
+            return rows;
+        }
+
+        string BuildQuestStatus(int tab)
+        {
+            int category = tab == 0 ? QuestCategories.Daily : QuestCategories.Achievement;
+            int claimable = 0;
+            foreach (QuestRow quest in _session.Quests.GetRows(category))
+            {
+                if (_session.Quests.CanClaim(quest)) claimable++;
+            }
+            return claimable > 0 ? "可领 " + claimable : string.Empty;
+        }
+
+        string BuildQuestSummary(int tab)
+            => tab == 0
+                ? "日常每日 0 点重置 · 成就永久累积（飞升不清空）"
+                : "成就按累计行为统计 · 奖励需手动领取";
+
+        List<ActionListPanel.RowModel> BuildCodexRows(int tab)
+        {
+            var rows = new List<ActionListPanel.RowModel>();
+            int category = tab == 0
+                ? CodexCategories.Realm
+                : (tab == 1 ? CodexCategories.Artifact : CodexCategories.Boss);
+
+            foreach (CodexEntry entry in _session.Codex.BuildEntries(category))
+            {
+                CodexEntry item = entry;
+                rows.Add(new ActionListPanel.RowModel
+                {
+                    Name = item.Name,
+                    // Use the check mark from the font (do not use a glyph missing from Source Han Sans; it renders as a box).
+                    Extra = item.Discovered ? "√ 已收录" : "○ 未收录",
+                    Desc = item.Desc,
+                    Cost = string.Empty,
+                    PrimaryText = null,
+                    SecondaryText = null
+                });
+            }
+
+            return rows;
+        }
+
+        string BuildCodexStatus(int tab)
+        {
+            int category = tab == 0
+                ? CodexCategories.Realm
+                : (tab == 1 ? CodexCategories.Artifact : CodexCategories.Boss);
+            return _session.Codex.BuildProgressText(category);
+        }
+
+        string BuildCodexSummary(int tab)
+        {
+            if (tab == 0) return "抵达过的境界自动收录 · 点境界名随时回来查看";
+            if (tab == 1) return "本命法宝升星 / 秘境掉落即收录 · 飞升后图鉴不回退";
+            return "击败过的 Boss 自动收录 · 镇妖塔层主按层生成，不占图鉴位";
+        }
+
+        /// <summary>Realm ID -> display name (falls back to the ID on misconfiguration, so the UI never shows an empty label).</summary>
+        string RealmName(string realmId)
+            => !string.IsNullOrEmpty(realmId) && _session.Configs.Realms.TryGet(realmId, out RealmRow realm)
+                ? realm.name
+                : realmId;
+
+        List<ActionListPanel.RowModel> BuildPillRows()
+        {
+            var rows = new List<ActionListPanel.RowModel>();
+            var stone = _session.Currencies.Get(CurrencyIds.SpiritStone);
+
+            foreach (PillRow pill in _session.Configs.Pills.Rows)
+            {
+                string id = pill.id;
+                int count = _session.Pills.Count(id);
+                int maxCarry = pill.maxCarry > 0 ? pill.maxCarry : int.MaxValue;
+                BigNumber craftCost = _session.Pills.GetCraftCost(id);
+                bool canCraft = stone >= craftCost && count < maxCarry;
+
+                // Dynamic-priced pills (P0-1): annotate the equivalent; the price follows output and never devalues.
+                string costText = pill.costTimeSeconds > 0
+                    ? $"炼制需 ◆{NumberFormatter.Format(craftCost, 0)}（{pill.costTimeSeconds / 60.0:0.#} 分钟灵石产出）"
+                    : "炼制需 ◆" + NumberFormatter.Format(craftCost, 0);
+
+                // Recipe with herbs: append "+ herb x2" to Cost, and merge the herb description and owned count into the description row.
+                string herbCostText = string.Empty;
+                string herbIntro = string.Empty;
+                if (!string.IsNullOrEmpty(pill.herbId) && pill.herbCount > 0)
+                {
+                    int herbCount = _session.Inventory.Get(pill.herbId);
+                    canCraft &= herbCount >= pill.herbCount;
+                    string herbName = pill.herbId;
+                    string herbDesc = string.Empty;
+                    if (_session.Configs.Herbs.TryGet(pill.herbId, out HerbRow herb))
+                    {
+                        herbName = herb.name;
+                        herbDesc = herb.desc;
+                    }
+                    herbCostText = $" + {herbName}×{pill.herbCount}";
+                    herbIntro = string.IsNullOrEmpty(herbDesc)
+                        ? $"\n主药：{herbName}×{pill.herbCount} · 持有 {herbCount}"
+                        : $"\n主药：{herbName}（{herbDesc}）×{pill.herbCount} · 持有 {herbCount}";
+                }
+
+                // Use cooldown (P0-1): disable Use while cooling down and show the remainder next to the owned count.
+                double cooldown = _session.Pills.CooldownRemaining(id);
+                string extraText = $"持有 {count}" + (cooldown > 0 ? $" · 服用冷却 {cooldown:0}s" : string.Empty);
+
+                rows.Add(new ActionListPanel.RowModel
+                {
+                    Name = pill.name,
+                    Extra = extraText,
+                    Desc = pill.desc + herbIntro,
+                    Cost = costText + herbCostText,
+                    PrimaryText = "炼制",
+                    PrimaryEnabled = canCraft,
+                    OnPrimary = () => { _session.CraftPill(id); RefreshAll(); },
+                    SecondaryText = "使用",
+                    SecondaryEnabled = count > 0 && cooldown <= 0,
+                    OnSecondary = () => { _session.UsePill(id); RefreshAll(); }
+                });
+            }
+
+            return rows;
+        }
+
+        /// <summary>Cave panel: expansion (cross-ascension) + spirit-vein buildings; row mode follows the artifact panel.</summary>
+        List<ActionListPanel.RowModel> BuildCaveRows()
+        {
+            var rows = new List<ActionListPanel.RowModel>();
+            var stone = _session.Currencies.Get(CurrencyIds.SpiritStone);
+
+            int tier = _session.CaveExpansionTier;
+            int total = _session.Configs.CaveExpansions.Rows.Count;
+            CaveExpansionRow next = _session.CaveExpansionNext;
+
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = next != null ? $"洞府扩建 · {next.name}" : "洞府扩建 · 大洞天已成",
+                Extra = $"已建成 {tier}/{total} 段",
+                Desc = next != null
+                    ? "建成后三选一：灵脉扩容 +25% 秒产 / 战意凝阵 +25% 战力 / 秘境密道 次数+1（跨飞升保留）"
+                    : "八段增益跨飞升永久保留",
+                Cost = next != null ? "扩建需 ◆" + NumberFormatter.Format(next.cost, 0) : "已全部建成",
+                PrimaryText = next != null ? "扩建" : null,
+                PrimaryEnabled = next != null && stone >= next.cost,
+                OnPrimary = () => OnCaveExpandClicked(next),
+                SecondaryText = null
+            });
+
+            bool anyAffordable = false;
+            foreach (BuildingRow building in _session.Configs.Buildings.Rows)
+            {
+                string id = building.id;
+                if (!_session.Upgrades.IsMaxLevel(id) && _session.Upgrades.CanUpgrade(id)) anyAffordable = true;
+
+                int level = _session.Upgrades.GetLevel(id);
+                int maxLevel = _session.Upgrades.GetDefinition(id).MaxLevel;
+                bool atMax = _session.Upgrades.IsMaxLevel(id);
+
+                rows.Add(new ActionListPanel.RowModel
+                {
+                    Name = building.name,
+                    Extra = atMax ? $"Lv.{level} / {maxLevel} · 满" : $"Lv.{level} / {maxLevel}",
+                    Desc = DescribeUpgrade(id),
+                    Cost = atMax ? "已满级" : "升级需 ◆" + NumberFormatter.Format(_session.Upgrades.GetNextCost(id), 0),
+                    PrimaryText = atMax ? null : "升级",
+                    PrimaryEnabled = !atMax && _session.Upgrades.CanUpgrade(id),
+                    OnPrimary = () => { if (_session.Upgrades.TryUpgrade(id)) RefreshAll(); },
+                    SecondaryText = null
+                });
+            }
+
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = "灵脉建筑",
+                Extra = "一键升级",
+                Desc = "升级所有可负担的建筑等级",
+                PrimaryText = anyAffordable ? "一键升级" : null,
+                PrimaryEnabled = anyAffordable,
+                OnPrimary = UpgradeAllAffordableBuildings,
+                SecondaryText = null
+            });
+
+            return rows;
+        }
+
+        void UpgradeAllAffordableBuildings()
+        {
+            foreach (BuildingRow building in _session.Configs.Buildings.Rows)
+            {
+                string id = building.id;
+                if (_session.Upgrades.IsMaxLevel(id)) continue;
+                if (!_session.Upgrades.CanUpgrade(id)) continue;
+
+                _session.Upgrades.TryUpgrade(id);
+            }
+
+            RefreshAll();
+        }
+
+        void OnCaveExpandClicked(CaveExpansionRow next)
+        {
+            if (!_session.TryExpandCave())
+            {
+                ShowDialog("洞府扩建", "灵石不足，无法扩建。", "确定", null);
+                return;
+            }
+
+            RefreshAll();
+            ShowDialog(
+                "洞府扩建 · " + next.name,
+                "扩建完成，选择本次洞天增益（跨飞升永久保留）：",
+                "灵脉扩容 · 秒产 +25%", () => ChooseCaveOption(1),
+                "战意凝阵 · 战力 +25%", () => ChooseCaveOption(2),
+                "秘境密道 · 次数 +1", () => ChooseCaveOption(3));
+        }
+
+        void ChooseCaveOption(int option)
+        {
+            _session.ChooseCaveExpansion(option);
+            RefreshAll();
+        }
+
+        List<ActionListPanel.RowModel> BuildSecretRows()
+        {
+            var rows = new List<ActionListPanel.RowModel>();
+            _session.Secrets.RefreshAttempts(System.DateTime.UtcNow.Ticks);
+
+            int left = _session.Secrets.AttemptsLeft;
+            int limit = _session.Secrets.MaxAttempts;
+
+            // List all 7 tiers: locked ones show "unlocks at X" so players can see future goals.
+            foreach (BossRow boss in _session.Secrets.GetAllBosses())
+            {
+                BossRow target = boss;
+                bool unlocked = _session.Secrets.IsUnlocked(target);
+
+                if (!unlocked)
+                {
+                    rows.Add(new ActionListPanel.RowModel
+                    {
+                        Name = "？？？",
+                        Extra = "未解锁",
+                        Desc = "达到「" + RealmName(target.unlockRealm) + "」后开放",
+                        Cost = "尚未开放",
+                        RowClass = SecretRowClass(target.id),
+                        PrimaryText = null,
+                        SecondaryText = null
+                    });
+                    continue;
+                }
+
+                double estimate = _session.Secrets.EstimateSeconds(target);
+                bool win = estimate <= target.timeLimitSeconds;
+                ArtifactRow drop = _session.FindDropArtifact(target.id);
+                BigNumber reward = _session.Secrets.GetReward(target);
+
+                // Each monster refreshes independently: disable the challenge button while cooling down and show its own countdown in the description.
+                bool bossReady = _session.Secrets.IsBossReady(target);
+                string refreshLine = bossReady
+                    ? string.Empty
+                    : $" · 刷新中 {System.TimeSpan.FromSeconds(_session.Secrets.SecondsToBossRefresh(target)).ToString(@"mm\:ss")}";
+                bool canChallenge = left > 0 && bossReady;
+
+                string dropLine = string.Empty;
+                if (drop != null && !_session.IsArtifactCollected(drop.id))
+                {
+                    double chance = _session.GetArtifactDropChance(target.id);
+                    int killsToGo = GuaranteedKillsToGo(drop, chance);
+                    dropLine = $" · 掉落：{drop.name}（{(int)(chance * 100)}%，{(killsToGo <= 0 ? "下次必出" : $"再杀 {killsToGo} 次必出")}）";
+                }
+
+                rows.Add(new ActionListPanel.RowModel
+                {
+                    Name = target.name,
+                    Extra = $"剩余 {left}/{limit}",
+                    Desc = $"血量 {NumberFormatter.Format(target.hpBase, 0)} · 预估 {(double.IsInfinity(estimate) ? "∞" : estimate.ToString("F1"))}s / 限时 {target.timeLimitSeconds}s · 奖励 ◆{NumberFormatter.Format(reward, 0)}{dropLine}{refreshLine}",
+                    Cost = win ? "胜算：充足" : "胜算：不足",
+                    RowClass = SecretRowClass(target.id),
+                    PrimaryText = "挑战",
+                    PrimaryEnabled = canChallenge,
+                    OnPrimary = () => ChallengeSecret(target),
+                    SecondaryText = "自动战斗",
+                    SecondaryEnabled = canChallenge,
+                    OnSecondary = () => AutoBattleSecret(target)
+                });
+            }
+
+            return rows;
+        }
+
+        /// <summary>Secret-realm bosses are grouped into 7 realm tiers: boss_secret_01..07 -> secret-row-1..7 (matching USS row backgrounds).</summary>
+        static string SecretRowClass(string bossId)
+        {
+            if (string.IsNullOrEmpty(bossId) || !bossId.StartsWith("boss_secret_")) return null;
+            return int.TryParse(bossId.Substring("boss_secret_".Length), out int n) && n >= 1 && n <= 7
+                ? "secret-row-" + n
+                : null;
+        }
+
+        /// <summary>Estimate how many more kills reach 100% based on current chance and step (pity progress, P0-4).</summary>
+        int GuaranteedKillsToGo(ArtifactRow drop, double chance)
+        {
+            if (drop == null || drop.dropChanceStep <= 0 || chance >= 1.0) return 0;
+            return (int)System.Math.Ceiling((1.0 - chance) / drop.dropChanceStep - 1e-9);
+        }
+
+        string BuildSecretFooter()
+        {
+            _session.Secrets.RefreshAttempts(System.DateTime.UtcNow.Ticks);
+            int left = _session.Secrets.AttemptsLeft;
+            int limit = _session.Secrets.MaxAttempts;
+
+            string text = $"秘境次数 {left}/{limit} · 每 {_session.Secrets.RecoverMinutes:0} 分钟恢复 1 次";
+            if (left < limit)
+            {
+                double seconds = _session.Secrets.SecondsToNextAttempt;
+                text += " · 下次恢复 " + System.TimeSpan.FromSeconds(seconds).ToString(@"mm\:ss");
+            }
+            return text;
+        }
+
+        List<ActionListPanel.RowModel> BuildTowerRows()
+        {
+            var rows = new List<ActionListPanel.RowModel>();
+            TowerSystem tower = _session.Tower;
+            BossRow boss = tower.BuildBoss(tower.CurrentFloor);
+
+            double estimate = tower.EstimateSeconds();
+            bool canWin = estimate <= boss.timeLimitSeconds;
+
+            // Next floor (about to be challenged): Challenge enters the battle screen for the cutscene; once cleared, Auto-battle unlocks and skips it.
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = $"下一关 · 第 {tower.CurrentFloor} 层",
+                Desc = $"血量 {NumberFormatter.Format(boss.hpBase, 0)} · 预估 {(double.IsInfinity(estimate) ? "∞" : estimate.ToString("F1"))}s / 限时 {boss.timeLimitSeconds}s · 今日挑战剩余 {tower.ChallengesLeftToday}/{tower.DailyChallengeLimit}",
+                Cost = canWin ? "胜算：充足" : "胜算：不足",
+                PrimaryText = "挑战",
+                PrimaryEnabled = tower.CanChallenge,
+                OnPrimary = ChallengeTower,
+                SecondaryText = tower.ClearedFloor > 0 ? "自动战斗" : null,
+                SecondaryEnabled = tower.CanChallenge,
+                OnSecondary = AutoBattleTower
+            });
+
+            // Current floor (already cleared, where the player stands): sweep rewards use this floor; shown separately from Next floor to remove ambiguity.
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = tower.ClearedFloor > 0 ? $"当前关卡 · 第 {tower.ClearedFloor} 层" : "当前关卡 · 尚未通关",
+                Extra = tower.MilestoneBonusPercent > 0
+                    ? $"里程碑 +{tower.MilestoneBonusPercent * 100:0.#}% 战力"
+                    : "尚未达成里程碑",
+                Desc = $"每 5 层 +{tower.MilestoneBonusPercent * 100:0.#}% 战力 · 每 10 层里程碑宝箱 · 扫荡领最高层奖励 · 今日剩余 {tower.SweepsLeftToday}/{tower.SweepsPerDay}",
+                PrimaryText = tower.ClearedFloor > 0 ? "扫荡" : null,
+                PrimaryEnabled = tower.CanSweep,
+                OnPrimary = SweepTower
+            });
+
+            return rows;
+        }
+
+        // ---------------- Encounters ----------------
+
+        List<ActionListPanel.RowModel> BuildEncounterRows()
+        {
+            var rows = new List<ActionListPanel.RowModel>();
+            EncounterSystem encounters = _session.Encounters;
+
+            bool pending = encounters.HasPending;
+            double manualCooldown = encounters.SecondsToManual;
+
+            foreach (EncounterRow row in encounters.GetRows())
+            {
+                EncounterRow target = row;
+                bool unlocked = encounters.IsUnlocked(target);
+                double cooldown = encounters.CooldownRemaining(target);
+
+                string state;
+                if (pending && encounters.Pending != null && encounters.Pending.id == target.id) state = "待抉择";
+                else if (!unlocked) state = "未解锁";
+                else if (cooldown > 0) state = $"冷却 {cooldown:0}s";
+                else state = "可感应";
+
+                bool hasOptions = encounters.HasOptions(target);
+                rows.Add(new ActionListPanel.RowModel
+                {
+                    // Star prefix for rare and above (common / fine hidden to avoid list noise).
+                    Name = unlocked ? EncounterRarity.Stars(target.rarity) + target.name : "？？？",
+                    Extra = state,
+                    Desc = unlocked
+                        ? target.desc
+                        : $"境界达到第 {target.minRealmOrder} 重后开启",
+                    Cost = unlocked
+                        ? (hasOptions ? DescribeEncounterOptions(target) : DescribeEncounterEffect(target))
+                        : "尚未开启",
+                    PrimaryText = unlocked ? "感应" : null,
+                    PrimaryEnabled = unlocked && cooldown <= 0 && !pending && manualCooldown <= 0,
+                    OnPrimary = () => { if (_session.TryTriggerEncounter(target.id)) RefreshAll(); }
+                });
+            }
+
+            return rows;
+        }
+
+        /// <summary>Summary of a multi-option encounter for the panel (the popup lists options one by one; the panel shows a one-line overview).</summary>
+        string DescribeEncounterOptions(EncounterRow row)
+        {
+            List<EncounterOptionRow> options = _session.Encounters.GetOptions(row);
+            if (options.Count == 0) return DescribeEncounterEffect(row);
+
+            var labels = new List<string>(options.Count);
+            foreach (EncounterOptionRow option in options)
+            {
+                if (option == null || string.IsNullOrEmpty(option.label)) continue;
+                labels.Add(option.label);
+            }
+
+            return labels.Count == 0 ? "二选一" : "二选一：" + string.Join(" / ", labels);
+        }
+
+        string DescribeEncounterEffect(EncounterRow row)
+        {
+            switch (row.kind)
+            {
+                case EncounterKinds.Buff:
+                    return "持续 " + row.durationSeconds.ToString("0") + " 秒";
+                case EncounterKinds.InstantResource:
+                    // Dynamic-priced rows have rewardCount = 0 as a placeholder; must display rewardTimeSeconds, otherwise it shows "0".
+                    if (row.rewardTimeSeconds > 0)
+                        return "立即获得 " + CurrencyName(row.rewardId) + "（约 " + FormatRewardTime(row.rewardTimeSeconds) + " 产出）";
+                    return row.rewardId == CurrencyIds.Cultivation
+                        ? "立即获得修为 ×" + NumberFormatter.Format(row.rewardCount, 0)
+                        : "立即获得 ◆" + NumberFormatter.Format(row.rewardCount, 0);
+                case EncounterKinds.SecretAttempt:
+                    return "秘境次数 +" + row.rewardCount.ToString("0");
+                case EncounterKinds.Item:
+                    return "获得物品：" + ItemName(row.rewardId) + " ×" + row.rewardCount.ToString("0");
+                case EncounterKinds.Skill:
+                    return "习得功法：" + SkillName(row.rewardId);
+                default:
+                    return string.Empty;
+            }
+        }
+
+        static string CurrencyName(string currencyId)
+        {
+            switch (currencyId)
+            {
+                case CurrencyIds.Cultivation: return "修为";
+                case CurrencyIds.SpiritStone: return "灵石";
+                default: return currencyId;
+            }
+        }
+
+        static string FormatRewardTime(double seconds)
+        {
+            double minutes = seconds / 60.0;
+            return minutes >= 60 ? (minutes / 60.0).ToString("0.##") + " 小时" : minutes.ToString("0") + " 分钟";
+        }
+
+        string ItemName(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return "物品";
+            if (_session.Configs.Pills.TryGet(itemId, out PillRow pill)) return pill.name;
+            if (_session.Configs.Herbs.TryGet(itemId, out HerbRow herb)) return herb.name;
+            return itemId;
+        }
+
+        string SkillName(string skillId)
+        {
+            if (string.IsNullOrEmpty(skillId)) return "功法";
+            return _session.Configs.Skills.TryGet(skillId, out SkillRow skill) ? skill.name : skillId;
+        }
+
+        string BuildEncounterFooter()
+        {
+            EncounterSystem encounters = _session.Encounters;
+            if (encounters.HasPending) return "有机缘在等你抉择";
+
+            string text = "下一次机缘约 " + encounters.SecondsToNext.ToString("0") + " 秒";
+            if (encounters.SecondsToManual > 0)
+                text += " · 手动感应冷却 " + encounters.SecondsToManual.ToString("0") + " 秒";
+
+            return text;
+        }
+
+        void OnEncounterOffered(EncounterOffered evt) => _queuedEncounter = evt.Row;
+
+        /// <summary>
+        /// Show a pending encounter when possible. Polled in Update rather than raised from an event:
+        /// encounters can appear during breakthrough confirmation / boss cutscenes and would otherwise overwrite the critical popup.
+        /// </summary>
+        void ShowQueuedEncounterIfPossible()
+        {
+            if (_queuedEncounter == null || _ui == null) return;
+            if (_ui.IsOpen("dialog")) return;
+            if (_battle != null && _battle.IsVisible) return;
+
+            EncounterRow row = _queuedEncounter;
+            _queuedEncounter = null;
+
+            List<EncounterOptionRow> options = _session.Encounters.GetOptions(row);
+            if (options.Count > 0)
+            {
+                ShowOptionEncounter(row, options);
+                return;
+            }
+
+            ShowDialog(
+                "★ " + row.name + " ★",
+                row.desc + "\n" + DescribeEncounterEffect(row),
+                "接受机缘", () => { _session.AcceptEncounter(); RefreshAll(); },
+                "稍后再说", () => { _session.DeclineEncounter(); RefreshAll(); },
+                autoAcceptSeconds: 10f);
+        }
+
+        /// <summary>
+        /// Multi-option encounter: DialogPanel takes at most 3 buttons, so this uses "Option 1 / Option 2 / Later",
+        /// with no auto-accept (a decision event should not be chosen by a countdown).
+        /// </summary>
+        void ShowOptionEncounter(EncounterRow row, List<EncounterOptionRow> options)
+        {
+            var buttons = new List<EncounterOptionRow>(2);
+            var message = new System.Text.StringBuilder(row.desc);
+
+            foreach (EncounterOptionRow option in options)
+            {
+                if (option == null || buttons.Count >= 2) continue;
+
+                buttons.Add(option);
+                message.Append('\n').Append("· ").Append(option.label);
+                if (!string.IsNullOrEmpty(option.desc)) message.Append("：").Append(option.desc);
+
+                if (!string.IsNullOrEmpty(option.costId))
+                {
+                    BigNumber cost = option.costTimeSeconds > 0
+                        ? _session.GetPerSecRate(option.costId) * new BigNumber(option.costTimeSeconds)
+                        : new BigNumber(option.costCount);
+                    if (!cost.IsZero)
+                        message.Append("（消耗 ").Append(CurrencyName(option.costId))
+                            .Append(' ').Append(NumberFormatter.Format(cost.Rounded(), 0)).Append('）');
+                }
+            }
+
+            string primaryText = buttons.Count > 0 ? buttons[0].label : "接受";
+            System.Action onPrimary = buttons.Count > 0 ? (System.Action)(() => AcceptEncounterOption(buttons[0])) : null;
+
+            string secondaryText = buttons.Count > 1 ? buttons[1].label : null;
+            System.Action onSecondary = buttons.Count > 1 ? (System.Action)(() => AcceptEncounterOption(buttons[1])) : null;
+
+            ShowDialog(
+                "★ " + row.name + " ★",
+                message.ToString(),
+                primaryText, onPrimary,
+                secondaryText, onSecondary,
+                "稍后再说", () => { _session.DeclineEncounter(); RefreshAll(); },
+                autoAcceptSeconds: 0f);
+        }
+
+        void AcceptEncounterOption(EncounterOptionRow option)
+        {
+            if (option == null) return;
+
+            if (!_session.AcceptEncounterOption(option.id))
+            {
+                ShowDialog("机缘未成", "资源不足，无法承担这次抉择的代价。", "确定", null);
+                return;
+            }
+
+            RefreshAll();
+        }
+
+        // ---------------- Settings ----------------
+
+        List<ActionListPanel.RowModel> BuildSettingsRows()
+        {
+            var rows = new List<ActionListPanel.RowModel>();
+            SettingsData settings = _session.Save.settings;
+
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = "音效",
+                Extra = settings.soundOn ? "开" : "关",
+                Desc = "关闭后全局静音（音效资源在 G10 打磨阶段接入，开关已经生效）",
+                Cost = "当前：" + (settings.soundOn ? "开" : "关"),
+                PrimaryText = settings.soundOn ? "静音" : "开启",
+                PrimaryEnabled = true,
+                OnPrimary = () => { ToggleSound(); RefreshAll(); }
+            });
+
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = "震动",
+                Extra = settings.vibrationOn ? "开" : "关",
+                Desc = "开启后关键操作会震动反馈（平台不支持时静默跳过）",
+                Cost = "当前：" + (settings.vibrationOn ? "开" : "关"),
+                PrimaryText = settings.vibrationOn ? "关闭" : "开启",
+                PrimaryEnabled = true,
+                OnPrimary = () => { ToggleVibration(); RefreshAll(); }
+            });
+
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = "立即存档",
+                Extra = "手动",
+                Desc = "把当前进度写进本地存档；切后台、退出时也会自动存",
+                Cost = "自动存档间隔 30 秒",
+                PrimaryText = "保存",
+                PrimaryEnabled = true,
+                OnPrimary = SaveNow
+            });
+
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = "清空存档",
+                Extra = "危险",
+                Desc = "删除本地存档并重新开始：境界、灵石、图鉴、任务进度全部消失",
+                Cost = "不可恢复",
+                PrimaryText = "清空",
+                PrimaryEnabled = true,
+                OnPrimary = ConfirmWipeSave
+            });
+
+            return rows;
+        }
+
+        string BuildSettingsFooter()
+            => "平台：" + (_platform != null ? _platform.Name : "未知") + " · 设置修改后立刻落盘";
+
+        void ToggleSound()
+        {
+            SettingsData settings = _session.Save.settings;
+            settings.soundOn = !settings.soundOn;
+            UnityEngine.AudioListener.volume = settings.soundOn ? 1f : 0f;
+            PersistSettings();
+        }
+
+        void ToggleVibration()
+        {
+            SettingsData settings = _session.Save.settings;
+            settings.vibrationOn = !settings.vibrationOn;
+
+            if (settings.vibrationOn && _platform != null && _platform.Supports(PlatformFeature.Vibration))
+                _platform.Vibrate(30);
+
+            PersistSettings();
+        }
+
+        /// <summary>Settings changes are saved immediately but show no "saved" toast — popping one on every toggle would be noisy.</summary>
+        void PersistSettings()
+        {
+            if (bootstrap != null) bootstrap.Save();
+        }
+
+        void SaveNow()
+        {
+            PersistSettings();
+            ShowDialog("已保存", "当前进度已写入本地存档。", "确定", null);
+        }
+
+        /// <summary>Clear save: two confirmations, the second explaining the consequences to prevent accidental taps.</summary>
+        void ConfirmWipeSave()
+            => ShowDialog(
+                "清空存档？",
+                "会删除本地存档：境界、灵石、飞升次数、图鉴、任务进度全部丢失。\n\n此操作不可恢复，确定继续？",
+                "继续", ConfirmWipeSaveSecond,
+                "取消", null);
+
+        void ConfirmWipeSaveSecond()
+            => ShowDialog(
+                "最后确认",
+                "失去的进度无法找回。\n清空后会立刻重新开始一轮。",
+                "确认清空", DoWipeSave,
+                "我再想想", null);
+
+        void DoWipeSave()
+        {
+            if (bootstrap == null) return;
+            bootstrap.WipeSaveAndRestart();
+        }
+
+        /// <summary>Challenge the secret realm: show three doors first (P1-3); a run is consumed only after choosing a door.</summary>
+        void ChallengeSecret(BossRow boss)
+        {
+            ShowDialog(
+                "秘境三门 · " + boss.name,
+                "稳妥 · 必胜，奖励 80%\n贪婪 · 奖励 150%，垫刀进度双倍\n谜 · 50/50 随机开成前两扇",
+                "稳妥之门", () => EnterSecretBattle(boss, SecretDoor.Safe, false),
+                "贪婪之门", () => EnterSecretBattle(boss, SecretDoor.Greedy, false),
+                "谜之门", () => EnterSecretBattle(boss, RollMysteryDoor(), true));
+        }
+
+        SecretDoor RollMysteryDoor()
+            => _session.RandomSource != null && _session.RandomSource() < 0.5 ? SecretDoor.Safe : SecretDoor.Greedy;
+
+        void EnterSecretBattle(BossRow boss, SecretDoor door, bool isMystery)
+        {
+            BattleOutcome? outcome = _session.ChallengeSecret(boss, door);
+            if (outcome == null)
+            {
+                ShowSecretAttemptsExhausted();
+                return;
+            }
+
+            _pendingSecretReveal = isMystery
+                ? (door == SecretDoor.Safe ? "谜之门开成了稳妥之门！" : "谜之门开成了贪婪之门！")
+                : null;
+
+            // The safe door always wins; skip the cutscene and settle directly. Other doors go through the battle cutscene pipeline.
+            if (door == SecretDoor.Safe)
+            {
+                ShowSecretResult(outcome.Value, boss);
+                _pendingSecretReveal = null;
+                return;
+            }
+
+            _pendingOutcome = outcome.Value;
+            _pendingSecretBoss = boss;
+            _pendingOutcomeIsSecret = true;
+            _hasPendingOutcome = true;
+
+            _ui.Close("battle");
+            _battle.Begin(outcome.Value);
+            _ui.Open("battle", modal: true);
+        }
+
+        /// <summary>Auto-battle: skip the battle cutscene and settle by the original rules (Normal door).</summary>
+        void AutoBattleSecret(BossRow boss)
+        {
+            BattleOutcome? outcome = _session.ChallengeSecret(boss);
+            if (outcome == null)
+            {
+                ShowSecretAttemptsExhausted();
+                return;
+            }
+
+            ShowSecretResult(outcome.Value, boss);
+        }
+
+        void ShowSecretAttemptsExhausted()
+        {
+            double minutes = _session.Secrets.SecondsToNextAttempt / 60.0;
+            ShowDialog("秘境", $"秘境次数已用完，约 {(minutes < 1 ? "1" : minutes.ToString("0"))} 分钟后恢复 1 次", "确定", null);
+        }
+
+        void ShowSecretResult(BattleOutcome outcome, BossRow boss)
+        {
+            string message = outcome.Victory
+                ? $"击败 {boss.name}，获得 ◆{NumberFormatter.Format(_session.LastSecretReward, 0)}"
+                : $"DPS 不足，{boss.name} 逃走了";
+
+            if (!string.IsNullOrEmpty(_pendingSecretReveal))
+            {
+                message = _pendingSecretReveal + "\n" + message;
+                _pendingSecretReveal = null;
+            }
+
+            if (outcome.Victory && _session.LastArtifactDrop != null)
+            {
+                ArtifactRow drop = _session.LastArtifactDrop;
+                message += $"\n获得法宝：{drop.name}";
+                message += DescribeArtifactInstance(_session.LastArtifactInstance, drop);
+            }
+
+            if (outcome.Victory && _session.LastHerbDrop.HasDrop)
+            {
+                message += $"\n获得草药：{_session.LastHerbDrop.Herb.name} ×{_session.LastHerbDrop.Count}";
+            }
+
+            ShowDialog(outcome.Victory ? "秘境通关" : "秘境失败", message, "确定", null);
+
+            RefreshAll();
+        }
+        /// <summary>Artifact acquisition popup text: tier / main stat / affixes (T9; tier values come from the ArtifactAffixTier table, never hardcoded).</summary>
+        string DescribeArtifactInstance(ArtifactInstanceSave inst, ArtifactRow row)
+        {
+            if (row == null) return string.Empty;
+
+            int tier = System.Math.Clamp(row.qualityTier, 1, 4);
+            string mainValue = IsArtifactCritStat(row.mainStatId)
+                ? "+" + row.mainCrit.ToString("0.##")
+                : "+" + row.mainPercent.ToString("0.#") + "%";
+            string text = $"\n品级：{SkillLoadoutSystem.QualityNames[tier]} · 主属性 {StatIds.DisplayName(row.mainStatId)} {mainValue}";
+
+            if (inst == null || inst.affixes == null || inst.affixes.Count == 0)
+                return text + "\n词条：无（可作融合素材）";
+
+            text += "\n词条：";
+            for (int i = 0; i < inst.affixes.Count; i++)
+            {
+                ArtifactAffixSave affix = inst.affixes[i];
+                if (affix == null || string.IsNullOrEmpty(affix.statId)) continue;
+
+                AffixTierRow tierRow = FindArtifactAffixTier(affix.tier);
+                string tierName = tierRow != null && !string.IsNullOrEmpty(tierRow.name) ? tierRow.name : "普通";
+                string value = tierRow == null
+                    ? "?"
+                    : (IsArtifactCritStat(affix.statId)
+                        ? "+" + tierRow.critBonus.ToString("0.##")
+                        : "+" + tierRow.percentBonus.ToString("0.#") + "%");
+                if (i > 0) text += " / ";
+                text += $"{StatIds.DisplayName(affix.statId)} {value}（{tierName}）";
+            }
+
+            return text;
+        }
+
+        static bool IsArtifactCritStat(string statId)
+            => statId == StatIds.CultivationCritMultiplier || statId == StatIds.SpiritStoneCritMultiplier;
+
+        AffixTierRow FindArtifactAffixTier(int tier)
+        {
+            if (_session.Configs.ArtifactAffixTiers == null) return null;
+            foreach (AffixTierRow row in _session.Configs.ArtifactAffixTiers.Rows)
+            {
+                if (row != null && row.tier == tier) return row;
+            }
+            return null;
+        }
+
+        /// <summary>Manual challenge: same cutscene pipeline as tribulation / secret realm — the outcome is decided before entering; the battle screen only plays it.</summary>
+        void ChallengeTower()
+        {
+            BattleOutcome? outcome = _session.ChallengeTower();
+            if (outcome == null)
+            {
+                ShowTowerChallengesExhausted();
+                return;
+            }
+
+            _towerLastFightWasAuto = false;
+            _pendingOutcome = outcome.Value;
+            _pendingOutcomeIsTower = true;
+            _hasPendingOutcome = true;
+
+            _ui.Close("battle");
+            _battle.Begin(outcome.Value);
+            _ui.Open("battle", modal: true);
+        }
+
+        /// <summary>Auto-battle: skip the cutscene and settle directly; run count and reward rules are identical.</summary>
+        void AutoBattleTower()
+        {
+            BattleOutcome? outcome = _session.ChallengeTower();
+            if (outcome == null)
+            {
+                ShowTowerChallengesExhausted();
+                return;
+            }
+
+            _towerLastFightWasAuto = true;
+            ShowTowerResult(outcome.Value);
+        }
+
+        void ShowTowerChallengesExhausted()
+        {
+            ShowDialog("镇妖塔", $"今日挑战次数已用完（{_session.Tower.DailyChallengeLimit}/天），明天再来", "确定", null);
+        }
+
+        void ShowTowerResult(BattleOutcome outcome)
+        {
+            if (outcome.Victory)
+            {
+                string chestLine = !_session.Tower.LastChestReward.IsZero
+                    ? $"\n里程碑宝箱：◆{NumberFormatter.Format(_session.Tower.LastChestReward, 0)}"
+                    : string.Empty;
+
+                // Next floor: reuse the challenge mode just used (manual -> battle screen again, auto -> instant settle).
+                System.Action nextFloor = _towerLastFightWasAuto ? (System.Action)AutoBattleTower : ChallengeTower;
+
+                ShowDialog(
+                    "镇妖塔通关",
+                    $"通关第 {_session.Tower.ClearedFloor} 层{chestLine}\n当前里程碑：+{_session.Tower.MilestoneBonusPercent * 100:0.#}% 战力",
+                    "下一关", nextFloor,
+                    "关闭", null);
+            }
+            else
+            {
+                ShowDialog(
+                    "镇妖塔失败",
+                    "战力不足，先提升功法/法宝再来",
+                    "确定", null);
+            }
+
+            RefreshAll();
+        }
+
+        void SweepTower()
+        {
+            BigNumber reward = _session.SweepTower();
+            ShowDialog("扫荡完成", $"获得 ◆{NumberFormatter.Format(reward, 0)}", "确定", null);
+            RefreshAll();
+        }
+
+        void RefreshAll()
+        {
+            Refresh();
+            for (int i = 0; i < _actionPanels.Count; i++)
+            {
+                if (_actionPanels[i].IsVisible) _actionPanels[i].Refresh();
+            }
+            for (int i = 0; i < _tabbedPanels.Count; i++)
+            {
+                if (_tabbedPanels[i].IsVisible) _tabbedPanels[i].Refresh();
+            }
+        }
+
+        void CreateDialog()
+        {
+            if (dialogPanelTemplate == null || _overlay == null) return;
+
+            VisualElement element = dialogPanelTemplate.Instantiate();
+            StretchFullScreen(element);
+            _overlay.Add(element);
+
+            _dialog = new DialogPanel("dialog", element);
+            _dialog.CloseRequested += () => _ui.Close("dialog");
+            _ui.Register(_dialog);
+        }
+
+        /// <summary>Unified popup entry: close first (if open) then open, so consecutive popups do not bleed state.</summary>
+        void ShowDialog(string title, string message, string primaryText, System.Action onPrimary,
+            string secondaryText = null, System.Action onSecondary = null,
+            string extraText = null, System.Action onExtra = null, float autoAcceptSeconds = 0f)
+        {
+            if (_dialog == null) return;
+
+            _ui.Close("dialog");
+            _dialog.Show(title, message, primaryText, onPrimary, secondaryText, onSecondary, extraText, onExtra, autoAcceptSeconds);
+            _ui.Open("dialog", modal: true);
+        }
+
+        /// <summary>Three-tier growth title (the index is the 1/2/3 type in config).</summary>
+        static readonly string[] GrowthGroupTitles = { string.Empty, "自动产出", "点击产出", "暴击产出" };
+
+        void CreateUpgradePanel(string panelId, string title, List<string> upgradeIds,
+            string primaryText = null, string secondaryText = null, Action onSecondary = null,
+            Func<string, int> groupOf = null, string[] groupTitles = null)
+        {
+            if (upgradePanelTemplate == null || _overlay == null) return;
+
+            VisualElement element = upgradePanelTemplate.Instantiate();
+            // Attach panel-bg-{id} to the panel root: USS can give a dedicated background skin (same rule as CreateActionPanel).
+            element.AddToClassList("panel-bg-" + panelId);
+            StretchFullScreen(element);
+            _overlay.Add(element);
+            RegisterSheetRoot(panelId, element);
+
+            var panel = new UpgradePanel(panelId, title, _session, element, upgradeIds, DescribeUpgrade,
+                primaryText, null, upgradeRowTemplate, groupOf, groupTitles, secondaryText, onSecondary);
+            panel.CloseRequested += () => ClosePanelRequested(panelId);
+
+            _ui.Register(panel);
+            _upgradablePanels.Add(panel);
+        }
+
+        /// <summary>Skill pavilion panel (skills v2): reuses the generic panel shell; content (three slots + library) is built at runtime by SkillPanel.</summary>
+        void CreateSkillPanel()
+        {
+            if (upgradePanelTemplate == null || _overlay == null) return;
+
+            VisualElement element = upgradePanelTemplate.Instantiate();
+            element.AddToClassList("panel-bg-skill");
+            StretchFullScreen(element);
+            _overlay.Add(element);
+            RegisterSheetRoot("skill", element);
+
+            _skillPanel = new SkillPanel("skill", "功法阁", _session, element);
+            _skillPanel.CloseRequested += () => ClosePanelRequested("skill");
+
+            _ui.Register(_skillPanel);
+        }
+
+        /// <summary>Artifact panel (T9): 3 equipped slots + inventory grid + detail / fuse overlay (bottom drawer form).</summary>
+        void CreateArtifactPanel()
+        {
+            if (upgradePanelTemplate == null || _overlay == null) return;
+
+            VisualElement element = upgradePanelTemplate.Instantiate();
+            element.AddToClassList("panel-bg-artifact");
+            StretchFullScreen(element);
+            _overlay.Add(element);
+            RegisterSheetRoot("artifact", element);
+
+            _artifactPanel = new ArtifactPanel("artifact", "本命法宝", _session, element);
+            _artifactPanel.CloseRequested += () => ClosePanelRequested("artifact");
+            // Fuse / salvage confirmation goes through the global dialog (same as the market).
+            _artifactPanel.DialogRequested += (title, message, buttonText, onButton) =>
+                ShowDialog(title, message, string.IsNullOrEmpty(buttonText) ? "确定" : buttonText, onButton);
+
+            _ui.Register(_artifactPanel);
+        }
+
+        /// <summary>Market panel (Docs/09): reuses the generic panel shell; the four tab contents are built at runtime by MarketPanel.</summary>
+        void CreateMarketPanel()
+        {
+            if (upgradePanelTemplate == null || _overlay == null) return;
+
+            VisualElement element = upgradePanelTemplate.Instantiate();
+            element.AddToClassList("panel-bg-shop");
+            StretchFullScreen(element);
+            _overlay.Add(element);
+            RegisterSheetRoot("shop", element);
+
+            _marketPanel = new MarketPanel("shop", "坊市", _session, element);
+            _marketPanel.CloseRequested += () => ClosePanelRequested("shop");
+            _marketPanel.DialogRequested += (title, message, buttonText, onButton) =>
+                ShowDialog(title, message, string.IsNullOrEmpty(buttonText) ? "确定" : buttonText, onButton);
+
+            _ui.Register(_marketPanel);
+        }
+
+        int SkillGroup(string upgradeId)
+            => _session.Configs.Skills.TryGet(upgradeId, out SkillRow row) ? row.skillType : 0;
+
+        int BuildingGroup(string upgradeId)
+            => _session.Configs.Buildings.TryGet(upgradeId, out BuildingRow row) ? row.buildingType : 0;
+
+        /// <summary>Turn a config row into one plain sentence for the card's second line (design 2.1~2.3).</summary>
+        string DescribeUpgrade(string upgradeId)
+        {
+            if (_session.Configs.Skills.TryGet(upgradeId, out SkillRow skill))
+            {
+                string per = skill.effectKind == 2
+                    ? $"+{skill.effectValuePerLevel * 100:0.#}%"
+                    : $"+{skill.effectValuePerLevel:0.##}";
+                return $"{StatIds.DisplayName(skill.effectStatId)} 每级 {per}";
+            }
+
+            if (_session.Configs.Buildings.TryGet(upgradeId, out BuildingRow building))
+            {
+                string per = building.effectKind == 2
+                    ? $"+{building.valuePerLevel * 100:0.#}%"
+                    : $"+{building.valuePerLevel:0.##}";
+                return $"{StatIds.DisplayName(building.statId)} 每级 {per}";
+            }
+
+            // Artifacts no longer use upgrade definitions (T1); DescribeUpgrade never receives an artifact id.
+
+            return string.Empty;
+        }
+
+        List<string> CollectSkillIds()
+        {
+            var ids = new List<string>(_session.Configs.Skills.Count);
+            foreach (var row in _session.Configs.Skills.Rows) ids.Add(row.id);
+            return ids;
+        }
+
+        List<string> CollectBuildingIds()
+        {
+            var ids = new List<string>(_session.Configs.Buildings.Count);
+            foreach (var row in _session.Configs.Buildings.Rows) ids.Add(row.id);
+            return ids;
+        }
+
+        List<string> CollectArtifactIds()
+        {
+            var ids = new List<string>(_session.Configs.Artifacts.Count);
+            foreach (var row in _session.Configs.Artifacts.Rows) ids.Add(row.id);
+            return ids;
+        }
+
+        void CreatePlaceholder(string panelId, string title, string message)
+        {
+            if (placeholderPanelTemplate == null || _overlay == null) return;
+
+            VisualElement element = placeholderPanelTemplate.Instantiate();
+            StretchFullScreen(element);
+            _overlay.Add(element);
+
+            var panel = new SimplePanel(panelId, title, message, element);
+            panel.CloseRequested += () => _ui.Close(panelId);
+
+            _ui.Register(panel);
+        }
+
+        void BindNavigation()
+        {
+            // Entries with a realm gate go through OpenFeature: show "requires X realm" instead of opening an empty panel.
+            // Gates (Realm.csv unlockFeatures): skill / cave / artifact = from the start / secret realm = Spirit Transformation / tower = Void Refining.
+            Bind("nav-cave", () => OpenFeature("dongfu", "cave", () => CompleteGuideStep(GuideStepUpgrade)));
+            Bind("nav-skill", () => OpenFeature("gongfa", "skill"));
+            Bind("nav-artifact", () => OpenFeature("artifact", "artifact"));
+            Bind("nav-pill", () => Open("pill"));
+            // Market re-attached: 4x price as an emergency channel (restore the entry once herbs are differentiated, checklist 07 D6).
+            Bind("nav-shop", () => Open("shop"));
+            Bind("nav-ascension", () => Open("ascension"));
+            Bind("nav-quest", () => Open("quest"));
+            Bind("nav-encounter", () => Open("encounter"));
+            Bind("nav-secret", () => OpenFeature("secret", "secret", () => CompleteGuideStep(GuideStepExplore)));
+            Bind("nav-tower", () => OpenFeature("tower", "tower"));
+
+            Bind("realm-button", () => Open("codex"));
+            Bind("settings-button", () => Open("settings"));
+            Bind("ad-test-button", ShowAdTest);
+
+            if (_tapButton != null) _tapButton.clicked += OnTapClicked;
+            if (_breakthroughButton != null) _breakthroughButton.clicked += OnBreakthroughClicked;
+            if (_autoButton != null) _autoButton.clicked += OnAutoToggled;
+        }
+
+        /// <summary>
+        /// Realm-gated entry: show a hint when locked (no empty panel), open normally once unlocked.
+        /// Gates come from Realm.csv unlockFeatures (gongfa/dongfu/artifact = start / secret = Spirit Transformation / tower = Void Refining).
+        /// </summary>
+        void OpenFeature(string featureId, string panelId, System.Action onOpened = null)
+        {
+            if (_session == null) return;
+
+            if (!_session.Unlocks.IsUnlocked(featureId))
+            {
+                string realmName = _session.Realms.GetFeatureUnlockRealmName(featureId);
+                string hint = string.IsNullOrEmpty(realmName)
+                    ? "此功能尚未开放。"
+                    : "此功能需达到「" + realmName + "」境界后开放。";
+
+                ShowDialog("尚未开放", hint + "\n当前境界：" + _session.Realms.DisplayName, "知道了", null);
+                return;
+            }
+
+            Open(panelId);
+            onOpened?.Invoke();
+        }
+
+        void Bind(string buttonName, System.Action action)
+        {
+            if (_overlay == null) return;
+            var button = _document.rootVisualElement.Q<Button>(buttonName);
+            if (button != null) button.clicked += () => { GameAudio.Click(); action(); };
+        }
+
+        void Open(string panelId)
+        {
+            if (_ui == null || !_ui.IsRegistered(panelId)) return;
+            // The six bottom entries use pop-up / switch / retract semantics; all other entries stay full-screen modal.
+            if (IsSheetPanel(panelId)) ToggleSheet(panelId);
+            else _ui.Open(panelId, modal: true);
+        }
+
+        /// <summary>Debug: open a panel directly from code (for screenshots / verification during development; does not affect normal flow).</summary>
+        public void DebugOpenPanel(string panelId) => Open(panelId);
+
+        /// <summary>Debug: switch a tabbed panel to tab N (0-based).</summary>
+        public void DebugSelectTab(string panelId, int tabIndex)
+        {
+            for (int i = 0; i < _tabbedPanels.Count; i++)
+            {
+                if (_tabbedPanels[i].Id != panelId) continue;
+                _tabbedPanels[i].SelectTab(tabIndex);
+                return;
+            }
+        }
+
+        /// <summary>Debug: close all panels and popups.</summary>
+        public void DebugCloseAll() => _ui?.CloseAll();
+
+        // ---------------- Bottom pop-up menu (six bottom entries) ----------------
+
+        void RegisterSheetRoot(string panelId, VisualElement element)
+        {
+            if (!IsSheetPanel(panelId) || element == null) return;
+            _sheetRoots[panelId] = element;
+            // Attach only a translate transition; open / close animation uses inline durations to control teleport vs slide.
+            element.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("translate") };
+            // The wrapper dims the screen (USS .panel-bottom-sheet); clicking empty wrapper space (outside the drawer) retracts the current menu.
+            element.AddToClassList("panel-bottom-sheet");
+            element.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                var drawer = element.Q("panel-root");
+                if (evt.target is VisualElement tapped && drawer != null && drawer.Contains(tapped)) return;
+                CollapseSheet(panelId);
+            });
+        }
+
+        VisualElement SheetRoot(string panelId)
+            => _sheetRoots.TryGetValue(panelId, out var element) ? element : null;
+
+        static bool IsSheetPanel(string panelId) => Array.IndexOf(SheetPanelIds, panelId) >= 0;
+
+        /// <summary>Bottom entry semantics: closed -> slide up; open -> slide down; retracting -> slide back open.</summary>
+        void ToggleSheet(string panelId)
+        {
+            if (_ui.IsOpen(panelId))
+            {
+                if (_closingSheetId == panelId) ReopenClosingSheet(panelId);
+                else CollapseSheet(panelId);
+                return;
+            }
+
+            // Switch semantics: retract other bottom menus and open full-screen panels first (otherwise the sheet is hidden underneath).
+            CloseOtherSheets(panelId);
+            CloseOpenNavModals();
+
+            _ui.Open(panelId, modal: true);
+            PlaySheetEnter(panelId);
+        }
+
+        void CloseOtherSheets(string exceptId)
+        {
+            foreach (string id in SheetPanelIds)
+            {
+                if (id == exceptId) continue;
+                if (_closingSheetId == id) FinishSheetClose(id);
+                else if (_ui.IsOpen(id)) _ui.Close(id);
+            }
+        }
+
+        void CloseOpenNavModals()
+        {
+            foreach (string id in NavModalPanelIds)
+            {
+                if (_ui.IsOpen(id)) _ui.Close(id);
+            }
+        }
+
+        /// <summary>Pin the sheet's bottom edge to the bottom bar's top edge: covers the whole area above the bar so content is not hidden. Returns the sheet height (-1 = not measured).</summary>
+        float FitSheetAboveBar(VisualElement element)
+        {
+            if (_overlay == null || _bottomBar == null) return -1f;
+            Rect overlayBounds = _overlay.worldBound;
+            if (overlayBounds.width <= 1f || overlayBounds.height <= 1f) return -1f;
+
+            // The wrapper must be absolutely positioned first, otherwise inline top/height are ignored and the panel stays pinned to the physical screen bottom (drifts across devices).
+            element.style.position = Position.Absolute;
+            element.style.left = 0f;
+            element.style.right = 0f;
+
+            // Overlay and bottom bar share the same tree with no scaling transform, so worldBound uses the same space; just subtract.
+            float height = Mathf.Max(120f, _bottomBar.worldBound.yMin - overlayBounds.yMin);
+
+            element.style.top = 0f;
+            element.style.height = height;
+            element.style.bottom = StyleKeyword.Null; // 撤掉全屏钉底，避免与 top/height 过约束
+            return height;
+        }
+
+        void PlaySheetEnter(string panelId)
+        {
+            VisualElement element = SheetRoot(panelId);
+            if (element == null) return;
+
+            float sheetHeight = FitSheetAboveBar(element);
+            _openSheetId = panelId;
+
+            // Teleport below the screen with the transition off first, then enable it next frame to slide up (avoids a visible initial slide-down).
+            float offY = sheetHeight > 0f ? sheetHeight + 60f : SheetOffscreenY;
+            SetTransitionDuration(element, 0f);
+            element.style.translate = new Translate(0f, offY);
+            element.schedule.Execute(() =>
+            {
+                if (_openSheetId != panelId || !_ui.IsOpen(panelId)) return;
+                SetTransitionDuration(element, SheetEnterSeconds);
+                element.style.translate = new Translate(0f, 0f);
+            }).StartingIn(16);
+        }
+
+        void CollapseSheet(string panelId)
+        {
+            if (!_ui.IsOpen(panelId)) return;
+            if (_closingSheetId == panelId) return;
+
+            VisualElement element = SheetRoot(panelId);
+            if (element == null || element.layout.height <= 1f)
+            {
+                FinishSheetClose(panelId);
+                return;
+            }
+
+            _openSheetId = null;
+            _closingSheetId = panelId;
+            SetTransitionDuration(element, SheetExitSeconds);
+            element.style.translate = new Translate(0f, element.layout.height + 40f);
+            _sheetCloseSchedule = element.schedule
+                .Execute(() => FinishSheetClose(panelId))
+                .StartingIn((long)(SheetExitSeconds * 1000) + 30);
+        }
+
+        /// <summary>Tap the same button while retracting: cancel the retract and slide back to open.</summary>
+        void ReopenClosingSheet(string panelId)
+        {
+            if (_sheetCloseSchedule != null)
+            {
+                _sheetCloseSchedule.Pause();
+                _sheetCloseSchedule = null;
+            }
+            _closingSheetId = null;
+            _openSheetId = panelId;
+
+            VisualElement element = SheetRoot(panelId);
+            if (element == null) return;
+            SetTransitionDuration(element, SheetEnterSeconds);
+            element.style.translate = new Translate(0f, 0f);
+        }
+
+        void FinishSheetClose(string panelId)
+        {
+            if (_sheetCloseSchedule != null)
+            {
+                _sheetCloseSchedule.Pause();
+                _sheetCloseSchedule = null;
+            }
+            if (_closingSheetId == panelId) _closingSheetId = null;
+            if (_openSheetId == panelId) _openSheetId = null;
+
+            VisualElement element = SheetRoot(panelId);
+            if (element != null)
+            {
+                // Reset the transition and offset so the next open can teleport below the screen without animation.
+                SetTransitionDuration(element, 0f);
+                element.style.translate = new Translate(0f, 0f);
+            }
+            _ui.Close(panelId);
+        }
+
+        /// <summary>Unified exit for panel close / back buttons: bottom menus slide down, other panels close directly.</summary>
+        void ClosePanelRequested(string panelId)
+        {
+            if (IsSheetPanel(panelId) && _ui.IsOpen(panelId)) CollapseSheet(panelId);
+            else _ui.Close(panelId);
+        }
+
+        /// <summary>Panel-stack backstop: every path that toggles a sheet (including DebugCloseAll) keeps the animation state in sync.</summary>
+        void OnPanelStateChanged(PanelStateChanged change)
+        {
+            if (!IsSheetPanel(change.PanelId)) return;
+
+            if (change.IsOpen)
+            {
+                _openSheetId = change.PanelId;
+                return;
+            }
+
+            if (_openSheetId == change.PanelId) _openSheetId = null;
+            if (_closingSheetId == change.PanelId)
+            {
+                _closingSheetId = null;
+                if (_sheetCloseSchedule != null)
+                {
+                    _sheetCloseSchedule.Pause();
+                    _sheetCloseSchedule = null;
+                }
+            }
+        }
+
+        static void SetTransitionDuration(VisualElement element, float seconds)
+            => element.style.transitionDuration = new List<TimeValue> { new TimeValue(seconds, TimeUnit.Second) };
+
+        /// <summary>Debug: trigger a specific encounter immediately (same as tapping Sense in the encounter panel).</summary>
+        public void DebugTriggerEncounter(string encounterId) => _session?.TryTriggerEncounter(encounterId);
+
+        /// <summary>Debug: show the breakthrough confirmation dialog.</summary>
+        public void DebugBreakthrough() => OnBreakthroughClicked();
+
+        /// <summary>Debug: enter the boss battle cutscene directly.</summary>
+        public void DebugStartBattle()
+        {
+            if (_session != null && _session.CanChallengeBreakthrough) StartBreakthroughBattle();
+        }
+
+        void OnDisable()
+        {
+            if (_tapButton != null) _tapButton.clicked -= OnTapClicked;
+            if (_breakthroughButton != null) _breakthroughButton.clicked -= OnBreakthroughClicked;
+            if (_session != null) _session.Events.Unsubscribe<EncounterOffered>(OnEncounterOffered);
+            if (_moteVfx != null)
+            {
+                _moteVfx.SettleParticleArrived -= OnSettleParticleArrived;
+                _moteVfx.CancelConverge();
+            }
+            // Disabling the component means particles / settlement never return, so book all pending immediately (the top number would otherwise stay too small).
+            _pendingCultivation = BigNumber.Zero;
+            _pendingStone = BigNumber.Zero;
+        }
+
+        void Update()
+        {
+            if (_session == null) return;
+
+            float delta = UnityEngine.Time.unscaledDeltaTime;
+            if (_battle != null && _battle.IsVisible) _battle.Tick(delta);
+
+            ShowQueuedEncounterIfPossible();
+
+            // Red dots refresh at 1 Hz (they walk the secret-realm boss list; no need to compute every frame).
+            _badgeTimer += delta;
+            if (_badgeTimer >= 1f)
+            {
+                _badgeTimer = 0f;
+                UpdateBadges();
+            }
+
+            _refreshTimer += delta;
+            if (_refreshTimer < RefreshInterval) return;
+
+            _refreshTimer = 0f;
+            Refresh();
+        }
+
+        void OnTapClicked()
+        {
+            GameAudio.TapGain(); // 打坐点击专属音效（玉磬叮声，短促耐听适合高频连点）
+            if (_session.Stats.CultivationPerSec.IsZero) return;
+
+            // Crit is decided by the session on every 10th tap (cultivate and mine share the counter); this only reads the result.
+            BigNumber gain = _session.TapCultivate();
+            BigNumber stoneGain = _session.LastTapStoneGain;
+
+            float now = UnityEngine.Time.unscaledTime;
+            _comboCount = now - _lastTapTime <= ComboWindow ? _comboCount + 1 : 1;
+            _lastTapTime = now;
+
+            // Tap gain goes to pending first (the top number increases as settlement particles arrive) and triggers convergence.
+            _pendingCultivation = _pendingCultivation + gain;
+            _pendingStone = _pendingStone + stoneGain;
+            if (_moteVfx != null && _tapGainLabel != null && _tapStoneLabel != null)
+            {
+                var gold = new Vector2(_tapGainLabel.worldBound.center.x, _tapGainLabel.worldBound.center.y - 46f);
+                var blue = new Vector2(_tapStoneLabel.worldBound.center.x, _tapStoneLabel.worldBound.center.y - 46f);
+                _moteVfx.NotifyTap(gold, blue);
+            }
+
+            UpdateTapFeedback(gain, stoneGain, _session.LastTapCritical);
+            CompleteGuideStep(GuideStepTap);
+            Refresh();
+        }
+
+        /// <summary>
+        /// Cave "mine" manual channel: production is merged into cultivate taps and the button is hidden;
+        /// kept for rollback (re-attach secondaryText / onSecondary in CreatePanels).
+        /// </summary>
+        void OnMineClicked()
+        {
+            _session.TapMine();
+            RefreshAll();
+        }
+
+        void UpdateTapFeedback(BigNumber gain, BigNumber stoneGain, bool crit)
+        {
+            if (_tapGainLabel != null)
+            {
+                _tapGainLabel.text = "+" + NumberFormatter.Format(gain, 1) + " 修为";
+                _tapGainLabel.style.visibility = Visibility.Visible;
+                _tapGainShownAt = UnityEngine.Time.unscaledTime;
+            }
+
+            if (_tapStoneLabel != null)
+            {
+                // Spirit stones centered at the same spot as cultivation: directly under it, taking no row when there is no output.
+                _tapStoneLabel.text = stoneGain.IsZero
+                    ? string.Empty
+                    : "+" + NumberFormatter.Format(stoneGain, 1) + " 灵石";
+                _tapStoneLabel.style.visibility = stoneGain.IsZero ? Visibility.Hidden : Visibility.Visible;
+            }
+
+            if (_comboLabel != null)
+            {
+                if (crit) _comboLabel.text = $"暴击！ 连击 x{_comboCount}";
+                else if (_comboCount > 1) _comboLabel.text = $"连击 x{_comboCount}";
+                else _comboLabel.text = string.Empty;
+            }
+        }
+
+        void OnAutoToggled()
+        {
+            _session.AutoCultivate = !_session.AutoCultivate;
+            Refresh();
+        }
+
+        // ---------------- Settlement arrival: accumulate numbers + pulse the badge ----------------
+
+        /// <summary>Settlement particles fly into the top badge: release pending evenly by particles still in flight on this layer (the number jumps on Refresh) and pulse the badge.
+        /// remaining = 0 means the last particle on this layer; clear the rest so pending ends at exactly zero.</summary>
+        void OnSettleParticleArrived(int layer, int remaining)
+        {
+            if (layer == 0)
+            {
+                if (_pendingCultivation.IsZero) return;
+                BigNumber release = remaining > 0 ? _pendingCultivation * (1.0 / (remaining + 1)) : _pendingCultivation;
+                _pendingCultivation = _pendingCultivation - release;
+                if (_badgeCultivation != null) StartCoroutine(PulseBadge(_badgeCultivation));
+            }
+            else if (layer == 2)
+            {
+                if (_pendingStone.IsZero) return;
+                BigNumber release = remaining > 0 ? _pendingStone * (1.0 / (remaining + 1)) : _pendingStone;
+                _pendingStone = _pendingStone - release;
+                if (_badgeStone != null) StartCoroutine(PulseBadge(_badgeStone));
+            }
+
+            Refresh();
+        }
+
+        /// <summary>Badge bounce pulse (single-peak scale, 0.24s).</summary>
+        System.Collections.IEnumerator PulseBadge(VisualElement badge)
+        {
+            for (float t = 0f; t < 1f;)
+            {
+                t += UnityEngine.Time.unscaledDeltaTime / 0.24f;
+                float k = Mathf.Clamp01(t);
+                float s = 1f + 0.16f * Mathf.Sin(k * Mathf.PI);
+                badge.style.scale = new Scale(new Vector3(s, s, 1f));
+                yield return null;
+            }
+            badge.style.scale = new Scale(Vector3.one);
+        }
+
+        void OnBreakthroughClicked()
+        {
+            // Tribulation rite (P1-4): during the healing period after a failure, tribulation cannot be retried.
+            if (_session.InTribulationRecovery)
+            {
+                ShowDialog("天劫 · 疗伤中", $"雷创未愈，约 {_session.TribulationRecoveryRemainingSeconds:0} 秒后可再渡劫", "知道了", null);
+                return;
+            }
+
+            // Breakthrough (realm): max tier + enough cultivation -> boss battle.
+            if (_session.CanChallengeBreakthrough)
+            {
+                ShowTribulationDialog();
+                return;
+            }
+
+            // Sub-realm breakthrough: probability roll; failure loses only part of the cultivation.
+            if (_session.CanAttemptSubBreakthrough) ShowSubBreakthroughDialog();
+        }
+
+        // ---------------- Sub-realm breakthrough (probability; manual channel dormant, the old foundation pill is now a vitality pill) ----------------
+
+        void ShowSubBreakthroughDialog()
+        {
+            RealmSystem realms = _session.Realms;
+
+            BigNumber cost = realms.GetSubBreakthroughRequirement();
+            double baseChance = realms.GetSubBreakthroughChance();
+            double chance = System.Math.Min(baseChance + _session.BreakthroughBonus, _session.MaxBreakthroughChance);
+
+            string bonusLine = _session.BreakthroughBonus > 0
+                ? $"\n丹药加成：+{_session.BreakthroughBonus * 100:0}%"
+                : string.Empty;
+
+            // Pity visualization (P0-3): show the streak in the popup and state the guarantee when active.
+            string pityLine = _session.IsNextSubBreakthroughGuaranteed
+                ? "\n道心坚定，下次必成"
+                : _session.SubBreakthroughFailStreak > 0
+                    ? $"\n道心渐稳：连败 {_session.SubBreakthroughFailStreak}/{_session.SubBreakthroughPityTarget}"
+                    : string.Empty;
+
+            string message =
+                $"成功率：{chance * 100:0}%" + bonusLine + pityLine + "\n" +
+                $"消耗：修为 {NumberFormatter.Format(cost, 1)}\n" +
+                $"失败只损失 {realms.SubBreakthroughFailLoss * 100:0}% 消耗，不掉境界";
+
+            ShowDialog(
+                $"突破 · {realms.DisplayName} → {realms.NextDisplayName}",
+                message,
+                "突破", DoSubBreakthrough,
+                "再等等", null);
+        }
+
+        void DoSubBreakthrough()
+        {
+            bool success;
+            if (!_session.TrySubBreakthrough(out success)) return;
+
+            if (success)
+            {
+                CompleteGuideStep(GuideStepBreakthrough);
+                ShowDialog(
+                    "突破成功",
+                    $"你已晋入 {_session.Realms.DisplayName}\n" +
+                    $"当前修为产出：{NumberFormatter.FormatPerSecond(_session.Stats.CultivationPerSec, 1)}",
+                    "确定", null);
+            }
+            else
+            {
+                ShowDialog(
+                    "突破失败",
+                    $"气机紊乱，损失部分修为（境界与层数未掉）\n当前：{_session.Realms.DisplayName}\n" +
+                    "建议：先强化功法再试",
+                    "确定", null);
+            }
+
+            RefreshAll();
+        }
+
+        // ---------------- Realm breakthrough (boss battle) ----------------
+
+        void ShowTribulationDialog()
+        {
+            if (!_session.TryGetBreakthroughBoss(out BossRow boss)) return;
+
+            // Breakthrough confirmation: show the computed outcome first, so players do not learn they lose only after tapping.
+            BattleOutcome preview = BattleSystem.Resolve(_session.Stats.CombatPower, boss);
+
+            string message =
+                "天劫雷云已聚：胜则晋境，败则疗伤（损失 30% 修为，期内不可再渡劫）\n\n" +
+                $"你的 DPS：{NumberFormatter.Format(preview.PlayerDps, 0)}\n" +
+                $"Boss 血量：{NumberFormatter.Format(preview.BossHp, 0)}\n" +
+                $"预估用时：{(double.IsInfinity(preview.TimeToKill) ? "∞" : preview.TimeToKill.ToString("F1"))}s / 限时 {preview.TimeLimit:F0}s\n" +
+                preview.GetChanceHint();
+
+            ShowDialog($"天劫 · {boss.name}", message, "渡劫", StartBreakthroughBattle, "再准备", null);
+        }
+
+        void StartBreakthroughBattle()
+        {
+            BattleOutcome outcome = _session.StartBreakthroughBattle();
+            Refresh();
+
+            _pendingOutcome = outcome;
+            _hasPendingOutcome = true;
+
+            if (_battle == null)
+            {
+                ShowBattleResult(outcome);
+                return;
+            }
+
+            _ui.Close("battle");
+            _battle.Begin(outcome);
+            _ui.Open("battle", modal: true);
+        }
+
+        void OnBattlePlaybackFinished()
+        {
+            // May be triggered by both Tick and the exit button; dedupe with a flag.
+            if (!_hasPendingOutcome) return;
+            _hasPendingOutcome = false;
+
+            _ui.Close("battle");
+
+            if (_pendingOutcomeIsSecret)
+            {
+                _pendingOutcomeIsSecret = false;
+                ShowSecretResult(_pendingOutcome, _pendingSecretBoss);
+                return;
+            }
+
+            if (_pendingOutcomeIsTower)
+            {
+                _pendingOutcomeIsTower = false;
+                ShowTowerResult(_pendingOutcome);
+                return;
+            }
+
+            ShowBattleResult(_pendingOutcome);
+        }
+
+        void ShowBattleResult(BattleOutcome outcome)
+        {
+            if (outcome.Victory)
+            {
+                CompleteGuideStep(GuideStepBreakthrough);
+                RealmRow newRealm = _session.Realms.Current;
+                ShowDialog(
+                    "突破成功",
+                    $"你已晋入 {newRealm.name}\n修为已重新积累，新的产出：{NumberFormatter.FormatPerSecond(_session.Stats.CultivationPerSec, 1)}",
+                    "确定", null);
+            }
+            else
+            {
+                // Key design loop: after a loss, offer reinforcement entries directly (artifact + pill).
+                ShowDialog(
+                    "雷劫化身遁走了",
+                    $"{outcome.GetChanceHint()}\n本次损失部分修为\n建议：淬炼本命法宝 / 服用赤焰丹再战",
+                    "去法宝", () => Open("artifact"),
+                    "关闭", null,
+                    "去丹药", () => Open("pill"));
+            }
+
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            if (_session == null) return;
+
+            // Sub-realm tier change -> Qi Refining auto tier-up happened (silent, no popup); advance tutorial step 3.
+            // A successful breakthrough (9 -> 1) also passes here, but CompleteGuideStep only applies while the guide is on that step, so repeats are harmless.
+            int seenSubLevel = _session.Realms.SubLevel;
+            if (_lastSeenSubLevel < 0) _lastSeenSubLevel = seenSubLevel;
+            else if (seenSubLevel != _lastSeenSubLevel)
+            {
+                _lastSeenSubLevel = seenSubLevel;
+                CompleteGuideStep(GuideStepBreakthrough);
+            }
+
+            // Realm order change = a breakthrough happened (auto-advance is silent and raises no event); play the breakthrough sound here.
+            int seenRealmOrder = _session.Realms.Order;
+            if (_lastSeenRealmOrder < 0) _lastSeenRealmOrder = seenRealmOrder;
+            else if (seenRealmOrder != _lastSeenRealmOrder)
+            {
+                _lastSeenRealmOrder = seenRealmOrder;
+                GameAudio.Breakthrough();
+            }
+
+            // Realm-driven cultivate art swap: take the highest available tier by realm order (Qi Refining = base default art, no extra class).
+            string figureClass = null;
+            int realmOrder = _session.Realms.Order;
+            for (int i = 0; i < FigureByRealm.Length; i++)
+                if (realmOrder >= FigureByRealm[i].order) figureClass = FigureByRealm[i].figureClass;
+            if (_meditationFigure != null && _figureClass != figureClass)
+            {
+                if (_figureClass != null) _meditationFigure.RemoveFromClassList(_figureClass);
+                if (figureClass != null) _meditationFigure.AddToClassList(figureClass);
+                _figureClass = figureClass;
+            }
+
+            RealmRow realm = _session.Realms.Current;
+            BigNumber cultivation = _session.Currencies.Get(CurrencyIds.Cultivation);
+            BigNumber stone = _session.Currencies.Get(CurrencyIds.SpiritStone);
+
+            // Progress target: below max tier = cost of the next sub-realm; at max tier = realm threshold; top realm = 0.
+            BigNumber requirement = _session.Realms.GetNextRequirement();
+
+            // Realm name must follow breakthroughs (Qi Refining tier 7 / Foundation mid / Mahayana).
+            if (_realmButton != null && _realmButton.text != _session.Realms.DisplayName)
+                _realmButton.text = _session.Realms.DisplayName;
+
+            // Top number shows actual minus unreceived pending: settlement particles add tap gains as they arrive.
+            BigNumber shownCultivation = cultivation - _pendingCultivation;
+            if (shownCultivation.ToDouble() < 0) shownCultivation = BigNumber.Zero; // 读档/重置等边界保护
+            BigNumber shownStone = stone - _pendingStone;
+            if (shownStone.ToDouble() < 0) shownStone = BigNumber.Zero;
+
+            if (_cultivationLabel != null) _cultivationLabel.text = NumberFormatter.Format(shownCultivation, Decimals);
+            if (_perSecondLabel != null) _perSecondLabel.text = NumberFormatter.FormatPerSecond(_session.Stats.CultivationPerSec, Decimals);
+            if (_stoneRateLabel != null) _stoneRateLabel.text = NumberFormatter.FormatPerSecond(_session.Stats.SpiritStonePerSec, Decimals);
+            if (_stoneButton != null) _stoneButton.text = NumberFormatter.Format(shownStone, 0);
+
+            // Ad boost button always shows a countdown (remaining time while boosted, entry text otherwise).
+            RefreshAdBonusButton();
+
+            // Settlement particle target follows the badge's actual position (works across panel scale / resolution changes).
+            if (_moteVfx != null && _badgeCultivation != null && _badgeStone != null)
+                _moteVfx.SetBadgeTargets(_badgeCultivation.worldBound.center, _badgeStone.worldBound.center);
+
+            // Combat power = DPS used in battle settlement (secret realm / tower estimated time is computed from it).
+            if (_powerLabel != null)
+            {
+                string powerText = NumberFormatter.Format(_session.Stats.CombatPower, 0);
+                if (_powerLabel.text != powerText) _powerLabel.text = powerText;
+            }
+
+            UpdateProgress(cultivation, requirement);
+
+            // Cultivate hint: shown for 0.9s after a tap, then auto-hidden (never shown without a tap).
+            if (_tapGainLabel != null &&
+                UnityEngine.Time.unscaledTime - _tapGainShownAt > TapGainVisibleSeconds)
+            {
+                _tapGainLabel.style.visibility = Visibility.Hidden;
+            }
+
+            if (_tapStoneLabel != null &&
+                UnityEngine.Time.unscaledTime - _tapGainShownAt > TapGainVisibleSeconds)
+            {
+                _tapStoneLabel.style.visibility = Visibility.Hidden;
+            }
+
+            // Breakthrough is not open yet: the button stays hidden and ignores canSub / canTribulation (restore the Flex/None logic when re-enabled).
+            if (_breakthroughButton != null)
+            {
+                _breakthroughButton.style.display = DisplayStyle.None;
+            }
+
+            // The ascension entry is always available: after ascension resets to Qi Refining it must still open to show requirements and spend talent points.
+            // (Ascension itself is gated by the Confirm Ascension button on the stage, grayed out below the threshold.)
+            if (_ascensionNavButton != null && !_ascensionNavButton.enabledSelf)
+            {
+                _ascensionNavButton.SetEnabled(true);
+            }
+
+            if (_autoButton != null)
+            {
+                _autoButton.text = (_session.AutoCultivate ? "打坐中 " : "已暂停 ") +
+                                   NumberFormatter.FormatPerSecond(_session.Stats.CultivationPerSec, 1) +
+                                   (_session.AutoCultivate ? " · 自动" : " · 手动");
+            }
+
+            // Clear the combo hint once the combo window expires, avoiding a stuck combo counter.
+            if (_comboLabel != null && _comboCount > 0 &&
+                UnityEngine.Time.unscaledTime - _lastTapTime > ComboWindow * 2f)
+            {
+                _comboCount = 0;
+                _comboLabel.text = string.Empty;
+            }
+
+            for (int i = 0; i < _upgradablePanels.Count; i++)
+            {
+                if (_upgradablePanels[i].IsVisible) _upgradablePanels[i].Refresh();
+            }
+
+            if (_skillPanel != null && _skillPanel.IsVisible) _skillPanel.Refresh();
+            if (_marketPanel != null && _marketPanel.IsVisible) _marketPanel.Refresh();
+            if (_artifactPanel != null && _artifactPanel.IsVisible) _artifactPanel.Refresh();
+
+            if (_ascension != null && _ascension.IsVisible) _ascension.Refresh();
+
+            for (int i = 0; i < _actionPanels.Count; i++)
+            {
+                if (_actionPanels[i].IsVisible) _actionPanels[i].Refresh();
+            }
+
+            for (int i = 0; i < _tabbedPanels.Count; i++)
+            {
+                if (_tabbedPanels[i].IsVisible) _tabbedPanels[i].Refresh();
+            }
+
+            // Tutorial: panel toggles change scrim visibility and the target button position, so refresh along with the frame.
+            UpdateGuide();
+        }
+
+        void UpdateProgress(BigNumber cultivation, BigNumber requirement)
+        {
+            // Bar ratio = current cultivation / breakthrough threshold; the top realm fills it completely.
+            float fraction = 1f;
+
+            if (!requirement.IsZero)
+            {
+                if (cultivation.IsZero)
+                {
+                    fraction = 0f;
+                }
+                else
+                {
+                    // Use an exponent difference for the ratio: direct division loses precision at 1e30 scale.
+                    double ratio = System.Math.Pow(10.0, cultivation.Log10 - requirement.Log10);
+                    fraction = (float)System.Math.Min(1.0, System.Math.Max(0.0, ratio));
+                }
+            }
+
+            if (_progressFill != null) _progressFill.style.width = Length.Percent(fraction * 100f);
+            if (_progressText != null)
+            {
+                if (requirement.IsZero)
+                {
+                    _progressText.text = "本境已至尽头，可飞升";
+                }
+                else
+                {
+                    string suffix = _session.Realms.IsMaxSubLevel ? "（突破）" : string.Empty;
+                    _progressText.text = $"{NumberFormatter.Format(cultivation, 1)} / {NumberFormatter.Format(requirement, 1)}{suffix}";
+                }
+            }
+        }
+    }
+}

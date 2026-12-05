@@ -1,0 +1,48 @@
+# 项目约定（DSH / DPH Agent）
+
+## 0. 连接前提（新项目先核对）
+- MCP 端点：`http://127.0.0.1:8080/mcp`（以 `窗口 > MCP for Unity` 面板显示为准）
+- 包：`com.coplaydev.unity-mcp`（团队统一版本，见 `manifest.snippet.json`）
+- 编辑器侧：`窗口 > MCP for Unity` → **Auto-Setup** → **Start Bridge** → 状态 `Running`
+- 连不上时先看 `Library/MCPForUnity/RunState/`、`Library/MCPForUnity/Logs/`，不要反复重试
+
+## 1. 截图策略（默认）
+- **非必要不截图**。只有用户明确要求，或视觉效果无法用数据/日志确认时才截图。
+- 截图保存到 `Library/MCPForUnity/Captures`，**不写入 `Assets/`**。
+- 截图仅用于参考时，展示/读取后立即删除源文件（聊天附件仍可回看）。
+- 需要保留某张图时，由用户明确说明。
+
+## 2. 速度优先
+- 多条场景操作合并为**一次** `batch_execute` 调用。
+- 不做多余的读状态、重复校验、来回截图。
+- 不修改 `Assets/` 内的脚本/资源（会触发域重载，3–5 秒）。
+- 团结在前台时单批约 20–80ms；失焦时约 400ms（引擎后台节流，无参数可调）。
+
+## 3. 上下文与输出
+- **一个任务一个会话**：任务完成后新开会话，避免长对话累积导致每轮输入变大、响应变慢。
+- **工具返回精简**：分页读取、`include_image:false`、不重复读层级/资源；成功时只看必要字段，失败时才取详细输出。
+
+## 4. 焦点策略
+- **单批操作**：不切焦点，直接在后台执行（每批约 400ms）。
+- **同一轮需要 ≥2 批操作**：执行前把团结切到前台一次，并保持到本轮结束。
+  - 切换方式：`(New-Object -ComObject WScript.Shell).AppActivate((Get-Process Tuanjie).Id)`
+  - 首次切换约 300ms，之后每批 20–80ms，多批时明显更快。
+- 只在必要时切焦点，避免频繁打断用户；操作完成后是否归还焦点，按当轮任务决定。
+
+## 5. 场景与资源操作
+- 临时对象、测试对象用后即删，并保存场景。
+- 临时文件只写 `Library/`，不污染 `Assets/`。
+- 批量删除/创建前先确认当前层级，避免误删。
+
+## 6. 工具使用边界（先问再做）
+以下动作即使工具支持，也要先跟用户确认：
+- 删除/覆盖 `Assets/` 下的资源、预制体、场景
+- 新增或修改 C# 脚本（会触发域重载，打断当前操作流）
+- 改 `ProjectSettings/`、`Packages/manifest.json`、构建设置
+- 进入/退出 Play 模式、执行构建/打包、切换平台
+- `batch_execute` 中夹带删除命令时，先把将要删除的对象列给用户看
+
+## 7. 新项目接入验收（配好后跑一遍）
+- DSH 侧能看到 `mcp__<server名>__*` 工具（如 `batch_execute`、`manage_scene`）
+- 让 Agent 读一次层级 / 跑一次 `batch_execute`，有正常返回
+- `Library/MCPForUnity/RunState/mcp_http_8080.pid` 存在，日志有 `WebSocket /hub/plugin [accepted]`

@@ -1,0 +1,28 @@
+// LayerTuning.cs.txt — 单层子粒子参数模板
+// 用法：替换命名空间，放到 Runtime 目录；档案与场景组件各持一份，复制用 CopyFrom 避免共享引用。
+using UnityEngine;
+
+namespace __NS__
+{
+    [System.Serializable]
+    public class LayerTuning
+    {
+        [Tooltip("是否启用这一层")] public bool enabled = true;
+        [Tooltip("数量倍数：0.2 稀疏 / 4 很密")] [Range(0.1f, 4f)] public float density = 1f;
+        [Tooltip("尺寸倍数")] [Range(0.05f, 3f)] public float size = 1f;
+        [Tooltip("颜色（乘在贴图上；主题色走 HSV 替换，不走乘色）")] public Color color = Color.white;
+        [Tooltip("亮度：> 1 进 HDR，才会被 Bloom 吃成辉光")] [Range(0.2f, 6f)] public float brightness = 1f;
+        [Tooltip("存活时间倍数")] [Range(0.2f, 3f)] public float lifetime = 1f;
+
+        public void CopyFrom(LayerTuning other)
+        {
+            if (other == null) return;
+            enabled = other.enabled;
+            density = other.density;
+            size = other.size;
+            color = other.color;
+            brightness = other.brightness;
+            lifetime = other.lifetime;
+        }
+    }
+}

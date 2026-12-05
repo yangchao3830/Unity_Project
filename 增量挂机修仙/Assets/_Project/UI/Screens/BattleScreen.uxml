@@ -1,0 +1,30 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/DesignSystem.uss?fileID=7433441132597879392&amp;guid=126b9a9aad097104296dce8c018a981d&amp;type=3" />
+
+    <ui:VisualElement name="battle-root" class="battle-root">
+        <ui:VisualElement class="panel-scrim" picking-mode="Ignore" />
+
+        <ui:Label name="battle-boss-name" text="雷劫化身" class="battle-boss-name" />
+
+        <ui:VisualElement name="battle-hp-track" class="hp-track">
+            <ui:VisualElement name="battle-hp-fill" class="hp-fill" />
+        </ui:VisualElement>
+        <ui:Label name="battle-hp-text" text="0 / 0" class="battle-hp-text" />
+
+        <ui:VisualElement name="battle-info-row" class="battle-info-row">
+            <ui:Label name="battle-dps" text="DPS 0/s" class="battle-info" />
+            <ui:Label name="battle-timer" text="30s" class="battle-timer" />
+        </ui:VisualElement>
+
+        <!-- 伤害飘字层（运行时动态添加）；首子元素为 Boss 立绘，飘字叠在立绘之上 -->
+        <ui:VisualElement name="battle-damage-layer" class="damage-layer" picking-mode="Ignore">
+            <ui:VisualElement name="battle-boss-portrait" class="battle-boss-portrait" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="battle-actions" class="battle-actions">
+            <ui:Button name="battle-boost" text="催动法宝" class="battle-boost" />
+            <ui:Button name="battle-exit" text="退出" class="battle-exit" />
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

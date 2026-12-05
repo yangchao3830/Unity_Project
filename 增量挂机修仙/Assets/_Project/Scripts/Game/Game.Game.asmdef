@@ -1,0 +1,16 @@
+{
+    "name": "Game.Game",
+    "rootNamespace": "Game",
+    "references": [
+        "Game.Framework"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

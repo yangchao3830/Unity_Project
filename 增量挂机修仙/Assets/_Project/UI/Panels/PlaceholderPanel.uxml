@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/DesignSystem.uss?fileID=7433441132597879392&amp;guid=126b9a9aad097104296dce8c018a981d&amp;type=3" />
+
+    <ui:VisualElement name="panel-root" class="overlay-panel">
+        <ui:VisualElement name="panel-header" class="panel-header">
+            <ui:VisualElement name="panel-title-bar" class="panel-title-bar">
+                <ui:Label name="panel-title" text="面板" class="panel-title" />
+            </ui:VisualElement>
+            <ui:Button name="panel-close" text="关闭" class="close-button" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="panel-body" class="placeholder-body">
+            <ui:Label name="panel-message" text="该功能开发中" class="placeholder-text" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

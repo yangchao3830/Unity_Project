@@ -1,0 +1,4 @@
+id,tier,name,weight,percentBonus,critBonus
+affix_tier_1,1,普通,70,3,0.15
+affix_tier_2,2,优秀,25,8,0.4
+affix_tier_3,3,完美,5,15,0.8

@@ -1,0 +1,267 @@
+using System.Collections.Generic;
+using Game.Core;
+using Game.Data;
+using Game.Framework.Numbers;
+using NUnit.Framework;
+using UnityEditor;
+
+namespace Game.Framework.Tests
+{
+    /// <summary>
+    /// 飞升与天赋测试。核心守住：
+    /// 1. 奖励公式 = floor(峰值修为 / ascensionPeakPerPoint)（表值 5e5，门槛 1e7 → 20 点）；
+    /// 2. 飞升清 run 与任务（日常+成就）；任务/奇遇/秘境/镇妖塔进度全部清零，只留天赋与飞升次数；
+    /// 3. 天赋加成真实生效（且飞升后不清空）。
+    /// </summary>
+    public class AscensionTests
+    {
+        static GameConfigs LoadConfigs()
+        {
+            var manifest = AssetDatabase.LoadAssetAtPath<ConfigManifest>("Assets/_Project/Data/Json/ConfigManifest.asset");
+            Assert.That(manifest, Is.Not.Null);
+            return GameConfigs.Load(manifest);
+        }
+
+        static GameSession SessionWithPeak(double peak)
+            => GameSession.Create(LoadConfigs(), new GameSaveData
+            {
+                run = new RunData
+                {
+                    // 飞升要「化神后期」——第 5 大境界修满（化神分初/中/后期）
+                    realmId = "realm_05",
+                    subLevel = 3,
+                    peakCultivation = BigNumberSave.From(new BigNumber(peak))
+                }
+            });
+
+        [Test]
+        public void Reward_IsLinearInPeak()
+        {
+            // 峰值 1e6 → 1e6 / 5e5 = 2 点
+            var session = SessionWithPeak(1e6);
+            Assert.That(session.ComputeAscensionReward().ToDouble(), Is.EqualTo(2).Within(1e-6));
+
+            // 峰值 1e7（飞升门槛）→ 20 点
+            var bigger = SessionWithPeak(1e7);
+            Assert.That(bigger.ComputeAscensionReward().ToDouble(), Is.EqualTo(20).Within(1e-6));
+        }
+
+        [Test]
+        public void Talents_AllCappedAtTen_FortuneUnlockedAtZero()
+        {
+            var configs = LoadConfigs();
+            foreach (var row in configs.Talents.Rows)
+            {
+                Assert.That(row.maxLevel, Is.EqualTo(10), row.id + " 天赋上限应为 10");
+            }
+
+            Assert.That(configs.Talents.Get("talent_fortune").unlockAscension, Is.EqualTo(0),
+                "财运：0 次飞升即可解锁");
+        }
+
+        [Test]
+        public void CanAscend_RequiresPeakAboveRequirement()
+        {
+            // 配置门槛 1e7
+            Assert.That(SessionWithPeak(1e6).CanAscend, Is.False);
+            Assert.That(SessionWithPeak(1e7).CanAscend, Is.True);
+        }
+
+        [Test]
+        public void Ascend_ThrowsWhenNotReady()
+        {
+            var session = SessionWithPeak(1e6);
+            Assert.Throws<System.InvalidOperationException>(() => session.Ascend());
+        }
+
+        [Test]
+        public void Ascend_ResetsRunAndGrantsTalents()
+        {
+            var session = SessionWithPeak(1e7);
+            session.Currencies.Set(CurrencyIds.SpiritStone, 10000);
+
+            AscensionResult result = session.Ascend();
+
+            Assert.That(result.TalentPointsGained.ToDouble(), Is.EqualTo(20).Within(1e-6));
+            Assert.That(result.AscensionCount, Is.EqualTo(1));
+            Assert.That(session.Currencies.Get(CurrencyIds.TalentPoints).ToDouble(), Is.EqualTo(20).Within(1e-6));
+
+            // 本轮重置
+            Assert.That(session.Realms.CurrentRealmId, Is.EqualTo("realm_01"));
+            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).IsZero, Is.True);
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(1000).Within(1e-6),
+                "灵石保留 10%");
+            Assert.That(session.PeakCultivation.IsZero, Is.True, "峰值修为重置");
+        }
+
+        [Test]
+        public void Ascend_ClearsUpgradeLevels()
+        {
+            var session = SessionWithPeak(1e7);
+            session.Currencies.Add(CurrencyIds.SpiritStone, 100000);
+            Assert.That(session.Configs.Skills.TryGet("skill_tuna_auto", out var skillRow), Is.True);
+            Assert.That(session.SkillLoadout.TryAcquire(skillRow), Is.True);
+            session.Upgrades.TryUpgrade("skill_tuna_auto");
+
+            session.Ascend();
+
+            Assert.That(session.Upgrades.GetLevel("skill_tuna_auto"), Is.EqualTo(0), "飞升后功法等级清零");
+            Assert.That(session.SkillLoadout.IsOwned("skill_tuna_auto"), Is.False, "飞升后功法本体清空");
+            Assert.That(session.SkillLoadout.GetEquipped(1), Is.Empty, "飞升后槽位清空");
+        }
+
+        [Test]
+        public void Ascend_ResetsQuestEncounterSecretTower()
+        {
+            var session = SessionWithPeak(1e7);
+
+            // 任务：日常 + 成就计数都攒起来
+            session.Quests.Advance(QuestMetrics.Tap, 5);
+            Assert.That(session.Save.meta.questCounters, Is.Not.Empty);
+
+            // 镇妖塔：爬到 7 层，有战力快照与里程碑记录
+            session.Save.run.towerFloor = 7;
+            session.Save.run.towerPowerLog = new List<double> { 1d, 2d, 3d };
+            session.Save.run.towerChestClaimedFloor = 10;
+
+            // 秘境：已用次数 + 每怪独立刷新冷却
+            session.Save.run.secretAttemptsUsed = 2;
+            session.Save.run.secretBossRefreshIds = new List<string> { "boss_x" };
+            session.Save.run.secretBossRefreshUtcTicks = new List<long> { long.MaxValue };
+
+            // 奇遇：抛一条待处理
+            session.Encounters.Tick(session.Encounters.Interval + 1);
+            Assert.That(session.Encounters.HasPending, Is.True);
+
+            session.Ascend();
+
+            // 任务全清（含成就），只留飞升后重新登记的飞升次数/当前境界两个峰值指标
+            Assert.That(session.Save.run.quests.counters, Has.Count.EqualTo(2),
+                "日常计数只留 ascend/realm 两个峰值指标");
+            Assert.That(session.Save.meta.questCounters, Has.Count.EqualTo(2),
+                "成就计数只留 ascend/realm 两个峰值指标");
+            Assert.That(session.Save.meta.questCounters.Exists(c => c.id == QuestMetrics.Tap), Is.False,
+                "打坐等行为计数已清零");
+            Assert.That(session.Save.meta.claimedQuests, Is.Empty);
+            Assert.That(session.Save.meta.ascensionCount, Is.EqualTo(1));
+
+            // 秘境：次数回满、每怪独立刷新冷却清空
+            Assert.That(session.Secrets.AttemptsLeft, Is.EqualTo(session.Secrets.MaxAttempts));
+            Assert.That(session.Save.run.secretBossRefreshIds, Is.Empty);
+
+            // 镇妖塔：层数/快照/里程碑归零
+            Assert.That(session.Tower.ClearedFloor, Is.EqualTo(0), "飞升后镇妖塔层数清零");
+            Assert.That(session.Save.run.towerPowerLog, Is.Empty);
+            Assert.That(session.Save.run.towerChestClaimedFloor, Is.EqualTo(0));
+
+            // 奇遇：待处理与冷却清空
+            Assert.That(session.Encounters.HasPending, Is.False);
+        }
+
+        [Test]
+        public void Talent_PurchaseRaisesStats()
+        {
+            var session = SessionWithPeak(1e7);
+            session.Ascend();
+
+            double before = session.Stats.CultivationPerSec.ToDouble();
+            Assert.That(session.Talents.TryUpgrade("talent_insight"), Is.True,
+                "天赋点足够时应该能买悟性");
+
+            // 悟性每级 +15% 修为产出
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before * 1.15).Within(1e-6));
+        }
+
+        [Test]
+        public void Talent_SurvivesAscension()
+        {
+            var session = SessionWithPeak(1e7);
+            session.Ascend();
+            session.Talents.TryUpgrade("talent_insight");
+            int levelBefore = session.Talents.GetLevel("talent_insight");
+
+            // 再攒够一次飞升
+            var save = session.ExportSave();
+            save.run.realmId = "realm_05";
+            save.run.subLevel = 3;
+            save.run.                    peakCultivation = BigNumberSave.From(new BigNumber(1e7));
+            var second = GameSession.Create(LoadConfigs(), save);
+            second.Ascend();
+
+            Assert.That(second.Talents.GetLevel("talent_insight"), Is.EqualTo(levelBefore), "天赋等级必须跨飞升保留");
+        }
+
+        [Test]
+        public void Codex_PurchaseDeductsTalentPointsAndBlocksDuplicate()
+        {
+            var session = SessionWithPeak(1e6);
+            session.Currencies.Set(CurrencyIds.TalentPoints, 100);
+
+            Assert.That(session.AscensionCodex.TryPurchase("codex_qinglian"), Is.True);
+
+            Assert.That(session.Currencies.Get(CurrencyIds.TalentPoints).ToDouble(),
+                Is.EqualTo(95).Within(1e-6), "青莲道种定价 5 点");
+            Assert.That(session.AscensionCodex.IsOwned("codex_qinglian"), Is.True);
+
+            // 一次性买断：重复购买不允许，也不重复扣费
+            Assert.That(session.AscensionCodex.TryPurchase("codex_qinglian"), Is.False);
+            Assert.That(session.Currencies.Get(CurrencyIds.TalentPoints).ToDouble(), Is.EqualTo(95).Within(1e-6));
+        }
+
+        [Test]
+        public void Codex_BuffAppliesToStats()
+        {
+            var session = SessionWithPeak(1e6);
+            double before = session.Stats.CultivationPerSec.ToDouble();
+
+            session.Currencies.Set(CurrencyIds.TalentPoints, 10000);
+            Assert.That(session.AscensionCodex.TryPurchase("codex_qinglian"), Is.True, "修为产出 +10%");
+            Assert.That(session.AscensionCodex.TryPurchase("codex_jiuzhuan"), Is.True, "修为产出 ×1.25");
+            session.RebuildStats();
+
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before * 1.375).Within(1e-6));
+        }
+
+        [Test]
+        public void Codex_FailsWithoutPointsOrUnknownId()
+        {
+            var session = SessionWithPeak(1e6);
+
+            Assert.That(session.AscensionCodex.TryPurchase("codex_zhenyue"), Is.False, "余额不足");
+            Assert.That(session.AscensionCodex.IsOwned("codex_zhenyue"), Is.False);
+            Assert.That(session.Currencies.Get(CurrencyIds.TalentPoints).IsZero, Is.True, "失败不扣费");
+
+            Assert.That(session.AscensionCodex.TryPurchase("codex_not_exist"), Is.False, "未知 ID 不生效");
+        }
+
+        [Test]
+        public void Codex_SurvivesAscensionAndSaveRoundTrip()
+        {
+            var session = SessionWithPeak(1e7);
+            session.Currencies.Set(CurrencyIds.TalentPoints, 10);
+            Assert.That(session.AscensionCodex.TryPurchase("codex_qinglian"), Is.True);
+
+            session.Ascend();
+            Assert.That(session.AscensionCodex.IsOwned("codex_qinglian"), Is.True, "图鉴跨飞升保留");
+
+            var restored = GameSession.Create(LoadConfigs(), session.ExportSave());
+            Assert.That(restored.AscensionCodex.IsOwned("codex_qinglian"), Is.True, "存档往返后图鉴保留");
+        }
+
+        [Test]
+        public void SaveRoundTrip_KeepsTalentAndAscensionCount()
+        {
+            var session = SessionWithPeak(1e7);
+            session.Ascend();
+            session.Talents.TryUpgrade("talent_insight");
+
+            var exported = session.ExportSave();
+            var restored = GameSession.Create(LoadConfigs(), exported);
+
+            Assert.That(restored.Talents.GetLevel("talent_insight"), Is.EqualTo(1));
+            Assert.That(restored.Save.meta.ascensionCount, Is.EqualTo(1));
+            Assert.That(restored.Currencies.Get(CurrencyIds.TalentPoints).ToDouble(),
+                Is.EqualTo(session.Currencies.Get(CurrencyIds.TalentPoints).ToDouble()).Within(1e-6));
+        }
+    }
+}

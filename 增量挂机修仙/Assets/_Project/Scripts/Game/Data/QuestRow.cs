@@ -1,0 +1,86 @@
+using System;
+
+namespace Game.Data
+{
+    /// <summary>
+    /// 任务配置行。表源：ConfigSource/Export/Quest.csv
+    ///
+    /// 任务不写"前置任务链"，只用「指标 + 目标值」描述，进度由 QuestSystem 从存档计数里算出来。
+    /// 这样加一条任务只要改表，不用动代码；改目标值也不会破坏已有存档。
+    /// </summary>
+    [Serializable]
+    public class QuestRow
+    {
+        public string id;
+        public string name;
+        public string desc;
+
+        /// <summary>1=日常（每日重置） 2=成就（永久，飞升不清空）。</summary>
+        public int category;
+
+        /// <summary>统计指标 ID，见 QuestMetrics。填了表里没有的指标时进度恒为 0。</summary>
+        public string metric;
+
+        /// <summary>达成目标值。</summary>
+        public int target;
+
+        /// <summary>奖励货币 ID（spirit_stone / talent_points / cultivation）。</summary>
+        public string rewardId;
+
+        /// <summary>奖励数量。rewardTimeSeconds &gt; 0 时该值被忽略（动态定价生效）。</summary>
+        public double rewardCount;
+
+        /// <summary>动态定价的时间当量（秒）。&gt;0 时奖励 = 领取时刻该货币每秒产出 × 秒数，随进度保值；0 = 固定数量。</summary>
+        public double rewardTimeSeconds;
+
+        /// <summary>解锁所需境界 ID，空表示默认可见。</summary>
+        public string unlockRealm;
+    }
+
+    /// <summary>任务分类常量。与 Quest.csv 的 category 列一一对应。</summary>
+    public static class QuestCategories
+    {
+        /// <summary>日常：每日 0 点（UTC 跨天）重置进度与领取记录。</summary>
+        public const int Daily = 1;
+
+        /// <summary>成就：累计统计，飞升不清空。</summary>
+        public const int Achievement = 2;
+    }
+
+    /// <summary>
+    /// 任务统计指标。字符串是存档里的键，改名等于清空玩家进度，新增只能追加。
+    /// </summary>
+    public static class QuestMetrics
+    {
+        /// <summary>打坐点击次数。</summary>
+        public const string Tap = "tap";
+
+        /// <summary>渡劫（突破 Boss）胜利次数。</summary>
+        public const string Breakthrough = "breakthrough";
+
+        /// <summary>秘境通关次数。</summary>
+        public const string Secret = "secret";
+
+        /// <summary>镇妖塔已通关最高层数（取峰值，不是累加）。</summary>
+        public const string Tower = "tower";
+
+        /// <summary>炼制丹药次数。</summary>
+        public const string Pill = "pill";
+
+        /// <summary>坊市购买次数。</summary>
+        public const string Shop = "shop";
+
+        /// <summary>累计飞升次数（取峰值）。</summary>
+        public const string Ascend = "ascend";
+
+        /// <summary>历史最高境界序号（取峰值）。</summary>
+        public const string Realm = "realm";
+
+        /// <summary>
+        /// 该指标是否"取峰值"。
+        /// 层数 / 境界 / 飞升次数这类是状态而不是行为次数，累加会算错（重复进出同一层不该叠加）。
+        /// </summary>
+        public static bool IsPeak(string metric)
+            => metric == Tower || metric == Realm || metric == Ascend;
+    }
+}

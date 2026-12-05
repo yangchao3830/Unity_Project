@@ -1,0 +1,1642 @@
+using System;
+using System.Collections.Generic;
+using Game.Battle;
+using Game.Data;
+using Game.Framework.Core;
+using Game.Framework.Numbers;
+using Game.Framework.Systems;
+using Game.Framework.Time;
+
+namespace Game.Core
+{
+    /// <summary>
+    /// One game session: wires together config, currencies, upgrades, stats, realms, production and unlocks.
+    /// Deliberately not a MonoBehaviour so unit tests can new a session and simulate
+    /// "8h online" / "8h offline" / "production after upgrade" without entering Play Mode.
+    /// GameBootstrap in the scene only creates it and connects it to TickSystem and the UI.
+    /// </summary>
+    public sealed class GameSession
+    {
+        readonly System.Random _random = new System.Random();
+
+        /// <summary>One-off success bonus for sub-realm breakthrough (legacy foundation-pill mechanic; no pill uses it now, dormant). Cleared after one breakthrough.</summary>
+        public double BreakthroughBonus { get; private set; }
+
+        /// <summary>Success-rate cap including pill bonus; same source as config subBreakthroughMaxChance.</summary>
+        public double MaxBreakthroughChance => Realms.MaxSubBreakthroughChance;
+
+        /// <summary>Random source in [0,1); tests substitute a fixed value to force success or failure.</summary>
+        public Func<double> RandomSource { get; set; }
+
+        GameSession(GameConfigs configs, GameSaveData save)
+        {
+            Configs = configs;
+            Save = save;
+
+            Events = new EventBus();
+            Currencies = new CurrencySystem(Events);
+            Upgrades = new UpgradeSystem(Currencies, Events);
+            Talents = new UpgradeSystem(Currencies, Events);
+            Stats = new GameStats();
+            Realms = new RealmSystem(configs, save.run);
+            Unlocks = new UnlockSystem(Events);
+            Cultivation = new CultivationSystem(Currencies, Stats);
+            SkillLoadout = new SkillLoadoutSystem(configs, Upgrades, Currencies, Realms, save.run);
+            Ticker = new TickSystem();
+
+            Inventory = new InventorySystem(save.run);
+            Buffs = new BuffSystem(configs);
+            Pills = new PillSystem(configs, save.run, Inventory, Currencies, Buffs);
+            Shop = new ShopSystem(configs, Inventory, Currencies);
+
+            // Market (Docs/09): shelves / refresh / gacha / one-way exchange; the artifact-purchase callback is wired in ApplySave.
+            Market = new MarketSystem(configs, save.run, save.meta, Currencies, Inventory, Realms, Stats, Pills, SkillLoadout);
+            Secrets = new SecretRealmSystem(configs, save.run, Currencies, Stats, Realms);
+            Tower = new TowerSystem(configs, save.run, Currencies, Stats);
+            Quests = new QuestSystem(configs, save.run, save.meta, Currencies, Realms);
+            Quests.ArtifactRewardHandler = id => GrantArtifactInstance(id); // T8：任务奖励发法宝实例（带词条入库存）
+            Codex = new CodexSystem(configs, save.meta, Realms);
+            Encounters = new EncounterSystem(configs, Realms, Events);
+            AscensionCodex = new AscensionCodexSystem(configs, save.meta, Currencies);
+
+            // Sub-realm breakthrough is probabilistic: the random source is injectable so tests can pin the dice.
+            RandomSource = () => _random.NextDouble();
+
+            // Quest reward dynamic pricing (M1): rows with rewardTimeSeconds > 0 pay current per-second rate x seconds, preserving value as progress grows.
+            Quests.RateResolver = GetPerSecRate;
+
+            // Alchemy dynamic pricing (P0-1): pills with costTimeSeconds > 0 cost current spirit-stone rate x seconds.
+            Pills.PriceResolver = GetPerSecRate;
+
+            // Secret-realm dynamic pricing: bosses with rewardTimeSeconds > 0 pay current rate x seconds.
+            Secrets.RewardResolver = GetPerSecRate;
+
+            // Market emergency price: items with priceRatio > 0 cost current craft price x ratio.
+            Shop.CostResolver = id => Pills.GetCraftCost(id);
+
+            // Cave expansion secret-passage extra-run bonus.
+            RefreshCaveSecretBonus();
+        }
+
+        public EventBus Events { get; }
+        public GameConfigs Configs { get; }
+        public GameSaveData Save { get; }
+
+        public CurrencySystem Currencies { get; }
+        public UpgradeSystem Upgrades { get; }
+
+        /// <summary>Talents: bought with talent points, survive ascension.</summary>
+        public UpgradeSystem Talents { get; }
+        public GameStats Stats { get; }
+        public RealmSystem Realms { get; }
+        public UnlockSystem Unlocks { get; }
+        public CultivationSystem Cultivation { get; }
+
+        /// <summary>Skill slots (grant / equip / overwrite refund / set bonus), the core of skills v2.</summary>
+        public SkillLoadoutSystem SkillLoadout { get; }
+
+        /// <summary>Inventory (pills etc.).</summary>
+        public InventorySystem Inventory { get; }
+
+        /// <summary>Timed buffs (pill effects).</summary>
+        public BuffSystem Buffs { get; }
+
+        public PillSystem Pills { get; }
+        public ShopSystem Shop { get; }
+
+        /// <summary>Market (shelves / refresh / gacha / one-way stones to cultivation), per Docs/09.</summary>
+        public MarketSystem Market { get; }
+
+        public SecretRealmSystem Secrets { get; }
+        public TowerSystem Tower { get; }
+
+        /// <summary>Daily / achievement quests.</summary>
+        public QuestSystem Quests { get; }
+
+        /// <summary>Codex state (realms / artifacts / bosses).</summary>
+        public CodexSystem Codex { get; }
+
+        /// <summary>Cultivation codex: permanent bonuses bought with talent points on the ascension stage (one row each, kept across ascensions).</summary>
+        public AscensionCodexSystem AscensionCodex { get; }
+
+        /// <summary>Encounters (random opportunities).</summary>
+        public EncounterSystem Encounters { get; }
+
+        /// <summary>Fixed-step driver; the scene feeds it unscaledDeltaTime every frame.</summary>
+        public TickSystem Ticker { get; }
+
+        /// <summary>Last offline settlement result (for the UI popup).</summary>
+        public OfflineResult LastOfflineResult { get; private set; }
+
+        /// <summary>Spirit-stone part of the last offline settlement (cultivation part is in LastOfflineResult).</summary>
+        public OfflineResult LastOfflineStoneResult { get; private set; }
+
+        /// <summary>Peak cultivation reached this run (basis for ascension rewards).</summary>
+        public BigNumber PeakCultivation => _peakCultivation;
+
+        BigNumber _peakCultivation;
+
+        /// <summary>Ad-boost active state seen at the previous Tick (triggers a recalculation when the cutoff is crossed).</summary>
+        bool _adBonusWasActive;
+
+        public static GameSession Create(GameConfigs configs, GameSaveData save = null)
+        {
+            if (configs == null) throw new ArgumentNullException(nameof(configs));
+
+            var session = new GameSession(configs, save ?? new GameSaveData());
+            session.Initialize();
+            return session;
+        }
+
+        void Initialize()
+        {
+            RegisterUpgradeDefinitions();
+            RegisterTalentDefinitions();
+            RegisterUnlockConditions();
+            ApplySave();
+
+            // Upgrades change only the level; GameStats recomputes stats in full to avoid missing an incremental update.
+            // Artifact star-up also lights up the codex ("ever owned" is recorded and never revoked after ascension).
+            Events.Subscribe<UpgradeCompleted>(e =>
+            {
+                RebuildStats();
+                if (Configs.Artifacts.Contains(e.UpgradeId)) Codex.ObserveArtifact(e.UpgradeId);
+            });
+
+            // Skill grant / re-equip also triggers a full recompute (equipped sets decide which skills apply and whether sets are complete).
+            SkillLoadout.Changed += () => RebuildStats();
+
+            // After load, register the current realm once: old saves lack maxRealmOrder, and skipping this leaves the codex empty.
+            Codex.ObserveCurrentRealm();
+
+            // Consume over-accumulated cultivation from old saves via auto-advance, otherwise a stray Breakthrough button appears.
+            AutoAdvanceSubLevels();
+
+            // Tick only drives production; it never touches the UI directly.
+            Ticker.AddListener(Tick);
+        }
+
+        void RegisterUpgradeDefinitions()
+        {
+            foreach (var row in Configs.Skills.Rows)
+            {
+                Upgrades.AddDefinition(new UpgradeDefinition(
+                    row.id, CurrencyIds.SpiritStone, row.baseCost, row.costGrowth, row.maxLevel, row.name));
+            }
+
+            foreach (var row in Configs.Buildings.Rows)
+            {
+                Upgrades.AddDefinition(new UpgradeDefinition(
+                    row.id, CurrencyIds.SpiritStone, row.baseCost, row.costGrowth, row.maxLevel, row.name));
+            }
+
+            // Artifact star-up is retired (T1): all 28 artifacts are drop-collected and no upgrade definitions are registered;
+            // acquisition sources (drop / shop / quest / encounter) are wired in T6~T8.
+        }
+
+        void RegisterTalentDefinitions()
+        {
+            foreach (var row in Configs.Talents.Rows)
+            {
+                Talents.AddDefinition(new UpgradeDefinition(
+                    row.id, CurrencyIds.TalentPoints, row.baseCost, row.costGrowth,
+                    row.maxLevel > 0 ? row.maxLevel : int.MaxValue, row.name));
+            }
+        }
+
+        /// <summary>Realm-gated features registered as conditions: unlock when the realm order is reached.</summary>
+        void RegisterUnlockConditions()
+        {
+            foreach (var realm in Configs.Realms.Rows)
+            {
+                if (string.IsNullOrEmpty(realm.unlockFeatures)) continue;
+
+                foreach (string raw in realm.unlockFeatures.Split(';'))
+                {
+                    string featureId = raw.Trim();
+                    if (featureId.Length == 0) continue;
+                    if (Unlocks.IsRegistered(featureId)) continue;
+
+                    int requiredOrder = realm.order;
+                    Unlocks.Register(featureId, () => Realms.Order >= requiredOrder, featureId);
+                }
+            }
+        }
+
+        /// <summary>Equip-slot uid -> inventory instance (meta layer). Slots whose uid is gone (salvaged / sold) are skipped.</summary>
+        List<ArtifactInstanceSave> ResolveEquippedArtifacts()
+        {
+            var result = new List<ArtifactInstanceSave>();
+            if (Save.run.equippedArtifactIds == null || Save.meta.artifactInstances == null) return result;
+
+            foreach (string uidText in Save.run.equippedArtifactIds)
+            {
+                if (string.IsNullOrEmpty(uidText) || !long.TryParse(uidText, out long uid) || uid <= 0) continue;
+                foreach (ArtifactInstanceSave inst in Save.meta.artifactInstances)
+                {
+                    if (inst != null && inst.uid == uid) { result.Add(inst); break; }
+                }
+            }
+            return result;
+        }
+
+        void ApplySave()
+        {
+            Currencies.Set(CurrencyIds.Cultivation, Save.run.cultivation.ToBigNumber());
+            Currencies.Set(CurrencyIds.SpiritStone, Save.run.spiritStone.ToBigNumber());
+            Currencies.Set(CurrencyIds.TalentPoints, Save.meta.talentPoints.ToBigNumber());
+            _peakCultivation = Save.run.peakCultivation.ToBigNumber();
+
+            if (Save.run.upgrades != null)
+            {
+                foreach (var entry in Save.run.upgrades)
+                {
+                    if (entry == null || !Upgrades.HasDefinition(entry.id)) continue;
+                    Upgrades.SetLevel(entry.id, entry.level);
+                }
+            }
+
+            if (Save.meta.talents != null)
+            {
+                foreach (var entry in Save.meta.talents)
+                {
+                    if (entry == null || !Talents.HasDefinition(entry.id)) continue;
+                    Talents.SetLevel(entry.id, entry.level);
+                }
+            }
+
+            // Legacy migration: v1 skill levels map to v2 skills and auto-equip (migration raises Changed, triggering RebuildStats).
+            SkillLoadout.MigrateLegacySave();
+
+            // Legacy migration: fill missing artifact instance / equip-slot fields with defaults (3 empty slots) instead of crashing.
+            Save.EnsureArtifactSlots();
+
+            // Market state backfill for old saves + artifact-purchase callback (codex + stat recompute) + quest metrics.
+            Save.EnsureMarketState();
+            Market.ArtifactAcquired += OnMarketArtifactAcquired;
+            Market.ItemPurchased += () => Quests.Advance(QuestMetrics.Shop);
+
+            RebuildStats();
+            Unlocks.Refresh();
+        }
+
+        /// <summary>Artifact bought from the market: codex event + stat recompute (seenArtifacts is already written by MarketSystem).</summary>
+        void OnMarketArtifactAcquired(string artifactId)
+        {
+            Codex.ObserveArtifact(artifactId);
+            RebuildStats();
+        }
+
+        /// <summary>
+        /// Full stat recompute. Cave expansion / ascension panel / simulators also go through here,
+        /// so buffs, tower milestones and cave bonuses are never lost on any recompute path.
+        /// </summary>
+        public void RebuildStats(bool includePillBuffs = true, bool includeAdBonus = true)
+        {
+            List<string> equippedSkills = SkillLoadout.GetEquippedIds();
+            List<ArtifactInstanceSave> equippedArtifacts = ResolveEquippedArtifacts();
+            Stats.Rebuild(
+                Configs, Realms.CurrentRealmId, Upgrades, Talents, Save.meta.seenArtifacts,
+                CaveCultivationBonusPercent, CavePowerBonusPercent, AscensionCodex.GetOwnedRows(),
+                equippedSkills, SkillLoadout.GetActiveSetBonus(), equippedArtifacts);
+
+            // Dynamic bonuses: timed pill buffs + tower milestones must be re-applied after every recompute
+            // (includePillBuffs=false lets offline settlement exclude pill buffs, 2026-12-01).
+            Buffs.AppendModifiers((statId, modifier) => Stats.All.GetOrCreate(statId).AddModifier(modifier), includePillBuffs);
+
+            double towerBonus = Tower.MilestoneBonusPercent;
+            if (towerBonus > 0)
+                Stats.All.GetOrCreate(StatIds.CombatPower).AddModifier(
+                    Framework.Stats.StatModifier.AddPercent(towerBonus, "tower:milestone"));
+
+            // Ad boost (rewarded video): auto production / tap gain / tap crit x(1+30%).
+            // Uses the multiplier section rather than the additive-percent section so the boost is always exactly x1.3 regardless of other bonuses.
+            // Unlike pills, it is UTC-ticks absolute-time state persisted to the save and applied to offline settlement (segments described in ApplyOffline).
+            if (includeAdBonus && Save.run.adBonusUntilUtcTicks > NowTicks)
+            {
+                Framework.Stats.StatModifier adBonus = Framework.Stats.StatModifier.Multiply(1.0 + AdBonusPercent, "ad:bonus");
+                Stats.All.GetOrCreate(StatIds.CultivationPerSec).AddModifier(adBonus);
+                Stats.All.GetOrCreate(StatIds.SpiritStonePerSec).AddModifier(adBonus);
+                Stats.All.GetOrCreate(StatIds.CultivationPerTap).AddModifier(adBonus);
+                Stats.All.GetOrCreate(StatIds.SpiritStonePerTap).AddModifier(adBonus);
+                Stats.All.GetOrCreate(StatIds.CultivationCritMultiplier).AddModifier(adBonus);
+                Stats.All.GetOrCreate(StatIds.SpiritStoneCritMultiplier).AddModifier(adBonus);
+            }
+        }
+
+        // ---------------- Ad boost (rewarded video) ----------------
+
+        /// <summary>Three-stat boost from watching a rewarded video (30% for now; tune here).</summary>
+        public const double AdBonusPercent = 0.30;
+
+        /// <summary>Boost duration per watch in seconds; re-watching before expiry extends the remaining time.</summary>
+        public const double AdBonusDurationSeconds = 30 * 60;
+
+        static readonly long UnixEpochTicks = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
+
+        /// <summary>Whether the ad boost is active (the save stores an absolute deadline, so it keeps decaying in real time while the game is closed).</summary>
+        public bool AdBonusActive => Save.run.adBonusUntilUtcTicks > NowTicks;
+
+        /// <summary>Remaining ad-boost seconds (0 when inactive; used by the button countdown and popups).</summary>
+        public double AdBonusRemainSeconds
+        {
+            get
+            {
+                long remain = Save.run.adBonusUntilUtcTicks - NowTicks;
+                return remain > 0 ? remain / (double)TimeSpan.TicksPerSecond : 0;
+            }
+        }
+
+        /// <summary>After watching a rewarded video: +30% to three stats; if still active, add another 30 minutes to the remaining time.</summary>
+        public void GrantAdBonus()
+        {
+            long now = NowTicks;
+            long activeUntil = Save.run.adBonusUntilUtcTicks > now ? Save.run.adBonusUntilUtcTicks : now;
+            Save.run.adBonusUntilUtcTicks = activeUntil + (long)(AdBonusDurationSeconds * TimeSpan.TicksPerSecond);
+            _adBonusWasActive = true;
+            RebuildStats();
+        }
+
+        // ---------------- Cave expansion (P1-1: large spirit-stone sink, kept across ascension) ----------------
+
+        /// <summary>Per-tier single-stat bonus (GameConfig.caveExpansionBonusPercent, default 25%).</summary>
+        double CaveExpansionBonusPercent
+        {
+            get
+            {
+                double value = Configs.Settings.caveExpansionBonusPercent;
+                return value > 0 ? value : 0.25;
+            }
+        }
+
+        /// <summary>Number of tiers built (0~8).</summary>
+        public int CaveExpansionTier => Save.meta.caveExpansionTier;
+
+        /// <summary>Config for the next tier; null when all tiers are built.</summary>
+        public CaveExpansionRow CaveExpansionNext
+            => CaveExpansionTier < Configs.CaveExpansions.Rows.Count
+                ? Configs.CaveExpansions.Rows[CaveExpansionTier]
+                : null;
+
+        /// <summary>Number of secret-passage tiers picked; each adds +1 to the secret-realm run cap.</summary>
+        public int CaveSecretAttemptsBonus
+        {
+            get
+            {
+                int count = 0;
+                foreach (int choice in Save.meta.caveExpansionChoices)
+                {
+                    if (choice == CaveExpansionOptions.SecretAttempts) count++;
+                }
+                return count;
+            }
+        }
+
+        double CaveCultivationBonusPercent
+        {
+            get
+            {
+                int count = 0;
+                foreach (int choice in Save.meta.caveExpansionChoices)
+                {
+                    if (choice == CaveExpansionOptions.Cultivation) count++;
+                }
+                return count * CaveExpansionBonusPercent;
+            }
+        }
+
+        double CavePowerBonusPercent
+        {
+            get
+            {
+                int count = 0;
+                foreach (int choice in Save.meta.caveExpansionChoices)
+                {
+                    if (choice == CaveExpansionOptions.CombatPower) count++;
+                }
+                return count * CaveExpansionBonusPercent;
+            }
+        }
+
+        /// <summary>
+        /// Buy the next cave tier: pays from the table in order; afterwards call ChooseCaveExpansion to pick one of three bonuses.
+        /// </summary>
+        public bool TryExpandCave()
+        {
+            CaveExpansionRow next = CaveExpansionNext;
+            if (next == null) return false;
+            if (!Currencies.TrySpend(CurrencyIds.SpiritStone, new BigNumber(next.cost))) return false;
+
+            Save.meta.caveExpansionTier++;
+            return true;
+        }
+
+        /// <summary>Pick one of three bonuses for the newly built tier; applies immediately and refreshes the secret-realm cap.</summary>
+        public bool ChooseCaveExpansion(int option)
+        {
+            if (option < CaveExpansionOptions.Cultivation || option > CaveExpansionOptions.SecretAttempts) return false;
+            if (Save.meta.caveExpansionChoices.Count >= Save.meta.caveExpansionTier) return false;
+
+            Save.meta.caveExpansionChoices.Add(option);
+            RefreshCaveSecretBonus();
+            RebuildStats();
+            return true;
+        }
+
+        void RefreshCaveSecretBonus() => Secrets.AttemptsBonus = CaveSecretAttemptsBonus;
+
+        /// <summary>Reset dailies across a day boundary + restore secret-realm runs over time (called on start and every 60s).</summary>
+        public void RefreshDaily(string todayUtcDate)
+        {
+            Quests.RefreshDaily(todayUtcDate);
+            Secrets.RefreshAttempts(DateTime.UtcNow.Ticks);
+        }
+
+        // ---------------- Convenience entry points for the UI (keep stats and state consistent) ----------------
+
+        /// <summary>Whether the last tap (cultivate / mine) crit; the UI uses it to show "Crit!".</summary>
+        public bool LastTapCritical { get; private set; }
+
+        /// <summary>Spirit stones from the last cultivate tap (for floating text; 0 means none).</summary>
+        public BigNumber LastTapStoneGain { get; private set; }
+
+        /// <summary>
+        /// Crit roll: with a crit-chance skill, roll first (crit early and reset the counter);
+        /// otherwise use the guaranteed every-10-taps crit (cultivate and mine share one counter).
+        /// When the chance is 0 no random number is consumed, keeping breakthrough test sequences undisturbed.
+        /// </summary>
+        bool AdvanceTapCounter()
+        {
+            double chance = Stats.CultivationCritChance;
+            if (chance > 0 && RandomSource() < chance)
+            {
+                Save.run.tapCounter = 0;
+                return true;
+            }
+
+            Save.run.tapCounter++;
+            if (Save.run.tapCounter < 10) return false;
+            Save.run.tapCounter = 0;
+            return true;
+        }
+
+        /// <summary>
+        /// One cultivate tap: cultivation = per-second rate x (1 + tap bonus), with a crit every 10th tap x(2 + crit multiplier).
+        /// The crit is decided in the session (shared counter); the UI only displays it and never rolls.
+        /// Also grants spirit stones (the old cave "mine" is merged here): rate + tap bonus, sharing the same crit roll.
+        /// </summary>
+        public BigNumber TapCultivate(double extraMultiplier = 1)
+        {
+            LastTapCritical = AdvanceTapCounter();
+
+            BigNumber gain = Stats.CultivationPerSec;
+            gain = gain * (1.0 + Stats.CultivationPerTap);
+            if (LastTapCritical) gain = gain * (2.0 + Stats.CultivationCritMultiplier);
+            if (extraMultiplier > 1) gain = gain * extraMultiplier;
+            if (gain.IsZero) return gain;
+            gain = gain.Rounded();
+
+            Currencies.Add(CurrencyIds.Cultivation, gain);
+            Quests.Advance(QuestMetrics.Tap);
+
+            // Auto-advance as soon as enough cultivation for the next tier is reached (the realm name updates on the tap).
+            AutoAdvanceSubLevels();
+
+            // Mining on tap: spirit stones = rate + tap bonus; a crit shares the same roll as cultivation.
+            BigNumber stones = Stats.SpiritStonePerSec + new BigNumber(Stats.SpiritStonePerTap);
+            if (LastTapCritical) stones = stones * (2.0 + Stats.SpiritStoneCritMultiplier);
+            stones = stones.Rounded();
+            LastTapStoneGain = stones;
+            if (!stones.IsZero) Currencies.Add(CurrencyIds.SpiritStone, stones);
+
+            return gain;
+        }
+
+        /// <summary>
+        /// One mine tap: spirit stones = rate + tap bonus, crit every 10th tap x(2 + crit multiplier).
+        /// Shares RunData.tapCounter with cultivate. The cave mine button is hidden (production merged into TapCultivate);
+        /// this method is kept as a manual / rollback path.
+        /// </summary>
+        public BigNumber TapMine()
+        {
+            LastTapCritical = AdvanceTapCounter();
+
+            BigNumber gain = Stats.SpiritStonePerSec + new BigNumber(Stats.SpiritStonePerTap);
+            if (LastTapCritical) gain = gain * (2.0 + Stats.SpiritStoneCritMultiplier);
+            if (gain.IsZero) return gain;
+            gain = gain.Rounded();
+
+            Currencies.Add(CurrencyIds.SpiritStone, gain);
+            return gain;
+        }
+
+        /// <summary>Craft a pill (deduct spirit stones -> inventory) and record alchemy quest progress.</summary>
+        public bool CraftPill(string pillId)
+        {
+            if (!Pills.Craft(pillId)) return false;
+            Quests.Advance(QuestMetrics.Pill);
+            return true;
+        }
+
+        /// <summary>Buy from the market and record quest progress for purchases.</summary>
+        public bool BuyShopItem(string shopItemId)
+        {
+            if (!Shop.Buy(shopItemId)) return false;
+            Quests.Advance(QuestMetrics.Shop);
+            return true;
+        }
+
+        /// <summary>Sell from the market (no quest progress).</summary>
+        public bool SellShopItem(string pillId, int count = 1) => Shop.Sell(pillId, count);
+
+        // ---------------- Encounters ----------------
+
+        /// <summary>Manually trigger the given encounter (subject to the manual cooldown).</summary>
+        public bool TryTriggerEncounter(string encounterId) => Encounters.TryTrigger(encounterId);
+
+        /// <summary>
+        /// Accept the current encounter: settle by kind (timed buff / instant resource / secret-realm runs / item / skill);
+        /// buff kinds must recompute stats immediately, otherwise displayed production waits for the next Tick.
+        /// Encounters with options go through AcceptEncounterOption (this picks the first option, for simulators and auto paths).
+        /// </summary>
+        public bool AcceptEncounter()
+        {
+            EncounterRow row = Encounters.Pending;
+            if (row == null) return false;
+
+            if (Encounters.HasPendingOptions)
+                return AcceptEncounterOption(Encounters.PendingOptions[0].id);
+
+            SettleEncounterEffect(row.kind, "encounter:" + row.id, row.statId, row.effectKind,
+                row.effectValue, row.durationSeconds, row.rewardId, row.rewardCount, row.rewardTimeSeconds);
+
+            Encounters.Consume();
+
+            // Instant resources from encounters may be cultivation (e.g. heaven-sent qi); auto-advance as well.
+            AutoAdvanceSubLevels();
+            return true;
+        }
+
+        /// <summary>Whether the option's cost is affordable (for graying out / tooltips in the UI).</summary>
+        public bool CanAcceptEncounterOption(EncounterOptionRow option)
+        {
+            if (option == null) return false;
+            BigNumber cost = ComputeEncounterOptionCost(option);
+            return cost.IsZero || Currencies.CanAfford(option.costId, cost);
+        }
+
+        /// <summary>
+        /// Accept a specific option of the current encounter: pay the cost first (returns false with no change if unaffordable), then settle the effect.
+        /// The option ID must belong to the current Pending option list.
+        /// </summary>
+        public bool AcceptEncounterOption(string optionId)
+        {
+            EncounterRow row = Encounters.Pending;
+            if (row == null || string.IsNullOrEmpty(optionId)) return false;
+
+            EncounterOptionRow option = null;
+            foreach (EncounterOptionRow candidate in Encounters.PendingOptions)
+            {
+                if (candidate != null && candidate.id == optionId) { option = candidate; break; }
+            }
+            if (option == null) return false;
+
+            BigNumber cost = ComputeEncounterOptionCost(option);
+            if (!cost.IsZero && !Currencies.TrySpend(option.costId, cost)) return false;
+
+            SettleEncounterEffect(option.kind, "encounter_opt:" + option.id, option.statId, option.effectKind,
+                option.effectValue, option.durationSeconds, option.rewardId, option.rewardCount, option.rewardTimeSeconds);
+
+            Encounters.Consume();
+            AutoAdvanceSubLevels();
+            return true;
+        }
+
+        /// <summary>Decline the current encounter: cooldown only, no effect.</summary>
+        public void DeclineEncounter() => Encounters.Consume();
+
+        /// <summary>
+        /// Shared encounter-effect settlement entry (row effects and option effects use it):
+        /// 1 timed buff / 2 instant resource / 3 secret-realm runs / 4 item / 6 skill.
+        /// Instant resources and costs both support rewardTimeSeconds / costTimeSeconds dynamic pricing.
+        /// </summary>
+        void SettleEncounterEffect(int kind, string sourceId, string statId, int effectKind,
+            double effectValue, double durationSeconds, string rewardId, double rewardCount, double rewardTimeSeconds)
+        {
+            switch (kind)
+            {
+                case EncounterKinds.Buff:
+                    if (Buffs.ApplyTimed(sourceId, statId, effectKind, effectValue, durationSeconds))
+                        RebuildStats();
+                    break;
+
+                case EncounterKinds.InstantResource:
+                    if (!string.IsNullOrEmpty(rewardId))
+                    {
+                        BigNumber amount = ComputeDynamicReward(rewardId, rewardCount, rewardTimeSeconds);
+                        if (!amount.IsZero) Currencies.Add(rewardId, amount);
+                    }
+                    break;
+
+                case EncounterKinds.SecretAttempt:
+                    Secrets.AddAttempts((int)rewardCount);
+                    break;
+
+                case EncounterKinds.Item:
+                    if (!string.IsNullOrEmpty(rewardId) && rewardCount > 0)
+                        Inventory.TryAdd(rewardId, (int)Math.Round(rewardCount));
+                    break;
+
+                case EncounterKinds.Skill:
+                    if (!string.IsNullOrEmpty(rewardId)) SkillLoadout.GrantOwned(rewardId);
+                    break;
+            }
+        }
+
+        /// <summary>Option cost: dynamic (current rate x seconds) when costTimeSeconds is set, otherwise a fixed amount; rounded.</summary>
+        BigNumber ComputeEncounterOptionCost(EncounterOptionRow option)
+        {
+            if (option == null || string.IsNullOrEmpty(option.costId)) return BigNumber.Zero;
+
+            if (option.costTimeSeconds > 0)
+            {
+                BigNumber rate = GetPerSecRate(option.costId);
+                if (!rate.IsZero) return (rate * option.costTimeSeconds).Rounded();
+            }
+
+            return new BigNumber(option.costCount).Rounded();
+        }
+
+        /// <summary>
+        /// Current per-second output by currency ID (for dynamic reward pricing):
+        /// cultivation -> cultivation rate, spirit_stone -> spirit-stone rate; other currencies return 0 (caller falls back to a fixed value).
+        /// </summary>
+        public BigNumber GetPerSecRate(string currencyId)
+        {
+            switch (currencyId)
+            {
+                case CurrencyIds.Cultivation: return Stats.CultivationPerSec;
+                case CurrencyIds.SpiritStone: return Stats.SpiritStonePerSec;
+                default: return BigNumber.Zero;
+            }
+        }
+
+        /// <summary>Dynamic pricing: current rate x seconds when rewardTimeSeconds is set, otherwise a fixed amount; rounded.</summary>
+        BigNumber ComputeDynamicReward(string rewardId, double rewardCount, double rewardTimeSeconds)
+        {
+            if (rewardTimeSeconds > 0)
+            {
+                BigNumber rate = GetPerSecRate(rewardId);
+                if (!rate.IsZero) return (rate * rewardTimeSeconds).Rounded();
+            }
+
+            return new BigNumber(rewardCount).Rounded();
+        }
+
+        /// <summary>Instant-resource settlement amount for an encounter (EncounterRow semantics, backward compatible).</summary>
+        BigNumber ComputeEncounterReward(EncounterRow row)
+            => row == null ? BigNumber.Zero : ComputeDynamicReward(row.rewardId, row.rewardCount, row.rewardTimeSeconds);
+
+        /// <summary>Use a pill: recompute stats immediately after the buff applies.</summary>
+        public bool UsePill(string pillId)
+        {
+            if (!Pills.Use(pillId)) return false;
+
+            // Breakthrough-success pills (legacy foundation-pill mechanic, unused by config) attach no buff, only a one-off bonus.
+            if (Configs.Pills.TryGet(pillId, out PillRow pill) && pill.useKind == PillUseKinds.BreakthroughChance)
+            {
+                AddBreakthroughBonus(pill.effectValue);
+                return true;
+            }
+
+            RebuildStats();
+            return true;
+        }
+
+        /// <summary>Add breakthrough success bonus (clamped to the cap).</summary>
+        public void AddBreakthroughBonus(double value)
+        {
+            if (value <= 0) return;
+
+            BreakthroughBonus += value;
+            if (BreakthroughBonus > MaxBreakthroughChance) BreakthroughBonus = MaxBreakthroughChance;
+        }
+
+        public void ClearBreakthroughBonus() => BreakthroughBonus = 0;
+
+        // ---------------- Sub-realm failure-streak pity (M1) ----------------
+
+        /// <summary>Current sub-realm failure streak (UI shows "resolute, next one is guaranteed").</summary>
+        public int SubBreakthroughFailStreak => Save.run.subFailStreak;
+
+        /// <summary>After 2 failures the next sub-realm breakthrough is guaranteed (no dice roll, so variance cannot punish indefinitely).</summary>
+        public bool IsNextSubBreakthroughGuaranteed => Save.run.subFailStreak >= SubBreakthroughGuaranteeAfterFails;
+
+        /// <summary>Failures before the guarantee (GameConfig.subBreakthroughGuaranteeAfterFails, default 2, added in E2).</summary>
+        int SubBreakthroughGuaranteeAfterFails
+            => Configs.Settings.subBreakthroughGuaranteeAfterFails > 0
+                ? Configs.Settings.subBreakthroughGuaranteeAfterFails
+                : 2;
+
+        /// <summary>Pity threshold for the UI ("failures N/2") — P0-3 pity visualization.</summary>
+        public int SubBreakthroughPityTarget => SubBreakthroughGuaranteeAfterFails;
+
+        /// <summary>Extra refund ratio per additional failure (GameConfig.subBreakthroughKeepEscalationPerFail, default 0.15).</summary>
+        double SubBreakthroughKeepEscalationPerFail
+            => Configs.Settings.subBreakthroughKeepEscalationPerFail > 0
+                ? Configs.Settings.subBreakthroughKeepEscalationPerFail
+                : 0.15;
+
+        /// <summary>Refund ratio after the streak-th failure: base (1 - failLoss) + 15% per streak, capped at 100%.</summary>
+        double SubBreakthroughFailKeep(int streak)
+        {
+            double keep = 1.0 - Realms.SubBreakthroughFailLoss;
+            keep += (streak - 1) * SubBreakthroughKeepEscalationPerFail;
+            return System.Math.Min(1.0, System.Math.Max(0.0, keep));
+        }
+
+        // ---------------- Sub-realm breakthrough (probabilistic) ----------------
+
+        /// <summary>Whether a sub-realm breakthrough can be attempted right now.</summary>
+        public bool CanAttemptSubBreakthrough
+            => Realms.CanAttemptSubBreakthrough(Currencies.Get(CurrencyIds.Cultivation));
+
+        /// <summary>
+        /// Sub-realm breakthrough: pay the cost first, then roll against the success rate.
+        /// Success -> advance one tier; failure -> refund most of the cost (more with a longer streak), never drop realm or tier.
+        /// Pity: after 2 failures the next attempt is guaranteed.
+        /// Returns false when preconditions are unmet (not enough cultivation / already at max tier / no next realm) without charging anything.
+        /// </summary>
+        public bool TrySubBreakthrough(out bool success)
+        {
+            success = false;
+
+            if (!CanAttemptSubBreakthrough) return false;
+
+            BigNumber cost = Realms.GetSubBreakthroughRequirement();
+            if (!Currencies.TrySpend(CurrencyIds.Cultivation, cost)) return false;
+
+            double chance = Realms.GetSubBreakthroughChance() + BreakthroughBonus;
+            if (chance > MaxBreakthroughChance) chance = MaxBreakthroughChance;
+
+            // A consumed pill must be spent regardless of success or failure.
+            ClearBreakthroughBonus();
+
+            double roll = RandomSource != null ? RandomSource() : 1.0;
+            if (IsNextSubBreakthroughGuaranteed || roll < chance)
+            {
+                Realms.AdvanceSubLevel();
+                Save.run.subFailStreak = 0;
+                success = true;
+            }
+            else
+            {
+                Save.run.subFailStreak++;
+
+                // Failure loses only part of the cultivation, never a tier or realm; a longer streak loses less.
+                double keep = SubBreakthroughFailKeep(Save.run.subFailStreak);
+                if (keep > 0) Currencies.Add(CurrencyIds.Cultivation, (cost * keep).Rounded());
+            }
+
+            Events.Publish(new SubBreakthroughFinished(success, chance));
+            return true;
+        }
+
+        /// <summary>
+        /// Fully automatic advancement (since 2026-11-24, after the breakthrough button was hidden: enough cultivation advances one step):
+        /// - below max tier: enough cultivation for the next tier -> pay and advance one tier (guaranteed, no dice, no pill bonus, no settlement event);
+        /// - at max tier: cultivation reaches the realm threshold -> pay it and enter the next realm directly (guaranteed, no battle, no boss rewards;
+        ///   the battle and manual paths remain in TrySubBreakthrough / StartBreakthroughBattle).
+        ///
+        /// Differences from manual breakthrough (TrySubBreakthrough), do not mix them up:
+        /// - no dice roll and no foundation-pill bonus (reserved for manual breakthrough);
+        /// - does not raise SubBreakthroughFinished / BattleFinished — automatic advancement is progress, it happens silently.
+        ///
+        /// Master switch: fully disabled when GameConfig.autoSubLevelMaxOrder is 0 or less (manual flow returns).
+        /// Every cultivation growth entry (Tick / tap / offline settlement / encounter) and load initialization must call it,
+        /// keeping CanAttemptSubBreakthrough / CanChallengeBreakthrough always false for the player (no Breakthrough button in the UI).
+        /// </summary>
+        public void AutoAdvanceSubLevels()
+        {
+            if (Configs.Settings.autoSubLevelMaxOrder <= 0) return;
+
+            // Defensive cap: at most 7 realms x 12 tiers per call; a broken config (threshold 0 etc.) must not cause an infinite loop.
+            const int maxSteps = 128;
+            for (int i = 0; i < maxSteps; i++)
+            {
+                if (!Realms.IsMaxSubLevel)
+                {
+                    BigNumber cost = Realms.GetSubBreakthroughRequirement();
+                    if (cost.IsZero || !Currencies.TrySpend(CurrencyIds.Cultivation, cost)) break;
+                    Realms.AdvanceSubLevel();
+                    continue;
+                }
+
+                if (!Realms.HasNextRealm) break;
+
+                BigNumber requirement = Realms.GetBreakthroughRequirement();
+                if (requirement.IsZero || !Currencies.TrySpend(CurrencyIds.Cultivation, requirement)) break;
+
+                AdvanceRealmSilently();
+            }
+        }
+
+        /// <summary>
+        /// Automatically enter the next realm: reuses the tribulation-victory path for quest / codex registration and stat recompute,
+        /// but settles no battle, raises no BattleFinished and grants no boss rewards.
+        /// </summary>
+        void AdvanceRealmSilently()
+        {
+            string bossId = Realms.Current.bossId;
+            if (!Realms.AdvanceToNextRealm(out _)) return;
+
+            RebuildStats();
+            Unlocks.Refresh();
+            ApplyLingQiEcho();
+
+            // Entering a realm counts as a successful breakthrough: register quest / codex via the victory path (the battle itself is still a separate event).
+            Quests.Advance(QuestMetrics.Breakthrough);
+            Quests.Raise(QuestMetrics.Realm, Realms.Order);
+            Codex.ObserveCurrentRealm();
+            if (!string.IsNullOrEmpty(bossId)) Codex.ObserveBoss(bossId);
+
+            // Realm-entry opportunity (A5): force one current-pool encounter when crossing a realm, so the player immediately sees new content.
+            Encounters.OfferGuaranteed();
+        }
+
+        /// <summary>
+        /// Ling-qi echo (P0-2): on realm advancement, per-second rate x lingQiEchoMultiplier, decaying linearly back to x1 within lingQiEchoSeconds.
+        /// Triggers only on realm advancement (not tier-ups), costs no cultivation; uses the buff path and never enters the combat-power base.
+        /// </summary>
+        public void ApplyLingQiEcho()
+        {
+            double seconds = Configs.Settings.lingQiEchoSeconds;
+            double multiplier = Configs.Settings.lingQiEchoMultiplier;
+            if (seconds <= 0 || multiplier <= 1) return;
+
+            Buffs.ApplyDecaying("lingqi_echo", StatIds.CultivationPerSec, 3, multiplier, 1.0, seconds);
+            RebuildStats();
+        }
+
+        /// <summary>Artifact dropped by the last secret-realm kill (for the UI hint); null when none.</summary>
+        public ArtifactRow LastArtifactDrop { get; private set; }
+
+        /// <summary>Last dropped artifact instance (with affixes, for the T9 acquisition popup); null when none.</summary>
+        public ArtifactInstanceSave LastArtifactInstance { get; private set; }
+
+        /// <summary>Herb dropped by the last secret-realm kill (for the UI hint); HasDrop = false when none.</summary>
+        public HerbDrop LastHerbDrop { get; private set; }
+
+        /// <summary>Actual rewards from the last secret-realm kill (with door bonus, for the settlement popup).</summary>
+        public BigNumber LastSecretReward => Secrets.LastReward;
+
+        /// <summary>Challenge a secret-realm boss: door = the door chosen before the fight (P1-3). On victory, records quest progress, lights the codex, and settles artifact drops plus guaranteed herbs.</summary>
+        public BattleOutcome? ChallengeSecret(BossRow boss, SecretDoor door = SecretDoor.Normal)
+        {
+            LastArtifactDrop = null;
+            LastArtifactInstance = null;
+            LastHerbDrop = default;
+            BattleOutcome? outcome = Secrets.Challenge(boss, door);
+            if (outcome != null && outcome.Value.Victory)
+            {
+                Quests.Advance(QuestMetrics.Secret);
+                Codex.ObserveBoss(boss != null ? boss.id : outcome.Value.BossId);
+                LastArtifactDrop = RollArtifactDrop(boss, door);
+                DropHerb(boss);
+            }
+            return outcome;
+        }
+
+        /// <summary>Mystery door: 50/50 between safe and greedy at the moment of pressing (P1-3, user decision).</summary>
+        public SecretDoor RollSecretDoor()
+        {
+            double roll = RandomSource != null ? RandomSource() : 1.0;
+            return roll < 0.5 ? SecretDoor.Safe : SecretDoor.Greedy;
+        }
+
+        /// <summary>On secret-realm victory, add the guaranteed herb from the boss row to the inventory (item ID = herb ID, sharing the pill inventory).</summary>
+        void DropHerb(BossRow boss)
+        {
+            if (boss == null || string.IsNullOrEmpty(boss.herbDropId) || boss.herbDropCount <= 0) return;
+            if (!Configs.Herbs.TryGet(boss.herbDropId, out HerbRow herb)) return;
+            if (!Inventory.TryAdd(boss.herbDropId, boss.herbDropCount)) return;
+
+            LastHerbDrop = new HerbDrop(herb, boss.herbDropCount);
+        }
+
+        /// <summary>Dropped artifact of a boss (config acquireType=2 and matching dropBossId).</summary>
+        public ArtifactRow FindDropArtifact(string bossId)
+        {
+            if (string.IsNullOrEmpty(bossId)) return null;
+            foreach (ArtifactRow row in Configs.Artifacts.Rows)
+            {
+                if (row.acquireType == 2 && row.dropBossId == bossId) return row;
+            }
+            return null;
+        }
+
+        /// <summary>Tier pool of a boss's dropped artifacts (T6): all artifacts with acquireType=2 and matching dropBossId.</summary>
+        public List<ArtifactRow> GetArtifactDropPool(string bossId)
+        {
+            var pool = new List<ArtifactRow>();
+            if (string.IsNullOrEmpty(bossId)) return pool;
+            foreach (ArtifactRow row in Configs.Artifacts.Rows)
+            {
+                if (row != null && row.acquireType == 2 && row.dropBossId == bossId) pool.Add(row);
+            }
+            return pool;
+        }
+
+        /// <summary>
+        /// Unified artifact-instance grant entry (T6): add the uid to inventory + roll affixes via the T3 generator + light up the codex.
+        /// Secret-realm drops / quest / encounter rewards all go through here (the market uses MarketSystem.GrantArtifact with the same affix roll).
+        /// </summary>
+        ArtifactInstanceSave GrantArtifactInstance(string artifactId)
+        {
+            var inst = new ArtifactInstanceSave
+            {
+                uid = ArtifactInstanceSave.NextUid(Save.meta.artifactInstances),
+                id = artifactId,
+            };
+
+            if (Configs.Artifacts.TryGet(artifactId, out ArtifactRow row) && Configs.ArtifactAffixTiers != null)
+                inst.affixes.AddRange(ArtifactAffixGenerator.Generate(
+                    row.qualityTier, Configs.ArtifactAffixTiers, () => RandomSource()));
+
+            Save.meta.artifactInstances.Add(inst);
+            if (!Save.meta.seenArtifacts.Contains(artifactId)) Save.meta.seenArtifacts.Add(artifactId);
+            Codex.ObserveArtifact(artifactId);
+            return inst;
+        }
+
+        /// <summary>Collected (dropped) artifacts.</summary>
+        public bool IsArtifactCollected(string artifactId)
+            => Save.meta.seenArtifacts != null && Save.meta.seenArtifacts.Contains(artifactId);
+
+        // ---------------- Artifact equip slots (T9: three equipped slots, equip / unequip) ----------------
+
+        /// <summary>Look up an inventory instance by uid (for UI details; null when absent).</summary>
+        public ArtifactInstanceSave GetArtifactInstance(long uid) => FindArtifactInstance(uid);
+
+        /// <summary>Inventory instance snapshot (acquisition order; the UI grid walks it directly; returns references, read-only).</summary>
+        public List<ArtifactInstanceSave> GetArtifactInventory()
+        {
+            var list = new List<ArtifactInstanceSave>();
+            if (Save.meta.artifactInstances == null) return list;
+            foreach (ArtifactInstanceSave inst in Save.meta.artifactInstances)
+            {
+                if (inst != null && !string.IsNullOrEmpty(inst.id)) list.Add(inst);
+            }
+            return list;
+        }
+
+        /// <summary>Equip slot holding this instance (0~2); -1 when not equipped.</summary>
+        public int GetArtifactEquipSlot(long uid)
+        {
+            if (Save.run.equippedArtifactIds == null) return -1;
+            string text = uid.ToString();
+            for (int i = 0; i < Save.run.equippedArtifactIds.Count; i++)
+            {
+                if (Save.run.equippedArtifactIds[i] == text) return i;
+            }
+            return -1;
+        }
+
+        public bool IsArtifactEquipped(long uid) => GetArtifactEquipSlot(uid) >= 0;
+
+        /// <summary>Instance in a given equip slot; null for an empty slot or a stale reference.</summary>
+        public ArtifactInstanceSave GetEquippedArtifact(int slot)
+        {
+            if (Save.run.equippedArtifactIds == null) return null;
+            if (slot < 0 || slot >= Save.run.equippedArtifactIds.Count) return null;
+            string text = Save.run.equippedArtifactIds[slot];
+            if (string.IsNullOrEmpty(text) || !long.TryParse(text, out long uid)) return null;
+            return FindArtifactInstance(uid);
+        }
+
+        /// <summary>Index of the first empty equip slot; -1 when all three are full.</summary>
+        public int GetFirstEmptyArtifactSlot()
+        {
+            Save.EnsureArtifactSlots();
+            for (int i = 0; i < Save.run.equippedArtifactIds.Count; i++)
+            {
+                if (string.IsNullOrEmpty(Save.run.equippedArtifactIds[i])) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// Equip an inventory instance into the given slot. Fails on an out-of-range slot or a missing instance; if the same instance sits in another slot it is moved out first (one instance per slot);
+        /// the previous occupant returns to inventory (never destroyed). Recomputes stats on success so the equip takes effect immediately.
+        /// </summary>
+        public bool TryEquipArtifact(long uid, int slot)
+        {
+            if (slot < 0 || slot >= ArtifactInstanceSave.EquippedSlotCount) return false;
+
+            ArtifactInstanceSave inst = FindArtifactInstance(uid);
+            if (inst == null || string.IsNullOrEmpty(inst.id)) return false;
+
+            Save.EnsureArtifactSlots();
+
+            int current = GetArtifactEquipSlot(uid);
+            if (current >= 0 && current != slot) Save.run.equippedArtifactIds[current] = string.Empty;
+
+            Save.run.equippedArtifactIds[slot] = uid.ToString();
+            RebuildStats();
+            return true;
+        }
+
+        /// <summary>Unequip a slot; false for an empty slot or an out-of-range index.</summary>
+        public bool TryUnequipArtifact(int slot)
+        {
+            if (slot < 0 || slot >= ArtifactInstanceSave.EquippedSlotCount) return false;
+
+            Save.EnsureArtifactSlots();
+            if (string.IsNullOrEmpty(Save.run.equippedArtifactIds[slot])) return false;
+
+            Save.run.equippedArtifactIds[slot] = string.Empty;
+            RebuildStats();
+            return true;
+        }
+
+        // ---------------- Artifact fuse / salvage (T5, design §4 / §9-6 / §9-7) ----------------
+
+        /// <summary>Salvage rule by tier (spirit-stone yield); null when the table entry is missing.</summary>
+        DecomposeRuleRow FindDecomposeRule(int qualityTier)
+        {
+            if (Configs.ArtifactDecomposeRules == null) return null;
+            foreach (DecomposeRuleRow row in Configs.ArtifactDecomposeRules.Rows)
+            {
+                if (row != null && row.tier == qualityTier) return row;
+            }
+            return null;
+        }
+
+        /// <summary>Find an inventory instance by uid (meta layer).</summary>
+        ArtifactInstanceSave FindArtifactInstance(long uid)
+        {
+            if (Save.meta.artifactInstances == null) return null;
+            foreach (ArtifactInstanceSave inst in Save.meta.artifactInstances)
+            {
+                if (inst != null && inst.uid == uid) return inst;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Fuse (design §4): the material artifact's affixes move one by one into empty affix slots of the main artifact, keeping tier and value;
+        /// an affix whose statId already exists on the main artifact cannot move (it is lost with the material); the material is consumed entirely.
+        /// Fusion costs no currency. Fails with no change when main == material or when all affix slots are full.
+        /// </summary>
+        public bool TryFuseArtifact(long mainUid, long materialUid)
+        {
+            if (mainUid == materialUid) return false;
+
+            ArtifactInstanceSave main = FindArtifactInstance(mainUid);
+            ArtifactInstanceSave material = FindArtifactInstance(materialUid);
+            if (main == null || material == null) return false;
+            if (IsArtifactEquipped(materialUid)) return false; // 上阵件不作素材（消耗会顺带清空装备位）
+            if (string.IsNullOrEmpty(main.id) || !Configs.Artifacts.TryGet(main.id, out ArtifactRow mainRow)) return false;
+
+            int slots = ArtifactAffixGenerator.SlotCount(mainRow.qualityTier);
+            int used = main.affixes != null ? main.affixes.Count : 0;
+            if (used >= slots) return false; // 词条槽已满
+
+            int free = slots - used;
+            if (material.affixes != null)
+            {
+                foreach (ArtifactAffixSave affix in material.affixes)
+                {
+                    if (affix == null || string.IsNullOrEmpty(affix.statId) || free <= 0) continue;
+
+                    bool duplicated = false;
+                    foreach (ArtifactAffixSave existing in main.affixes)
+                    {
+                        if (existing != null && existing.statId == affix.statId) { duplicated = true; break; }
+                    }
+                    if (duplicated) continue; // 同词条不叠加：随素材一起消失
+
+                    main.affixes.Add(new ArtifactAffixSave { statId = affix.statId, tier = affix.tier });
+                    free--;
+                }
+            }
+
+            ConsumeArtifactInstance(materialUid);
+            RebuildStats();
+            return true;
+        }
+
+        /// <summary>
+        /// Salvage (design §9-6): unequipped inventory artifacts convert to spirit stones by tier; the instance and all its affixes are consumed.
+        /// Equipped artifacts cannot be salvaged (unequip first).
+        /// </summary>
+        public bool TryDecomposeArtifact(long uid)
+        {
+            ArtifactInstanceSave inst = FindArtifactInstance(uid);
+            if (inst == null || string.IsNullOrEmpty(inst.id) || !Configs.Artifacts.TryGet(inst.id, out ArtifactRow row)) return false;
+            if (Save.run.equippedArtifactIds != null && Save.run.equippedArtifactIds.Contains(uid.ToString())) return false;
+
+            DecomposeRuleRow rule = FindDecomposeRule(row.qualityTier);
+            if (rule != null && rule.decomposeStone > 0)
+                Currencies.Add(CurrencyIds.SpiritStone, new BigNumber(rule.decomposeStone));
+
+            ConsumeArtifactInstance(uid);
+            RebuildStats();
+            return true;
+        }
+
+        /// <summary>Remove an instance and clear any equip slot pointing to it (defensive: fuse materials / salvage targets should not be equipped).</summary>
+        void ConsumeArtifactInstance(long uid)
+        {
+            if (Save.meta.artifactInstances != null)
+            {
+                for (int i = Save.meta.artifactInstances.Count - 1; i >= 0; i--)
+                {
+                    ArtifactInstanceSave inst = Save.meta.artifactInstances[i];
+                    if (inst != null && inst.uid == uid)
+                    {
+                        Save.meta.artifactInstances.RemoveAt(i);
+                        break;
+                    }
+                }
+            }
+
+            if (Save.run.equippedArtifactIds != null)
+            {
+                for (int i = 0; i < Save.run.equippedArtifactIds.Count; i++)
+                {
+                    if (Save.run.equippedArtifactIds[i] == uid.ToString())
+                        Save.run.equippedArtifactIds[i] = string.Empty;
+                }
+            }
+        }
+
+        /// <summary>Consecutive no-drop kills on a boss (pity progress).</summary>
+        public int GetArtifactDropKills(string bossId)
+        {
+            if (Save.meta.artifactDropProgress == null) return 0;
+            foreach (var entry in Save.meta.artifactDropProgress)
+            {
+                if (entry != null && entry.id == bossId) return entry.value;
+            }
+            return 0;
+        }
+
+        /// <summary>Drop chance of the next kill: base 10% + 10% per attempt, capped at 100%.</summary>
+        public double GetArtifactDropChance(string bossId)
+        {
+            ArtifactRow row = FindDropArtifact(bossId);
+            if (row == null) return 0;
+            double chance = row.dropBaseChance + row.dropChanceStep * GetArtifactDropKills(bossId);
+            return System.Math.Min(1.0, System.Math.Max(0.0, chance));
+        }
+
+        void SetArtifactDropKills(string bossId, int value)
+        {
+            if (Save.meta.artifactDropProgress == null)
+                Save.meta.artifactDropProgress = new List<CounterEntry>();
+
+            foreach (var entry in Save.meta.artifactDropProgress)
+            {
+                if (entry != null && entry.id == bossId)
+                {
+                    entry.value = value;
+                    return;
+                }
+            }
+
+            Save.meta.artifactDropProgress.Add(new CounterEntry { id = bossId, value = value });
+        }
+
+        /// <summary>Drop roll after one kill (T6): pick one instance (with affixes) from the boss's tier pool;
+        /// duplicates still drop (kept as fuse material); a miss increments progress (+2 with the greedy door).</summary>
+        ArtifactRow RollArtifactDrop(BossRow boss, SecretDoor door = SecretDoor.Normal)
+        {
+            if (boss == null) return null;
+
+            List<ArtifactRow> pool = GetArtifactDropPool(boss.id);
+            if (pool.Count == 0) return null;
+
+            ArtifactRow chanceRow = pool[0];
+            int kills = GetArtifactDropKills(boss.id);
+            double chance = System.Math.Min(1.0, chanceRow.dropBaseChance + chanceRow.dropChanceStep * kills);
+
+            if (RandomSource() < chance)
+            {
+                int idx = (int)(RandomSource() * pool.Count);
+                if (idx >= pool.Count) idx = pool.Count - 1;
+                ArtifactRow picked = pool[idx];
+
+                LastArtifactInstance = GrantArtifactInstance(picked.id);
+                SetArtifactDropKills(boss.id, 0);
+                RebuildStats();
+                return picked;
+            }
+
+            int pityStep = door == SecretDoor.Greedy ? 2 : 1;
+            SetArtifactDropKills(boss.id, kills + pityStep);
+            return null;
+        }
+
+        /// <summary>Challenge the current tower floor; milestone bonuses must take effect immediately on victory.</summary>
+        public BattleOutcome? ChallengeTower()
+        {
+            BattleOutcome? outcome = Tower.Challenge();
+            if (outcome != null && outcome.Value.Victory)
+            {
+                RebuildStats();
+                // Tower floor is a peak metric: raise only, never accumulate.
+                Quests.Raise(QuestMetrics.Tower, Tower.ClearedFloor);
+            }
+            return outcome;
+        }
+
+        /// <summary>Sweep the highest cleared tower floor.</summary>
+        public BigNumber SweepTower() => Tower.Sweep();
+
+        /// <summary>
+        /// Auto-cultivate switch (design 9). When off, idle play no longer gains cultivation, but manual taps still work;
+        /// offline settlement always assumes auto and ignores this switch.
+        /// </summary>
+        public bool AutoCultivate { get; set; } = true;
+
+        /// <summary>Advance one fixed step (called by the ticker).</summary>
+        public void Tick(double deltaSeconds)
+        {
+            if (AutoCultivate) Cultivation.Tick(deltaSeconds);
+
+            // Recompute stats when a pill expires, otherwise the bonus would stay attached forever.
+            if (Buffs.Tick(deltaSeconds)) RebuildStats();
+
+            // The ad boost crosses its deadline in real time: recompute stats at that moment (the only online recompute needed).
+            bool adBonusActive = AdBonusActive;
+            if (adBonusActive != _adBonusWasActive)
+            {
+                _adBonusWasActive = adBonusActive;
+                RebuildStats();
+            }
+
+            // Record the run's peak cultivation: ascension rewards use the peak, so resetting on breakthrough never loses value.
+            BigNumber cultivation = Currencies.Get(CurrencyIds.Cultivation);
+            if (cultivation > _peakCultivation) _peakCultivation = cultivation;
+
+            // Auto-advance a tier when enough cultivation is accumulated; at max tier with the realm threshold met, enter the next realm directly.
+            // (Record the peak before advancing so the cost does not reduce it.)
+            AutoAdvanceSubLevels();
+
+            // Production changes may unlock new features (currently realm-based; kept for a future cultivation-threshold unlock).
+            Unlocks.Refresh();
+
+            // Encounter: throw one at random when due (EncounterOffered is published by the system itself).
+            Encounters.Tick(deltaSeconds);
+        }
+
+        /// <summary>
+        /// Offline settlement: catch up on gains since the last save.
+        /// Pills are excluded for the whole window (2026-12-01 rule); the ad boost is UTC-ticks absolute-time state,
+        /// which expires naturally inside the offline window -> OfflineCalculator integrates in segments before / after the cutoff.
+        /// </summary>
+        public OfflineResult ApplyOffline(long lastSavedUnixSeconds, long nowUnixSeconds)
+        {
+            double capSeconds = Configs.Settings.offlineCapHours * 3600.0;
+
+            // First take the base rate (no pills, no ad), then the boosted rate (no pills, ad active), finally restore normal stats.
+            RebuildStats(includePillBuffs: false, includeAdBonus: false);
+            BigNumber cultivationBaseRate = Stats.CultivationPerSec;
+            BigNumber stoneBaseRate = Stats.SpiritStonePerSec;
+
+            RebuildStats(includePillBuffs: false, includeAdBonus: true);
+            BigNumber cultivationAdRate = Stats.CultivationPerSec;
+            BigNumber stoneAdRate = Stats.SpiritStonePerSec;
+
+            RebuildStats();
+
+            // Ad-boost cutoff as Unix seconds (0 = old save / no boost); when it does not overlap the offline window, fall back to the full base rate.
+            double adBonusEndUnix = (Save.run.adBonusUntilUtcTicks - UnixEpochTicks) / (double)TimeSpan.TicksPerSecond;
+            bool adBonusOverlaps = Save.run.adBonusUntilUtcTicks > 0 && adBonusEndUnix > lastSavedUnixSeconds;
+
+            BigNumber CultivationRateAt(double elapsed) =>
+                adBonusOverlaps && lastSavedUnixSeconds + elapsed < adBonusEndUnix ? cultivationAdRate : cultivationBaseRate;
+
+            BigNumber StoneRateAt(double elapsed) =>
+                adBonusOverlaps && lastSavedUnixSeconds + elapsed < adBonusEndUnix ? stoneAdRate : stoneBaseRate;
+
+            OfflineResult result = OfflineCalculator.Calculate(
+                lastSavedUnixSeconds, nowUnixSeconds, capSeconds, CultivationRateAt);
+
+            BigNumber cultivationGain = result.Gain.Rounded();
+            if (!cultivationGain.IsZero) Currencies.Add(CurrencyIds.Cultivation, cultivationGain);
+
+            OfflineResult stoneResult = OfflineCalculator.Calculate(
+                lastSavedUnixSeconds, nowUnixSeconds, capSeconds, StoneRateAt);
+
+            BigNumber stoneGain = stoneResult.Gain.Rounded();
+            if (!stoneGain.IsZero) Currencies.Add(CurrencyIds.SpiritStone, stoneGain);
+
+            // Write back the rounded gains: the settlement popup / offline-double ad use the same numbers actually granted.
+            result = new OfflineResult(result.RawSeconds, result.EffectiveSeconds, cultivationGain, result.WasCapped);
+            stoneResult = new OfflineResult(stoneResult.RawSeconds, stoneResult.EffectiveSeconds, stoneGain, stoneResult.WasCapped);
+
+            LastOfflineResult = result;
+            LastOfflineStoneResult = stoneResult;
+
+            // A single offline period may cross several tiers / realms: consume it all here so the popup shows the final advanced state.
+            AutoAdvanceSubLevels();
+            return result;
+        }
+
+        /// <summary>
+        /// Whether tribulation is available: this realm is maxed (all tiers), cultivation meets the realm threshold, and a boss is configured.
+        /// Note: below max tier only sub-realm breakthrough is allowed, never a direct tribulation.
+        /// </summary>
+        /// <summary>Time source (replaceable in tests; used for the tribulation healing cooldown, P1-4).</summary>
+        public Func<long> TicksSource { get; set; }
+
+        long NowTicks => TicksSource != null ? TicksSource() : DateTime.UtcNow.Ticks;
+
+        /// <summary>Tribulation-failure healing cooldown in seconds (GameConfig.tribulationRecoverySeconds, default 60).</summary>
+        double TribulationRecoverySeconds
+        {
+            get
+            {
+                double seconds = Configs.Settings.tribulationRecoverySeconds;
+                return seconds > 0 ? seconds : 60;
+            }
+        }
+
+        /// <summary>Healing period after a failed tribulation: wounds unhealed, no second attempt.</summary>
+        public bool InTribulationRecovery
+            => Save.run.tribulationCooldownUntilTicks > NowTicks;
+
+        /// <summary>Remaining healing cooldown in seconds (UI display; 0 = finished).</summary>
+        public double TribulationRecoveryRemainingSeconds
+        {
+            get
+            {
+                double remaining = (Save.run.tribulationCooldownUntilTicks - NowTicks) / (double)TimeSpan.TicksPerSecond;
+                return remaining > 0 ? remaining : 0;
+            }
+        }
+
+        public bool CanChallengeBreakthrough
+        {
+            get
+            {
+                if (InTribulationRecovery) return false;
+                if (!Realms.HasNextRealm) return false;
+                if (string.IsNullOrEmpty(Realms.Current.bossId)) return false;
+                return Realms.CanAttemptTribulation(Currencies.Get(CurrencyIds.Cultivation));
+            }
+        }
+
+        /// <summary>Read the breakthrough boss for the current realm (used by the confirmation popup to show HP).</summary>
+        public bool TryGetBreakthroughBoss(out BossRow boss)
+        {
+            boss = null;
+            string bossId = Realms.Current.bossId;
+            if (string.IsNullOrEmpty(bossId)) return false;
+            return Configs.Bosses.TryGet(bossId, out boss);
+        }
+
+        /// <summary>
+        /// Start a realm tribulation: pure calculation, the outcome is decided immediately.
+        ///
+        /// Precondition: this realm must be maxed (all tiers) — the design treats tribulation as a realm gate,
+        /// and skipping tiers would break sub-realm progression, so this throws instead of returning silently.
+        ///
+        /// Rules:
+        /// - victory -> grant boss rewards, enter the next realm (tiers reset to 1), cultivation reset to 0;
+        /// - failure -> lose 30% cultivation, realm and tier unchanged (design: failure never drops a realm).
+        /// </summary>
+        public BattleOutcome StartBreakthroughBattle()
+        {
+            if (Realms.HasNextRealm && !Realms.IsMaxSubLevel)
+                throw new InvalidOperationException(
+                    $"{Realms.DisplayName} 尚未修满本境，不能突破（还差 {Realms.NextDisplayName} 这一步）");
+
+            if (!TryGetBreakthroughBoss(out BossRow boss))
+                throw new InvalidOperationException($"境界 {Realms.CurrentRealmId} 没有配置突破 Boss");
+
+            if (InTribulationRecovery)
+                throw new InvalidOperationException("疗伤中：天劫雷创未愈，稍后再战");
+
+            BattleOutcome outcome = BattleSystem.Resolve(Stats.CombatPower, boss);
+
+            if (outcome.Victory)
+            {
+                GrantReward(boss);
+                Save.run.tribulationCooldownUntilTicks = 0;
+
+                if (Realms.AdvanceToNextRealm(out _))
+                {
+                    Currencies.Set(CurrencyIds.Cultivation, BigNumber.Zero);
+                    RebuildStats();
+                    Unlocks.Refresh();
+                    ApplyLingQiEcho();
+
+                    // Quests / codex: tribulation record, new realm entry.
+                    Quests.Advance(QuestMetrics.Breakthrough);
+                    Quests.Raise(QuestMetrics.Realm, Realms.Order);
+                    Codex.ObserveBoss(boss.id);
+                    Codex.ObserveCurrentRealm();
+                }
+            }
+            else
+            {
+                BigNumber current = Currencies.Get(CurrencyIds.Cultivation);
+                // Lose 30%, i.e. keep 70% (easy to write as a direct x0.3; tests pin this).
+                Currencies.Set(CurrencyIds.Cultivation, current * (1.0 - BreakthroughFailurePenalty));
+
+                // Tribulation rite (P1-4): healing cooldown after failure, no second attempt during it.
+                Save.run.tribulationCooldownUntilTicks =
+                    NowTicks + (long)(TribulationRecoverySeconds * TimeSpan.TicksPerSecond);
+            }
+
+            Events.Publish(new BattleFinished(outcome));
+            return outcome;
+        }
+
+        /// <summary>Cultivation lost on failure (GameConfig.breakthroughFailurePenalty, default 0.3, i.e. keep 70%).</summary>
+        double BreakthroughFailurePenalty
+            => Configs.Settings.breakthroughFailurePenalty > 0 ? Configs.Settings.breakthroughFailurePenalty : 0.3;
+
+        // ---------------- Ascension ----------------
+
+        /// <summary>Minimum cultivation required to ascend (judged on the run peak); 0 disables ascension.</summary>
+        public BigNumber AscensionRequirement => new BigNumber(Configs.Settings.ascensionRequirement);
+
+        public bool CanAscend
+            => !AscensionRequirement.IsZero && IsRealmReadyForAscension && _peakCultivation >= AscensionRequirement;
+
+        /// <summary>
+        /// Realm condition for ascension (design: must reach Spirit Transformation perfection).
+        /// - when ascensionMinRealmOrder is configured, that realm must be reached first;
+        /// - and the current realm must be maxed (all tiers; the top realm is exempt because it has no next tier).
+        /// </summary>
+        public bool IsRealmReadyForAscension
+        {
+            get
+            {
+                int minOrder = Configs.Settings.ascensionMinRealmOrder;
+                if (minOrder > 0 && Realms.Order < minOrder) return false;
+                return Realms.IsRealmComplete;
+            }
+        }
+
+        /// <summary>Human-readable reason when ascension conditions are unmet (used directly by the ascension stage / popup).</summary>
+        public string GetAscensionHint()
+        {
+            if (AscensionRequirement.IsZero) return "本版本未开放飞升";
+
+            int minOrder = Configs.Settings.ascensionMinRealmOrder;
+            if (minOrder > 0 && Realms.Order < minOrder)
+            {
+                return "需达到第 " + minOrder + " 大境界（当前 " + Realms.DisplayName + "）";
+            }
+
+            if (!Realms.IsRealmComplete)
+                return "需修满本境界（当前 " + Realms.DisplayName + "）";
+
+            if (_peakCultivation < AscensionRequirement)
+                return "本轮最高修为不足（需 " + NumberFormatter.Format(AscensionRequirement, 1) + "）";
+
+            return "可以飞升";
+        }
+
+        /// <summary>
+        /// Talent-point reward = floor(peak cultivation / ascensionPeakPerPoint): by default 1e9 = 20 points, 1e8 = 2 points.
+        /// Linear rather than sqrt, so peak cultivation maps directly to reward and tiers are easy to tune per stage.
+        /// </summary>
+        public BigNumber ComputeAscensionReward()
+        {
+            if (_peakCultivation.IsZero) return BigNumber.Zero;
+
+            double points = (_peakCultivation / AscensionPeakPerPoint).ToDouble();
+            if (double.IsNaN(points) || double.IsInfinity(points)) points = 1e12;
+
+            return new BigNumber(System.Math.Floor(points));
+        }
+
+        /// <summary>Peak cultivation per talent point (GameConfig.ascensionPeakPerPoint, default 5e7).</summary>
+        double AscensionPeakPerPoint
+            => Configs.Settings.ascensionPeakPerPoint > 0 ? Configs.Settings.ascensionPeakPerPoint : 5e7;
+
+        /// <summary>Fraction of spirit stones kept after ascension (GameConfig.ascensionKeptStoneRatio, default 0.1).</summary>
+        double AscensionKeptStoneRatio
+            => Configs.Settings.ascensionKeptStoneRatio > 0 ? Configs.Settings.ascensionKeptStoneRatio : 0.1;
+
+        /// <summary>
+        /// Perform ascension:
+        /// - keep: talents, ascension count, 10% of spirit stones;
+        /// - reset: realm back to the start, cultivation to 0, skill / artifact / building levels to 0 (artifacts return to base form);
+        ///   quests (daily + achievement), encounters, secret realm and tower progress are all cleared.
+        /// </summary>
+        public AscensionResult Ascend()
+        {
+            if (!CanAscend) throw new InvalidOperationException("尚未达到飞升条件");
+
+            BigNumber reward = ComputeAscensionReward();
+            BigNumber keptStone = Currencies.Get(CurrencyIds.SpiritStone) * AscensionKeptStoneRatio;
+
+            int ascensionCount = Save.meta.ascensionCount + 1;
+            Save.meta.ascensionCount = ascensionCount;
+
+            Currencies.Add(CurrencyIds.TalentPoints, reward);
+
+            // Reset this run's data.
+            foreach (string id in new List<string>(Upgrades.AllIds)) Upgrades.SetLevel(id, 0);
+            Realms.ResetToFirstRealm();
+            Currencies.Set(CurrencyIds.Cultivation, BigNumber.Zero);
+            Currencies.Set(CurrencyIds.SpiritStone, keptStone);
+            _peakCultivation = BigNumber.Zero;
+
+            Unlocks.Reset();
+            Inventory.Clear();
+            SkillLoadout.ResetForAscension();
+
+            // Ascension keeps artifact instances and affixes (meta layer, decided 2026-12-04); the three equip slots return to empty.
+            Save.EnsureArtifactSlots();
+            for (int i = 0; i < Save.run.equippedArtifactIds.Count; i++)
+                Save.run.equippedArtifactIds[i] = string.Empty;
+
+            Save.run.pillCooldowns.Clear();
+            Secrets.ResetForAscension(DateTime.UtcNow.Ticks);
+            Tower.ResetForAscension();
+            Encounters.ResetForAscension();
+            Quests.ResetForAscension();
+            Market.ResetForAscension();
+            Save.EnsureMarketState();
+            Save.run.tapCounter = 0;
+            Save.run.subFailStreak = 0;
+            RebuildStats();
+            Unlocks.Refresh();
+
+            // Quest counters are cleared; peak metrics kept across ascension (ascension count / current realm) are re-registered here.
+            Quests.Raise(QuestMetrics.Ascend, ascensionCount);
+            Quests.Raise(QuestMetrics.Realm, Realms.Order);
+
+            var result = new AscensionResult(reward, ascensionCount, keptStone);
+            Events.Publish(new AscensionCompleted(result));
+            return result;
+        }
+
+        /// <summary>
+        /// Whether an upgrade entry has reached its unlock realm (skill / cave / artifact each have their own unlockRealm).
+        /// Display lists, simulator purchases and one-click upgrade all go through here, avoiding repeated config parsing.
+        /// </summary>
+        public bool IsUpgradeUnlocked(string upgradeId)
+        {
+            string requiredRealm = null;
+
+            if (Configs.Skills.TryGet(upgradeId, out var skill)) requiredRealm = skill.unlockRealm;
+            else if (Configs.Buildings.TryGet(upgradeId, out var building)) requiredRealm = building.unlockRealm;
+            else if (Configs.Artifacts.TryGet(upgradeId, out var artifact))
+            {
+                if (artifact.acquireType == 2) return false;
+                requiredRealm = artifact.unlockRealm;
+            }
+
+            if (string.IsNullOrEmpty(requiredRealm)) return true;
+            if (!Configs.Realms.TryGet(requiredRealm, out var realm)) return true;
+            return Realms.Order >= realm.order;
+        }
+
+        void GrantReward(BossRow boss)        {
+            if (string.IsNullOrEmpty(boss.rewardId) || boss.rewardCount <= 0) return;
+            Currencies.Add(boss.rewardId, new BigNumber(boss.rewardCount).Rounded());
+        }
+
+        /// <summary>Write current state back into the save object (SaveManager persists it).</summary>
+        public GameSaveData ExportSave()
+        {
+            Save.run.realmId = Realms.CurrentRealmId;
+            Save.run.cultivation = BigNumberSave.From(Currencies.Get(CurrencyIds.Cultivation));
+            Save.run.spiritStone = BigNumberSave.From(Currencies.Get(CurrencyIds.SpiritStone));
+
+            Save.run.upgrades.Clear();
+            foreach (string id in Upgrades.AllIds)
+            {
+                int level = Upgrades.GetLevel(id);
+                if (level <= 0) continue;
+                Save.run.upgrades.Add(new UpgradeLevel { id = id, level = level });
+            }
+
+            // Inventory / tower floor / secret-realm runs all live on RunData and are written back directly.
+            Inventory.ExportToSave();
+
+            Save.run.peakCultivation = BigNumberSave.From(_peakCultivation);
+
+            // Permanent layer (not cleared by ascension).
+            Save.meta.talentPoints = BigNumberSave.From(Currencies.Get(CurrencyIds.TalentPoints));
+            Save.meta.talents.Clear();
+            foreach (string id in Talents.AllIds)
+            {
+                int level = Talents.GetLevel(id);
+                if (level <= 0) continue;
+                Save.meta.talents.Add(new UpgradeLevel { id = id, level = level });
+            }
+
+            return Save;
+        }
+    }
+}

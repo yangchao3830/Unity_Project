@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/DesignSystem.uss?fileID=7433441132597879392&amp;guid=126b9a9aad097104296dce8c018a981d&amp;type=3" />
+
+    <!-- 升级卡片模板：运行时按配置克隆，每行只填充文字。
+         在 UI Builder 里打开这个文件即可所见即所得地调排版。 -->
+    <ui:VisualElement name="row-root" class="upgrade-row">
+
+        <ui:VisualElement name="row-title-line" class="row-title-line">
+            <ui:Label name="row-name" text="聚灵阵" class="upgrade-name" />
+            <ui:Label name="row-level" text="Lv.12" class="upgrade-level" />
+        </ui:VisualElement>
+
+        <ui:Label name="row-desc" text="修为产出 每级 +10%" class="upgrade-desc" />
+
+        <ui:VisualElement name="row-action-line" class="row-action-line">
+            <ui:Label name="row-cost" text="升级需 ◆500" class="upgrade-cost" />
+            <ui:Button name="row-button" text="升级" class="upgrade-button" />
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

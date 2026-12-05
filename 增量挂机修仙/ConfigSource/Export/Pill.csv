@@ -1,0 +1,8 @@
+id,name,desc,cost,effectStatId,effectValue,effectKind,durationSeconds,maxCarry,useKind,herbId,herbCount,costTimeSeconds,cooldownSeconds
+pill_juqi,聚气丹,修为产出 +10% / 60秒,80,CultivationPerSec,0.1,2,60,20,1,herb_juqi,2,120,90
+pill_jizhu,气血丹,修为产出 +20% / 60秒,300,CultivationPerSec,0.2,2,60,10,1,herb_xueshen,2,0,90
+pill_hujie,赤焰丹,战力 +30% / 30秒,500,CombatPower,0.3,2,30,5,1,herb_chiyanhua,2,0,0
+pill_xuanbing,玄冰丹,灵石产出 +40% / 60秒,1500,SpiritStonePerSec,0.4,2,60,20,1,herb_xuanbingzhi,2,0,90
+pill_youming,幽冥丹,修为产出 +50% / 60秒,8000,CultivationPerSec,0.5,2,60,20,1,herb_youminglian,2,0,90
+pill_liekong,裂空丹,战力 +60% / 30秒,40000,CombatPower,0.6,2,30,10,1,herb_liekongguo,2,0,0
+pill_hundun,混沌丹,修为产出 +70% / 60秒,200000,CultivationPerSec,0.7,2,60,5,1,herb_hundunlinggen,2,0,90

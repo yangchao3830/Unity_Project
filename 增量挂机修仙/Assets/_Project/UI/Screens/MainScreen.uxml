@@ -1,0 +1,137 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/_Project/UI/Styles/DesignSystem.uss?fileID=7433441132597879392&amp;guid=126b9a9aad097104296dce8c018a981d&amp;type=3#DesignSystem" />
+    <ui:VisualElement name="app-root" class="app-root">
+        <!-- 舞台容器：场景四层统一按 1080x1920 设计坐标排版，MeditationStageFitter 按面板实际
+             尺寸做 cover 等比缩放（居中裁边）——真机窄长屏不再右移/错位/底部露黑 -->
+        <ui:VisualElement name="meditation-stage" class="meditation-stage" picking-mode="Ignore">
+            <!-- 背景层：洞府打坐插画 + 压暗层（都设置 picking-mode=Ignore，不挡点击） -->
+            <ui:VisualElement name="app-bg" class="app-bg" picking-mode="Ignore" />
+            <!-- 打坐光环：外层容器贴地压扁（scaleY），内层圆形符文环自转＝地面法阵旋转效果（Ignore 不挡打坐点击） -->
+            <ui:VisualElement name="meditation-vfx" class="meditation-vfx" picking-mode="Ignore">
+                <ui:VisualElement name="meditation-ring-spin" class="meditation-ring-spin" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <!-- 修为金尘粒子层：插在光环与人物之间（人物身后渲染，永不遮挡人物），MeditationMoteVfx 驱动 -->
+            <ui:VisualElement name="meditation-motes" class="meditation-motes" picking-mode="Ignore" />
+            <!-- 打坐人物层：从背景拆出的透明人物立绘，盖在光环与金尘之上不被特效遮挡 -->
+            <ui:VisualElement name="meditation-figure" class="meditation-figure" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="app-scrim" class="app-scrim" picking-mode="Ignore" />
+        <ui:VisualElement name="screen" class="screen">
+            <ui:VisualElement name="top-bar" class="top-bar">
+                <ui:Button name="realm-button" text="炼气" class="realm-title" />
+                <ui:VisualElement name="progress-wrap" class="progress-wrap">
+                    <ui:VisualElement name="progress-track" class="progress-track">
+                        <!-- 进度文字放进填充条内：跟随黄色段水平居中（文字超宽时向两侧溢出，凹槽 overflow 裁边） -->
+                        <ui:VisualElement name="progress-fill" class="progress-fill">
+                            <ui:Label name="progress-text" text="0 / 100" class="progress-text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Button name="breakthrough-button" text="突破" class="breakthrough-chip" />
+                <ui:Button name="settings-button" text="设置" class="icon-button" />
+            </ui:VisualElement>
+            <!-- 顶部信息区：修为 / 战力 / 灵石 三枚等宽等高徽章，图标金环底座 + 标题 + 风格化数值 -->
+            <ui:VisualElement name="stats-strip" class="stats-strip">
+                <ui:VisualElement name="badge-cultivation" class="stat-badge">
+                    <ui:VisualElement class="stat-icon stat-icon-cultivation" />
+                    <ui:VisualElement class="stat-text">
+                        <ui:VisualElement class="stat-title-row">
+                            <ui:Label text="修为" class="stat-title" />
+                            <ui:Label name="per-sec-label" text="+1/秒" class="stat-rate" />
+                        </ui:VisualElement>
+                        <ui:Label name="cultivation-label" text="0" class="stat-value stat-value-cultivation" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="stat-badge">
+                    <ui:VisualElement class="stat-icon stat-icon-power" />
+                    <ui:VisualElement class="stat-text">
+                        <ui:VisualElement class="stat-title-row">
+                            <ui:Label text="战力" class="stat-title" />
+                        </ui:VisualElement>
+                        <ui:Label name="power-label" text="0" class="stat-value stat-value-power" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="badge-stone" class="stat-badge">
+                    <ui:VisualElement class="stat-icon stat-icon-stone" />
+                    <ui:VisualElement class="stat-text">
+                        <ui:VisualElement class="stat-title-row">
+                            <ui:Label text="灵石" class="stat-title" />
+                            <ui:Label name="stone-rate-label" text="+0/秒" class="stat-rate" />
+                        </ui:VisualElement>
+                        <ui:Label name="stone-button" text="0" class="stat-value stat-value-stone" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <!-- 广告加成：看完激励视频，自动增长/点击获取/点击暴击 +30% 持续 30 分钟（重复观看累计时长） -->
+            <ui:Button name="ad-test-button" text="看广告加成" class="ad-test-button" />
+            <ui:VisualElement name="center-area" class="center-area">
+                <ui:VisualElement name="side-left" class="side-column">
+                    <ui:VisualElement class="nav-slot">
+                        <ui:Button name="nav-quest" text="任务" class="side-button" />
+                        <ui:Label name="dot-quest" text="" class="red-dot" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="nav-slot">
+                        <ui:Button name="nav-encounter" text="奇遇" class="side-button" />
+                        <ui:Label name="dot-encounter" text="" class="red-dot" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="center-core" class="center-core">
+                    <!-- 隐形点击区：铺满整个中央区，点人物/背景任意位置都算打坐 -->
+                    <ui:Button name="tap-button" text="" class="tap-zone" />
+                    <!-- 点击反馈：头顶上方三列平齐（左·修为黄 / 中·连击 / 右·灵石蓝），Ignore 不拦点击区 -->
+                    <ui:VisualElement name="tap-feedback" class="tap-feedback" picking-mode="Ignore">
+                        <ui:Label name="tap-gain-label" text="" class="tap-gain" picking-mode="Ignore" />
+                        <ui:Label name="combo-label" text="" class="combo-label" picking-mode="Ignore" />
+                        <ui:Label name="tap-stone-label" text="" class="tap-stone" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <!-- 以挂机为主：自动打坐常开，开关按钮隐藏不关 -->
+                    <ui:Button name="auto-button" text="" class="auto-status" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="side-right" class="side-column">
+                    <ui:VisualElement class="nav-slot">
+                        <ui:Button name="nav-secret" text="秘境" class="side-button" />
+                        <ui:Label name="dot-secret" text="" class="red-dot" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="nav-slot">
+                        <ui:Button name="nav-tower" text="镇妖塔" class="side-button" />
+                        <ui:Label name="dot-tower" text="" class="red-dot" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <!-- 底栏移到 overlay 之后：绘制顺序高于面板/遮罩，底部弹出菜单时按钮始终可见可点 -->
+            <ui:VisualElement name="overlay-container" picking-mode="Ignore" class="overlay-container" />
+            <ui:VisualElement name="bottom-bar" class="bottom-grid">
+                <ui:VisualElement class="grid-slot">
+                    <ui:Button name="nav-skill" text="功法" class="grid-button" />
+                </ui:VisualElement>
+                <ui:VisualElement class="grid-slot">
+                    <ui:Button name="nav-pill" text="丹药" class="grid-button" />
+                </ui:VisualElement>
+                <ui:VisualElement class="grid-slot">
+                    <ui:Button name="nav-shop" text="坊市" class="grid-button" />
+                </ui:VisualElement>
+                <ui:VisualElement class="grid-slot">
+                    <ui:Button name="nav-cave" text="洞府" class="grid-button" />
+                </ui:VisualElement>
+                <ui:VisualElement class="grid-slot">
+                    <ui:Button name="nav-artifact" text="法宝" class="grid-button" />
+                </ui:VisualElement>
+                <ui:VisualElement class="grid-slot">
+                    <ui:Button name="nav-ascension" text="飞升" class="grid-button" />
+                    <ui:Label name="dot-ascension" text="" class="red-dot" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="guide-layer" picking-mode="Ignore" class="guide-layer">
+                <ui:VisualElement name="guide-ring" picking-mode="Ignore" class="guide-ring" />
+                <ui:VisualElement name="guide-bubble" class="guide-bubble">
+                    <ui:Label name="guide-title" text="新手引导" class="guide-title" />
+                    <ui:Label name="guide-text" text="" class="guide-text" />
+                    <ui:VisualElement name="guide-buttons" class="guide-buttons">
+                        <ui:Button name="guide-skip" text="跳过" class="dialog-secondary" />
+                        <ui:Button name="guide-next" text="下一步" class="dialog-primary" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddd62d38188b59646b48ff995dfec3ef, type: 3}
+  m_Name: ConfigManifest
+  m_EditorClassIdentifier: 
+  realm: {fileID: 4900000, guid: 4e2e99237a05bbd42a02af3fab5cdc25, type: 3}
+  skill: {fileID: 4900000, guid: b2fee537b11c2b44d8d34fdcc199dfc9, type: 3}
+  artifact: {fileID: 4900000, guid: e064650ff2a9b3548917f9d0cdea9e0a, type: 3}
+  boss: {fileID: 4900000, guid: af5e415c2c8bd1b45accf4287c8637c6, type: 3}
+  building: {fileID: 4900000, guid: d5459d6116e84544fbc9b9de7f7b8165, type: 3}
+  gameConfig: {fileID: 4900000, guid: 74b292a2f23b1bc429e748b80ad07944, type: 3}
+  talent: {fileID: 4900000, guid: ec061fa98ecdf7c47ac870fcc9b7e549, type: 3}
+  pill: {fileID: 4900000, guid: 6795e228cc788dc4e82f825ce269977c, type: 3}
+  shopItem: {fileID: 4900000, guid: 98cbc0daf5439d44ab932a69d89c8d47, type: 3}
+  tower: {fileID: 4900000, guid: 6ed5ff7f63aecca40bcc5a17bb0af0a7, type: 3}
+  quest: {fileID: 4900000, guid: 281bf9c00f32087438bade94fa080fae, type: 3}
+  encounter: {fileID: 4900000, guid: 4ce43e3b92600b64ea0294aedd6b1b4b, type: 3}
+  encounterOption: {fileID: 4900000, guid: cd7edcb010d833d4dbc9dcf8cc291858, type: 3}
+  herb: {fileID: 4900000, guid: f45867b471b1cc041b43a54c607f9eb7, type: 3}
+  caveExpansion: {fileID: 4900000, guid: bc26180767cd03248b9e844b798a29ec, type: 3}
+  ascensionCodex: {fileID: 4900000, guid: 19e4d090888cd5e40b4699379099027f, type: 3}
+  artifactAffixTier: {fileID: 4900000, guid: 74b1cc693fdeba044bce3fefaaf2f9c9, type: 3}
+  artifactDecomposeRule: {fileID: 4900000, guid: 835d1c1dd4c5c2c4cba3049433dc2686, type: 3}

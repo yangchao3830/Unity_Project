@@ -1,0 +1,31 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/DesignSystem.uss?fileID=7433441132597879392&amp;guid=126b9a9aad097104296dce8c018a981d&amp;type=3" />
+
+    <ui:VisualElement name="panel-root" class="overlay-panel">
+        <ui:VisualElement name="panel-header" class="panel-header">
+            <ui:Button name="panel-back" text="←" class="back-button" />
+            <ui:VisualElement name="panel-title-bar" class="panel-title-bar">
+                <ui:Label name="panel-title" text="面板" class="panel-title" />
+            </ui:VisualElement>
+            <ui:Button name="panel-close" text="关闭" class="close-button" />
+        </ui:VisualElement>
+
+        <!-- 灵石徽章行：主界面同款蓝水晶图标 + 数字；放标题匾下方，不再挤短石匾 -->
+        <ui:VisualElement name="panel-meta" class="panel-meta">
+            <ui:VisualElement name="panel-stone" class="panel-stone">
+                <ui:VisualElement class="panel-stone-icon" />
+                <ui:Label name="panel-stone-value" text="0" class="panel-stone-value" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- 长状态文案（秘境次数/奇遇冷却等）的摘要行：不放标题条里，避免挤占居中标题 -->
+        <ui:Label name="panel-summary" text="" class="panel-summary" />
+
+        <ui:ScrollView name="panel-list" class="upgrade-list" />
+
+        <!-- 可选次级操作（洞府「挖矿」等）：默认隐藏，由代码决定是否显示 -->
+        <ui:Button name="panel-secondary" text="" class="panel-primary secondary" />
+
+        <ui:Button name="panel-primary" text="一键升级" class="panel-primary" />
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,402 @@
+using System;
+using Game.Core;
+using Game.Data;
+using Game.Framework.Numbers;
+using NUnit.Framework;
+using UnityEditor;
+
+namespace Game.Framework.Tests
+{
+    /// <summary>
+    /// 坊市系统验收（Docs/09，2026-12-04）：货架生成过滤与保底槽、刷新计费与免费重置、
+    /// 摸奖双保底、单向灵石→修为的成本/冷却、成品法宝/功法购买入库存、背包上限、飞升清零。
+    /// 随机相关用例通过替换 RandomSource 或把保底计数拨到阈值边缘来固定结论。
+    /// </summary>
+    public class MarketSystemTests
+    {
+        static GameConfigs LoadConfigs()
+        {
+            var manifest = AssetDatabase.LoadAssetAtPath<ConfigManifest>("Assets/_Project/Data/Json/ConfigManifest.asset");
+            Assert.That(manifest, Is.Not.Null, "找不到 ConfigManifest，请先执行 Tools/配置/导出全部表");
+            return GameConfigs.Load(manifest);
+        }
+
+        static GameSession NewSession(GameSaveData save = null) => GameSession.Create(LoadConfigs(), save);
+
+        static SkillRow Row(GameSession session, string id)
+        {
+            Assert.That(session.Configs.Skills.TryGet(id, out var row), Is.True, $"配置缺少功法 {id}");
+            return row;
+        }
+
+        [Test]
+        public void StockGeneration_FiveSlotsPerTab_GuaranteedRealmPillAtSlot0()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000);
+
+            var pills = session.Market.GetStock(MarketSystem.TabPills);
+            Assert.That(pills.Count, Is.EqualTo(5));
+            Assert.That(pills[0].Kind, Is.EqualTo(MarketEntryKind.Pill));
+            Assert.That(pills[0].ItemId, Is.EqualTo("pill_juqi"), "炼气境主力丹药应为聚气丹");
+
+            BigNumber craft = session.Pills.GetCraftCost("pill_juqi");
+            Assert.That(pills[0].Price.ToDouble(),
+                Is.EqualTo(craft.ToDouble() * 4).Within(1e-6),
+                "保底槽必须是严格 4 倍应急价");
+
+            var artifacts = session.Market.GetStock(MarketSystem.TabArtifacts);
+            Assert.That(artifacts.Count, Is.EqualTo(5));
+            Assert.That(artifacts, Has.All.Matches<MarketSystem.StockItem>(i =>
+                i.Kind == MarketEntryKind.Artifact || i.Kind == MarketEntryKind.Empty));
+
+            var skills = session.Market.GetStock(MarketSystem.TabSkills);
+            Assert.That(skills.Count, Is.EqualTo(5));
+            Assert.That(skills, Has.All.Matches<MarketSystem.StockItem>(i =>
+                i.Kind == MarketEntryKind.Skill || i.Kind == MarketEntryKind.Empty));
+        }
+
+        [Test]
+        public void StockGeneration_SkillSlots_ExcludeOwnedSkills()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
+
+            // 买下货架上的第一件功法后重新取货架，不得再出现同一功法
+            var before = session.Market.GetStock(MarketSystem.TabSkills);
+            MarketSystem.StockItem first = before.Find(i => i.Kind == MarketEntryKind.Skill && i.CanBuy);
+            Assert.That(first, Is.Not.Null, "新会话应有未拥有功法可上架");
+
+            Assert.That(session.Market.TryBuy(MarketSystem.TabSkills, first.Slot), Is.True);
+            Assert.That(session.SkillLoadout.IsOwned(first.ItemId), Is.True, "购买后功法应入拥有集");
+
+            var after = session.Market.GetStock(MarketSystem.TabSkills);
+            Assert.That(after.Find(i => i.Kind == MarketEntryKind.Skill && i.ItemId == first.ItemId),
+                Is.Null, "已拥有功法不得再上架");
+        }
+
+        [Test]
+        public void ManualRefresh_EscalatesCost_ByStreak()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
+
+            double baseCost = session.Market.GetRefreshCost().ToDouble();
+            Assert.That(baseCost, Is.EqualTo(30).Within(1e-6), "炼气突破成本 3000 × 1% = 30");
+
+            Assert.That(session.Market.TryManualRefresh(), Is.True);
+            Assert.That(session.Market.GetRefreshCost().ToDouble(),
+                Is.EqualTo(baseCost * 1.6).Within(1e-6), "第二刷应 ×1.6");
+
+            session.Save.run.marketRefreshStreak = 20;
+            double capped = session.Market.GetRefreshCost().ToDouble();
+            Assert.That(capped, Is.EqualTo(baseCost * 8).Within(1e-3), "连刷费用封顶 ×8");
+        }
+
+        [Test]
+        public void ManualRefresh_InsufficientStones_FailsWithoutChange()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 10);
+
+            Assert.That(session.Market.TryManualRefresh(), Is.False);
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(10).Within(1e-6));
+            Assert.That(session.Market.RefreshStreak, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void FreeRefresh_AfterExpiry_Regenerates_AndResetsStreak()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
+            Assert.That(session.Market.TryManualRefresh(), Is.True);
+            Assert.That(session.Market.TryManualRefresh(), Is.True);
+            Assert.That(session.Market.RefreshStreak, Is.EqualTo(2));
+
+            session.Save.run.marketFreeRefreshUtcTicks = DateTime.UtcNow.Ticks - 1;
+            _ = session.Market.GetStock(MarketSystem.TabPills); // 到期后取货架触发免费重生成
+
+            Assert.That(session.Market.RefreshStreak, Is.EqualTo(0), "免费刷新应重置连刷计数");
+            Assert.That(session.Market.GetRefreshCost().ToDouble(), Is.EqualTo(30).Within(1e-6));
+        }
+
+        [Test]
+        public void Gacha_SpendsRealmCost()
+        {
+            var session = NewSession();
+            session.Market.RandomSource = () => 0.99; // 稳定落在大奖档（非返现），排除退款干扰
+            session.Currencies.Set(CurrencyIds.SpiritStone, 128);
+
+            MarketSystem.GachaResult result = session.Market.TryGacha();
+            Assert.That(result, Is.Not.Null);
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(0).Within(1e-6));
+
+            session.Currencies.Set(CurrencyIds.SpiritStone, 100);
+            Assert.That(session.Market.TryGacha(), Is.Null, "灵石不足时不得开抽");
+        }
+
+        [Test]
+        public void Gacha_PityRare_ForcesRarePlus_AndResetsCounter()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
+            session.Save.run.marketGachaPityRare = 9; // 下一抽必触发保底
+
+            MarketSystem.GachaResult result = session.Market.TryGacha();
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.IsRarePlus, Is.True, "第 10 抽必须出珍品以上");
+            Assert.That(session.Save.run.marketGachaPityRare, Is.EqualTo(0), "触发后保底计数清零");
+        }
+
+        [Test]
+        public void Gacha_PityArtifact_ForcesArtifactInstance()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
+            int instancesBefore = session.Save.meta.artifactInstances.Count;
+            session.Save.run.marketGachaPityArtifact = 49;
+
+            MarketSystem.GachaResult result = session.Market.TryGacha();
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.IsArtifact, Is.True, "第 50 抽必须出成品法宝");
+            Assert.That(session.Save.meta.artifactInstances.Count, Is.EqualTo(instancesBefore + 1));
+            Assert.That(session.Save.run.marketGachaPityArtifact, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Convert_Small_GrantsCultivation_AtCurrentRate()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000);
+
+            double cps = session.Stats.CultivationPerSec.ToDouble();
+            double cultivationBefore = session.Currencies.Get(CurrencyIds.Cultivation).ToDouble();
+
+            Assert.That(session.Market.TryConvert(0, out BigNumber gain), Is.True);
+            Assert.That(gain.ToDouble(), Is.EqualTo(cps * 60).Within(cps * 60 * 1e-6), "小额档 = 修为秒产 × 60");
+            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(),
+                Is.EqualTo(cultivationBefore + gain.ToDouble()).Within(1e-6));
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
+                Is.EqualTo(1000 - 30).Within(1e-6), "小额档花费 = 突破成本 3000 × 1%");
+        }
+
+        [Test]
+        public void Convert_Mid_CooldownBlocksRepeat_ButSmallStaysFree()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000000);
+
+            Assert.That(session.Market.TryConvert(1, out _), Is.True);
+            Assert.That(session.Market.TryConvert(1, out _), Is.False, "中额档 10 分钟冷却内不得重复兑换");
+            Assert.That(session.Market.TryConvert(0, out _), Is.True, "小额档无冷却，不受影响");
+
+            session.Save.run.marketConvertMidReadyUtcTicks = DateTime.UtcNow.Ticks - 1;
+            Assert.That(session.Market.TryConvert(1, out _), Is.True, "冷却过期后可再兑换");
+        }
+
+        [Test]
+        public void Convert_InsufficientStones_Fails()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 10);
+            Assert.That(session.Market.TryConvert(0, out BigNumber gain), Is.False);
+            Assert.That(gain.IsZero, Is.True);
+        }
+
+        [Test]
+        public void BuyArtifact_CreatesInstance_AndMarksSeen_AndCostsTierPrice()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000000);
+
+            var stock = session.Market.GetStock(MarketSystem.TabArtifacts);
+            MarketSystem.StockItem target = stock.Find(i => i.Kind == MarketEntryKind.Artifact);
+            Assert.That(target, Is.Not.Null, "新会话全法宝未收集，必有成品上架");
+
+            int instancesBefore = session.Save.meta.artifactInstances.Count;
+            double stonesBefore = session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble();
+
+            Assert.That(session.Market.TryBuy(MarketSystem.TabArtifacts, target.Slot), Is.True);
+            Assert.That(session.Save.meta.artifactInstances.Count, Is.EqualTo(instancesBefore + 1));
+            Assert.That(session.Save.meta.artifactInstances[instancesBefore].id, Is.EqualTo(target.ItemId));
+            Assert.That(session.Save.meta.seenArtifacts, Does.Contain(target.ItemId));
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
+                Is.EqualTo(stonesBefore - target.Price.ToDouble()).Within(1e-6));
+
+            // 已收集成品允许再次上架与购买（2026-12-05 移除法宝碎片：重复法宝是融合素材的唯一来源），
+            // 卖出只回收品级定价 30%，买→卖必亏，不存在套利空间
+            Assert.That(session.Market.GetStock(MarketSystem.TabArtifacts)
+                .Find(i => i.Kind == MarketEntryKind.Artifact && i.Slot == target.Slot), Is.Null,
+                "买空的槽位在下次刷新前保持缺货");
+        }
+
+        [Test]
+        public void ArtifactStock_FallsBackToCollected_WhenCodexComplete()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000000);
+
+            // 全图鉴收齐（此前法宝页 5 格会全部变成「暂无商品」）
+            foreach (ArtifactRow row in session.Configs.Artifacts.Rows)
+            {
+                if (!session.Save.meta.seenArtifacts.Contains(row.id)) session.Save.meta.seenArtifacts.Add(row.id);
+            }
+
+            Assert.That(session.Market.TryManualRefresh(), Is.True);
+
+            var stock = session.Market.GetStock(MarketSystem.TabArtifacts);
+            Assert.That(stock.Count, Is.EqualTo(5));
+            Assert.That(stock, Has.All.Matches<MarketSystem.StockItem>(i => i.Kind == MarketEntryKind.Artifact),
+                "全收集后货架仍须上架成品，不得留空");
+            Assert.That(stock, Has.All.Matches<MarketSystem.StockItem>(i => i.CanBuy),
+                "已收集成品同样可购买（生成重复实例）");
+
+            MarketSystem.StockItem target = stock[0];
+            int before = session.Save.meta.artifactInstances.Count;
+            Assert.That(session.Market.TryBuy(MarketSystem.TabArtifacts, target.Slot), Is.True);
+            Assert.That(session.Save.meta.artifactInstances.Count, Is.EqualTo(before + 1));
+            Assert.That(session.Save.meta.artifactInstances[before].id, Is.EqualTo(target.ItemId));
+        }
+
+        [Test]
+        public void LegacyEmptyArtifactShelf_IsHealedOnLoad()
+        {
+            var broken = NewSession();
+            broken.Market.GetStock(MarketSystem.TabArtifacts); // 先有一条正常货架
+            foreach (MarketStockEntry entry in broken.Save.run.marketStock)
+            {
+                if (entry == null || entry.tab != MarketSystem.TabArtifacts) continue;
+                entry.kind = (int)MarketEntryKind.Empty;
+                entry.itemId = string.Empty;
+            }
+
+            // 重新载入（新会话）时兜底检查只跑一次：法宝页整页缺货应被免费重排
+            var reloaded = NewSession(broken.Save);
+            var stock = reloaded.Market.GetStock(MarketSystem.TabArtifacts);
+            Assert.That(stock.Count, Is.EqualTo(5));
+            Assert.That(stock, Has.All.Matches<MarketSystem.StockItem>(i => i.Kind == MarketEntryKind.Artifact),
+                "老档里整页缺货的法宝货架应在载入后重排，不得继续显示「暂无商品」");
+        }
+
+        [Test]
+        public void BuyPill_RespectsMaxCarry()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000000);
+            Assert.That(session.Inventory.TryAdd("pill_juqi", 20), Is.True, "聚气丹 maxCarry=20");
+
+            // 槽 0 即聚气丹（炼气境），背包已满 → 购买失败且不扣灵石
+            Assert.That(session.Market.TryBuy(MarketSystem.TabPills, 0), Is.False);
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(1000000).Within(1e-6));
+
+            Assert.That(session.Inventory.TryRemove("pill_juqi", 1), Is.True);
+            Assert.That(session.Market.TryBuy(MarketSystem.TabPills, 0), Is.True);
+            Assert.That(session.Inventory.Get("pill_juqi"), Is.EqualTo(20));
+        }
+
+        [Test]
+        public void ResetForAscension_ClearsAllMarketState()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000000);
+            Assert.That(session.Market.TryManualRefresh(), Is.True);
+            session.Market.TryGacha();
+            session.Market.TryConvert(1, out _);
+
+            session.Market.ResetForAscension();
+
+            Assert.That(session.Save.run.marketStock.Count, Is.EqualTo(0));
+            Assert.That(session.Market.RefreshStreak, Is.EqualTo(0));
+            Assert.That(session.Save.run.marketGachaPityRare, Is.EqualTo(0));
+            Assert.That(session.Save.run.marketGachaPityArtifact, Is.EqualTo(0));
+            Assert.That(session.Save.run.marketConvertMidReadyUtcTicks, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void EnsureMarketState_FillsMissingFields()
+        {
+            var save = new GameSaveData();
+            save.run.marketStock = null;
+            save.EnsureMarketState();
+
+            Assert.That(save.run.marketStock, Is.Not.Null);
+            Assert.That(save.run.marketFreeRefreshUtcTicks, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void SellArtifact_Refunds30PercentTierPrice_AndKeepsCodexSeen()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000000);
+
+            var stock = session.Market.GetStock(MarketSystem.TabArtifacts);
+            MarketSystem.StockItem target = stock.Find(i => i.Kind == MarketEntryKind.Artifact);
+            Assert.That(target, Is.Not.Null);
+            Assert.That(session.Market.TryBuy(MarketSystem.TabArtifacts, target.Slot), Is.True);
+
+            double expectedSell = session.Market.GetArtifactSellValue(target.ItemId).ToDouble();
+            Assert.That(expectedSell,
+                Is.EqualTo(target.Price.ToDouble() * 0.3).Within(target.Price.ToDouble() * 0.3 * 1e-6),
+                "卖出价 = 品级定价 × 30%");
+            Assert.That(session.Market.GetSellableArtifactCount(target.ItemId), Is.EqualTo(1));
+
+            session.Currencies.Set(CurrencyIds.SpiritStone, 0); // 清零便于精确断言返还额
+            Assert.That(session.Market.TrySellArtifact(session.Save.meta.artifactInstances[0].uid), Is.True);
+            Assert.That(session.Save.meta.artifactInstances.Count, Is.EqualTo(0), "实例已移除");
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
+                Is.EqualTo(expectedSell).Within(1e-6), "灵石从 0 起步，卖出后应恰为返还额");
+            Assert.That(session.Save.meta.seenArtifacts, Does.Contain(target.ItemId), "图鉴曾拥有不撤销");
+        }
+
+        [Test]
+        public void SellArtifact_EquippedUid_Refused()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000000);
+
+            var stock = session.Market.GetStock(MarketSystem.TabArtifacts);
+            MarketSystem.StockItem target = stock.Find(i => i.Kind == MarketEntryKind.Artifact);
+            Assert.That(target, Is.Not.Null);
+            Assert.That(session.Market.TryBuy(MarketSystem.TabArtifacts, target.Slot), Is.True);
+
+            long uid = session.Save.meta.artifactInstances[0].uid;
+            session.Save.run.equippedArtifactIds[0] = uid.ToString(); // 模拟 T4 上阵
+
+            Assert.That(session.Market.TrySellArtifact(uid), Is.False, "上阵法宝不可卖");
+            Assert.That(session.Save.meta.artifactInstances.Count, Is.EqualTo(1));
+            Assert.That(session.Market.GetSellableArtifactCount(target.ItemId), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void SellSkill_Unequips_ClearsLevel_AndRefunds80PercentUpgradeCost()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
+            Assert.That(session.SkillLoadout.TryAcquire(Row(session, "skill_tuna_auto")), Is.True);
+            Assert.That(session.Upgrades.TryUpgrade("skill_tuna_auto"), Is.True);
+            Assert.That(session.Upgrades.TryUpgrade("skill_tuna_auto"), Is.True);
+
+            var row = Row(session, "skill_tuna_auto");
+            double refund = session.SkillLoadout.GetRefundAmount(row).ToDouble();
+            Assert.That(refund, Is.GreaterThan(0));
+            Assert.That(session.SkillLoadout.IsEquipped("skill_tuna_auto"), Is.True, "购买后自动装备，卖出前应在上阵");
+
+            double stonesBefore = session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble();
+            Assert.That(session.SkillLoadout.TrySell("skill_tuna_auto"), Is.True);
+
+            Assert.That(session.SkillLoadout.IsOwned("skill_tuna_auto"), Is.False);
+            Assert.That(session.Upgrades.GetLevel("skill_tuna_auto"), Is.EqualTo(0), "卖出后等级清零");
+            Assert.That(session.SkillLoadout.IsEquipped("skill_tuna_auto"), Is.False, "卖出后自动下槽");
+            Assert.That(session.SkillLoadout.GetEquipped(1), Is.Empty);
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
+                Is.EqualTo(stonesBefore + refund).Within(1e-6));
+        }
+
+        [Test]
+        public void SellSkill_NotOwned_Fails()
+        {
+            var session = NewSession();
+            Assert.That(session.SkillLoadout.TrySell("skill_tuna_auto"), Is.False);
+        }
+    }
+}

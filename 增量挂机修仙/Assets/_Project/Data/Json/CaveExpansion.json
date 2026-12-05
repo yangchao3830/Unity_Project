@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"cave_exp_1","name":"开垦灵田","cost":100000},
+    {"id":"cave_exp_2","name":"开凿洞室","cost":250000},
+    {"id":"cave_exp_3","name":"引入灵泉","cost":600000},
+    {"id":"cave_exp_4","name":"扩建阵法","cost":1500000},
+    {"id":"cave_exp_5","name":"洞天初成","cost":4000000},
+    {"id":"cave_exp_6","name":"福地开辟","cost":10000000},
+    {"id":"cave_exp_7","name":"小洞天","cost":30000000},
+    {"id":"cave_exp_8","name":"大洞天","cost":100000000}
+  ]
+}

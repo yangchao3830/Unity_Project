@@ -1,0 +1,8 @@
+id,name,itemId,cost,amount,priceRatio
+shop_juqi,聚气丹,pill_juqi,320,1,4
+shop_jizhu,气血丹,pill_jizhu,1200,1,4
+shop_hujie,赤焰丹,pill_hujie,2000,1,4
+shop_xuanbing,玄冰丹,pill_xuanbing,6000,1,4
+shop_youming,幽冥丹,pill_youming,32000,1,4
+shop_liekong,裂空丹,pill_liekong,160000,1,4
+shop_hundun,混沌丹,pill_hundun,800000,1,4

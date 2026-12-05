@@ -1,0 +1,12 @@
+id,name,desc,category,metric,target,rewardId,rewardCount,unlockRealm,rewardTimeSeconds
+quest_daily_tap,每日打坐,打坐 200 次，稳固道心,1,tap,200,spirit_stone,200,,300
+quest_daily_secret,秘境历练,通关任意秘境 1 次,1,secret,1,spirit_stone,300,,300
+quest_daily_tower,初探镇妖塔,镇妖塔通关 1 层,1,tower,1,spirit_stone,250,realm_02,300
+quest_daily_pill,每日炼丹,炼制丹药 2 次,1,pill,2,spirit_stone,150,,600
+quest_ach_realm3,结丹大道,修为突破至结丹期,2,realm,3,spirit_stone,2000,,0
+quest_ach_tap2000,勤修不辍,累计打坐 2000 次,2,tap,2000,spirit_stone,5000,,0
+quest_ach_tower10,塔中十层,镇妖塔通关 10 层,2,tower,10,spirit_stone,8000,,0
+quest_ach_secret10,秘境常客,累计秘境通关 10 次,2,secret,10,spirit_stone,6000,,0
+quest_ach_ascend1,初入轮回,完成首次飞升,2,ascend,1,talent_points,10,,0
+quest_ach_breakthrough5,五劫圆满,累计突破成功 5 次,2,breakthrough,5,spirit_stone,12000,,0
+quest_ach_secret25,秘境大师,累计秘境通关 25 次,2,secret,25,artifact_3_power,1,,0

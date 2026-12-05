@@ -1,0 +1,51 @@
+# 项目级忽略规则（优先级高于仓库根 .gitignore）
+# 目标：只把源码/配置/文档纳入版本控制，排除可重建缓存与隐私数据
+
+# --- Unity 生成物（仓库根已覆盖大部分，这里兜底）---
+[Ll]ibrary/
+[Tt]emp/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+.utmp/
+*.csproj
+*.sln
+*.user
+*.pidb
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+crashlytics-build.properties
+
+# --- Codely CLI：缓存 / 索引 / 扩展 / 运行数据（体积大或含隐私）---
+.codely-cli/UnityInsight/
+.codely-cli/extensions/
+.codely-cli/disabled-extensions/
+.codely-cli/auto-saves/
+.codely-cli/tool-outputs/
+.codely-cli/tmp/
+.codely-cli/memory/
+.codely-cli/memory.md
+.codely-cli/cache/
+.codely-cli/materialize-cache/
+.codely-cli/sessions/
+
+# --- Codely 运行日志 ---
+.codely/
+.codely.packages/
+
+# --- 截图与美术备份（保留在本地即可）---
+screenshots/
+Art_Backup/
+
+# --- Unity 自动生成的 UI Schema ---
+UIElementsSchema/
+
+# --- 本地临时文件 ---
+*.bak
+*.orig
+Thumbs.db
+.DS_Store

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"realm_01","name":"炼气","order":1,"baseCultivationPerSec":1,"breakthroughCostBase":3000,"breakthroughCostGrowth":1,"bossId":"boss_lianqi","unlockFeatures":"gongfa;dongfu;artifact;secret","subLevelCount":13,"subLevelNames":"","subCosts":"50;100;200;300;400;500;600;700;800;900;1000;1100"},
+    {"id":"realm_02","name":"筑基","order":2,"baseCultivationPerSec":4,"breakthroughCostBase":4000,"breakthroughCostGrowth":1,"bossId":"boss_zhuji","unlockFeatures":"tower","subLevelCount":3,"subLevelNames":"初期;中期;后期","subCosts":"1600;2400"},
+    {"id":"realm_03","name":"结丹","order":3,"baseCultivationPerSec":14,"breakthroughCostBase":11700,"breakthroughCostGrowth":1,"bossId":"boss_jindan","unlockFeatures":"","subLevelCount":3,"subLevelNames":"初期;中期;后期","subCosts":"4700;7000"},
+    {"id":"realm_04","name":"元婴","order":4,"baseCultivationPerSec":50,"breakthroughCostBase":62500,"breakthroughCostGrowth":1,"bossId":"boss_yuanying","unlockFeatures":"","subLevelCount":3,"subLevelNames":"初期;中期;后期","subCosts":"25000;37500"},
+    {"id":"realm_05","name":"化神","order":5,"baseCultivationPerSec":170,"breakthroughCostBase":283000,"breakthroughCostGrowth":1,"bossId":"boss_huashen","unlockFeatures":"","subLevelCount":3,"subLevelNames":"初期;中期;后期","subCosts":"113000;170000"},
+    {"id":"realm_06","name":"炼虚","order":6,"baseCultivationPerSec":550,"breakthroughCostBase":1145000,"breakthroughCostGrowth":1,"bossId":"boss_lianxu","unlockFeatures":"","subLevelCount":3,"subLevelNames":"初期;中期;后期","subCosts":"458000;687000"},
+    {"id":"realm_07","name":"合体","order":7,"baseCultivationPerSec":1700,"breakthroughCostBase":4250000,"breakthroughCostGrowth":1,"bossId":"boss_heti","unlockFeatures":"","subLevelCount":3,"subLevelNames":"初期;中期;后期","subCosts":"1700000;2550000"},
+    {"id":"realm_08","name":"大乘","order":8,"baseCultivationPerSec":5200,"breakthroughCostBase":0,"breakthroughCostGrowth":0,"bossId":"","unlockFeatures":"","subLevelCount":-1,"subLevelNames":"","subCosts":""}
+  ]
+}

@@ -1,0 +1,47 @@
+// TuningProfile.cs.txt — 参数档案 SO 模板（优化即面板 · 第 1 层）
+//
+// 用法：复制到目标工程 Runtime 目录 → 改命名空间/类名 → 用本次优化的参数清单替换
+// 【参数区】（默认值 = 交付定档值；Range 留 ±30% 余量；每个字段一句 Tooltip 说明效果）。
+// 档案资产路径约定：<OptFolder>/TuningProfile.asset（面板会自动创建）。
+using UnityEngine;
+
+namespace __NS__
+{
+    [CreateAssetMenu(fileName = "TuningProfile", menuName = "__NS__/Tuning Profile")]
+    public class __PROFILE__ : ScriptableObject
+    {
+        // ==================== 【语义区】用户直接感知、可当场量出来的结果量 ====================
+        // 面板的专业档只暴露这一层；默认值 = 交付定档。
+        [Header("组一（简单档暴露的直觉参数也来自这里）")]
+        [Range(0f, 1f), Tooltip("一句话说明调高/调低的效果")] public float paramA = 0.34f;
+        public bool paramB = true;
+
+        [Header("组二（颜色/开关类）")]
+        public Color paramC = new Color(0.5f, 0.5f, 0.5f, 1f);
+
+        // 示例结果量（换成你自己的度量；不需要推导层时删掉这段与 ResolveExample）
+        [Header("示例：结果量（多远看不清 / 雾多浓）")]
+        [Range(5f, 500f), Tooltip("能见度：多远开始看不清（米）")] public float visibilityMeters = 60f;
+        [Range(0f, 1f), Tooltip("雾浓度：0 无雾 / 1 从相机位置起雾")] public float fogAmount = 0.45f;
+
+        // ==================== 【内参区】默认不生效，仅超专业档接管 ====================
+        [Header("专家 · 手动接管（勾选后下面这组才生效，语义字段失效）")]
+        public bool expertOverride = false;
+        [Range(0f, 200f), Tooltip("雾起始距离（米）")] public float rawFogStart = 20f;
+        [Range(0f, 800f), Tooltip("雾终止距离（米）")] public float rawFogEnd = 60f;
+
+        [Header("项目设置类")]
+        public int msaa = 4;
+
+        // ---- 语义 → 驱动量：唯一推导入口（运行时 / 面板只读展示 / 自检都调这里）----
+        // 由「能见度 + 浓度」推线性雾的起止距离；换成你自己的模型即可。
+        public void ResolveExample(out float fogStart, out float fogEnd)
+        {
+            if (expertOverride) { fogStart = rawFogStart; fogEnd = rawFogEnd; return; }
+            float visibility = Mathf.Clamp(visibilityMeters, 5f, 500f);
+            float density = Mathf.Clamp01(fogAmount);
+            fogEnd = visibility;
+            fogStart = visibility * (1f - density);
+        }
+    }
+}

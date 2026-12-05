@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"herb_juqi","name":"聚气草","desc":"青毛山魈看守的灵草"},
+    {"id":"herb_xueshen","name":"血参","desc":"铁背狼王巢穴的血参"},
+    {"id":"herb_chiyanhua","name":"赤焰花","desc":"生于赤焰虎妖领地的异花"},
+    {"id":"herb_xuanbingzhi","name":"玄冰芝","desc":"玄冰蛟龙守护的冰灵芝"},
+    {"id":"herb_youminglian","name":"幽冥莲","desc":"九幽鬼将座下的冥莲"},
+    {"id":"herb_liekongguo","name":"裂空果","desc":"裂空鹏王衔来的异果"},
+    {"id":"herb_hundunlinggen","name":"混沌灵根","desc":"混沌饕餮腹中孕育的灵根"}
+  ]
+}

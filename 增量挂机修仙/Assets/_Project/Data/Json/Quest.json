@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"quest_daily_tap","name":"每日打坐","desc":"打坐 200 次，稳固道心","category":1,"metric":"tap","target":200,"rewardId":"spirit_stone","rewardCount":200,"rewardTimeSeconds":300,"unlockRealm":""},
+    {"id":"quest_daily_secret","name":"秘境历练","desc":"通关任意秘境 1 次","category":1,"metric":"secret","target":1,"rewardId":"spirit_stone","rewardCount":300,"rewardTimeSeconds":300,"unlockRealm":""},
+    {"id":"quest_daily_tower","name":"初探镇妖塔","desc":"镇妖塔通关 1 层","category":1,"metric":"tower","target":1,"rewardId":"spirit_stone","rewardCount":250,"rewardTimeSeconds":300,"unlockRealm":"realm_02"},
+    {"id":"quest_daily_pill","name":"每日炼丹","desc":"炼制丹药 2 次","category":1,"metric":"pill","target":2,"rewardId":"spirit_stone","rewardCount":150,"rewardTimeSeconds":600,"unlockRealm":""},
+    {"id":"quest_ach_realm3","name":"结丹大道","desc":"修为突破至结丹期","category":2,"metric":"realm","target":3,"rewardId":"spirit_stone","rewardCount":2000,"rewardTimeSeconds":0,"unlockRealm":""},
+    {"id":"quest_ach_tap2000","name":"勤修不辍","desc":"累计打坐 2000 次","category":2,"metric":"tap","target":2000,"rewardId":"spirit_stone","rewardCount":5000,"rewardTimeSeconds":0,"unlockRealm":""},
+    {"id":"quest_ach_tower10","name":"塔中十层","desc":"镇妖塔通关 10 层","category":2,"metric":"tower","target":10,"rewardId":"spirit_stone","rewardCount":8000,"rewardTimeSeconds":0,"unlockRealm":""},
+    {"id":"quest_ach_secret10","name":"秘境常客","desc":"累计秘境通关 10 次","category":2,"metric":"secret","target":10,"rewardId":"spirit_stone","rewardCount":6000,"rewardTimeSeconds":0,"unlockRealm":""},
+    {"id":"quest_ach_ascend1","name":"初入轮回","desc":"完成首次飞升","category":2,"metric":"ascend","target":1,"rewardId":"talent_points","rewardCount":10,"rewardTimeSeconds":0,"unlockRealm":""},
+    {"id":"quest_ach_breakthrough5","name":"五劫圆满","desc":"累计突破成功 5 次","category":2,"metric":"breakthrough","target":5,"rewardId":"spirit_stone","rewardCount":12000,"rewardTimeSeconds":0,"unlockRealm":""},
+    {"id":"quest_ach_secret25","name":"秘境大师","desc":"累计秘境通关 25 次","category":2,"metric":"secret","target":25,"rewardId":"artifact_3_power","rewardCount":1,"rewardTimeSeconds":0,"unlockRealm":""}
+  ]
+}

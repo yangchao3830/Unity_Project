@@ -1,0 +1,29 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Assets/_Project/UI/Styles/DesignSystem.uss?fileID=7433441132597879392&amp;guid=126b9a9aad097104296dce8c018a981d&amp;type=3" />
+
+    <!-- 带页签的列表面板：任务（日常/成就）、图鉴（境界/法宝/Boss）共用 -->
+    <ui:VisualElement name="panel-root" class="overlay-panel">
+        <ui:VisualElement name="panel-header" class="panel-header">
+            <ui:Button name="panel-back" text="←" class="back-button" />
+            <ui:VisualElement name="panel-title-bar" class="panel-title-bar">
+                <ui:Label name="panel-title" text="面板" class="panel-title" />
+            </ui:VisualElement>
+            <ui:Button name="panel-close" text="关闭" class="close-button" />
+        </ui:VisualElement>
+
+        <!-- 页签状态徽章（可领 N / 收录 N/M）：放标题匾下方，不再挤短石匾 -->
+        <ui:VisualElement name="panel-meta" class="panel-meta">
+            <ui:Label name="panel-status" text="" class="panel-status" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="panel-tabs" class="segment-bar">
+            <ui:Button name="tab-0" text="页签一" class="segment-button selected" />
+            <ui:Button name="tab-1" text="页签二" class="segment-button" />
+            <ui:Button name="tab-2" text="页签三" class="segment-button" />
+        </ui:VisualElement>
+
+        <ui:ScrollView name="panel-list" class="upgrade-list" />
+
+        <ui:Label name="panel-summary" text="" class="panel-summary" />
+    </ui:VisualElement>
+</ui:UXML>
