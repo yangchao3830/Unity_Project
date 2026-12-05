@@ -45,6 +45,9 @@ namespace Game.UI
         bool _sellArmed;
         IVisualElementScheduledItem _sellArmReset;
 
+        // 丹药详情专用：使用按钮，由 Refresh 每帧驱动冷却倒计时。
+        Button _detailUseButton;
+
         readonly struct DynBinding
         {
             public readonly TextElement Target;
@@ -131,6 +134,8 @@ namespace Game.UI
                 RebuildAll();
                 return;
             }
+
+            UpdateDetailUseButton();
 
             foreach (DynBinding binding in _dynamic)
             {
@@ -498,6 +503,7 @@ namespace Game.UI
             _sellArmed = false;
             _sellArmReset?.Pause();
             _sellArmReset = null;
+            _detailUseButton = null;
             _detailOverlay?.RemoveFromHierarchy();
             _detailOverlay = null;
         }
@@ -508,6 +514,8 @@ namespace Game.UI
 
             _detailOverlay?.RemoveFromHierarchy();
             _detailOverlay = null;
+            _detailUseButton = null;
+            _sellArmed = false;
 
             if (_detailId == null || !IsVisible) return;
 
@@ -632,15 +640,68 @@ namespace Game.UI
             effectLine.AddToClassList("skill-detail-line");
             body.Add(effectLine);
 
-            var note = new Label("说明：卖出按炼制价的 30% 回收灵石，每次卖出 1 颗；服用后进入冷却并获得限时加成。");
+            var note = new Label("说明：服用立即生效并进入冷却（可在本框直接使用）；卖出按炼制价的 30% 回收灵石，每次卖出 1 颗。");
             note.AddToClassList("skill-detail-note");
             body.Add(note);
+
+            // 先挂使用按钮，BuildDetailActions 随后追加出售 / 关闭，按钮顺序即 使用 | 出售 | 关闭。
+            var useButton = new Button(OnUsePillClicked);
+            useButton.AddToClassList("skill-action-button");
+            _detailUseButton = useButton;
+            actions.Add(useButton);
 
             BuildDetailActions(actions,
                 $"出售 ◇{NumberFormatter.Format(_session.Shop.GetSellValue(pill.id, 1), 0)}",
                 () => _session.Inventory.Get(pill.id) > 0,
                 () => _session.SellShopItem(pill.id, 1));
+
+            UpdateDetailUseButton();
             return overlay;
+        }
+
+        /// <summary>服用当前详情里的丹药；成功后重开卡片以刷新持有数与冷却，数量归零则直接关闭。</summary>
+        void OnUsePillClicked()
+        {
+            string pillId = _detailId;
+            if (string.IsNullOrEmpty(pillId)) return;
+
+            double cooldown = _session.Pills.CooldownRemaining(pillId);
+            if (cooldown > 0)
+            {
+                ShowInfo("无法服用", $"丹药仍在冷却中，还需 {cooldown:0} 秒。");
+                UpdateDetailUseButton();
+                return;
+            }
+
+            if (_session.Inventory.Get(pillId) <= 0)
+            {
+                ShowInfo("无法服用", "背包里已经没有这颗丹药了。");
+                CloseDetail();
+                RebuildAll();
+                return;
+            }
+
+            if (!_session.UsePill(pillId))
+            {
+                ShowInfo("无法服用", "服用失败，请稍后再试。");
+                UpdateDetailUseButton();
+                return;
+            }
+
+            bool stillOwned = _session.Inventory.Get(pillId) > 0;
+            RebuildAll();
+            if (stillOwned) OpenItemDetail(MarketEntryKind.Pill, pillId);
+        }
+
+        /// <summary>使用按钮的实时文案/可点状态（冷却期间每帧倒计时，由 Refresh 驱动）。</summary>
+        void UpdateDetailUseButton()
+        {
+            if (_detailUseButton == null || _detailKind != MarketEntryKind.Pill || string.IsNullOrEmpty(_detailId)) return;
+
+            double cooldown = _session.Pills.CooldownRemaining(_detailId);
+            bool owned = _session.Inventory.Get(_detailId) > 0;
+            _detailUseButton.text = !owned ? "使用" : cooldown > 0 ? $"冷却 {cooldown:0}s" : "使用";
+            _detailUseButton.SetEnabled(owned && cooldown <= 0);
         }
 
         VisualElement BuildArtifactDetail()
