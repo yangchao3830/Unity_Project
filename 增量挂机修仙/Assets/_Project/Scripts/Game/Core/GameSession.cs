@@ -491,6 +491,8 @@ namespace Game.Core
         {
             LastTapCritical = AdvanceTapCounter();
             if (LastTapCritical) Quests.Advance(QuestMetrics.Crit);
+            // 挖矿与打坐共用同一指标：都是"点击"行为，主循环里挖矿已并入 TapCultivate，这里保证手动路径一致。
+            Quests.Advance(QuestMetrics.Tap);
 
             BigNumber gain = Stats.SpiritStonePerSec + new BigNumber(Stats.SpiritStonePerTap);
             if (LastTapCritical) gain = gain * (2.0 + Stats.SpiritStoneCritMultiplier);
