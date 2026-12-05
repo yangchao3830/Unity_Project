@@ -297,9 +297,11 @@ namespace Game.UI
                 RefreshDetailButtons(inst, row);
                 return;
             }
-            _detailSignature = signature;
 
+            // RemoveDetail also clears the signature, so assign it afterwards: otherwise every frame rebuilds the
+            // overlay and a press/release pair lands on two different button instances, so Clickable never fires.
             RemoveDetail();
+            _detailSignature = signature;
             if (!IsVisible) return;
 
             _detailOverlay = _fusePicking ? BuildFusePicker(inst, row) : BuildDetail(inst, row);
@@ -348,19 +350,24 @@ namespace Game.UI
             head.Add(titleBox);
             overlay.Add(head);
 
-            var body = new VisualElement();
+            // 正文区可滚动：抽屉只有 700px 高，词条多时正文会溢出到按钮行并挡住「关闭」。
+            var body = new ScrollView();
+            body.mode = ScrollViewMode.Vertical;
+            body.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            body.verticalScrollerVisibility = ScrollerVisibility.Auto;
             body.AddToClassList("artifact-detail-body");
+            VisualElement bodyContent = body.contentContainer;
 
             var mainLine = new Label($"主属性：{StatIds.DisplayName(row.mainStatId)} {MainStatValueText(row)}");
             mainLine.AddToClassList("artifact-detail-line");
-            body.Add(mainLine);
+            bodyContent.Add(mainLine);
 
             if (inst.affixes != null)
             {
                 foreach (ArtifactAffixSave affix in inst.affixes)
                 {
                     if (affix == null || string.IsNullOrEmpty(affix.statId)) continue;
-                    body.Add(BuildAffixLine(affix.statId, affix.tier));
+                    bodyContent.Add(BuildAffixLine(affix.statId, affix.tier));
                 }
             }
 
@@ -368,14 +375,14 @@ namespace Game.UI
             {
                 var empty = new Label("· 空词条槽（可融合吸附）");
                 empty.AddToClassList("artifact-affix-empty");
-                body.Add(empty);
+                bodyContent.Add(empty);
             }
 
             var note = new Label(equipSlot >= 0
                 ? "上阵生效中 · 卸下后属性立即失效；上阵件不可分解、不可作融合素材。"
                 : "未上阵不生效 · 可作融合素材或分解。融合：词条转移到主法宝，同属性不叠加，素材被消耗。");
             note.AddToClassList("artifact-detail-note");
-            body.Add(note);
+            bodyContent.Add(note);
 
             overlay.Add(body);
 
@@ -399,7 +406,7 @@ namespace Game.UI
             if (equipSlot >= 0)
             {
                 var unequip = new Button { text = "卸下" };
-                unequip.AddToClassList("artifact-action-button");
+                unequip.AddToClassList("skill-action-button");
                 unequip.clicked += () =>
                 {
                     _session.TryUnequipArtifact(equipSlot);
@@ -413,7 +420,7 @@ namespace Game.UI
             if (empty >= 0)
             {
                 var equip = new Button { text = "上阵" };
-                equip.AddToClassList("artifact-action-button");
+                equip.AddToClassList("skill-action-button");
                 equip.AddToClassList("primary");
                 equip.clicked += () =>
                 {
@@ -429,8 +436,7 @@ namespace Game.UI
             {
                 int target = slot;
                 var replace = new Button { text = "替换" + SlotMark(target) };
-                replace.AddToClassList("artifact-action-button");
-                replace.AddToClassList("compact");
+                replace.AddToClassList("skill-action-button");
                 replace.clicked += () =>
                 {
                     _session.TryEquipArtifact(inst.uid, target);
@@ -446,8 +452,7 @@ namespace Game.UI
             bool full = used >= slots;
 
             var fuse = new Button { text = full ? "融合（槽满）" : "融合" };
-            fuse.AddToClassList("artifact-action-button");
-            fuse.AddToClassList("compact");
+            fuse.AddToClassList("skill-action-button");
             fuse.SetEnabled(!full && HasFusableMaterial(inst));
             fuse.clicked += () =>
             {
@@ -459,15 +464,13 @@ namespace Game.UI
 
             int stone = DecomposeStone(row.qualityTier);
             var decompose = new Button { text = equipped ? "分解（上阵中）" : "分解 ◆" + stone };
-            decompose.AddToClassList("artifact-action-button");
-            decompose.AddToClassList("compact");
+            decompose.AddToClassList("skill-action-button");
             decompose.SetEnabled(!equipped);
             decompose.clicked += () => ConfirmDecompose(inst, row);
             actions.Add(decompose);
 
             var close = new Button { text = "关闭" };
-            close.AddToClassList("artifact-action-button");
-            close.AddToClassList("compact");
+            close.AddToClassList("skill-action-button");
             close.clicked += () =>
             {
                 _detailUid = 0;
@@ -486,7 +489,7 @@ namespace Game.UI
             int slots = ArtifactAffixGenerator.SlotCount(tier);
             int used = inst.affixes != null ? inst.affixes.Count : 0;
 
-            foreach (var button in _detailOverlay.Query<Button>(className: "artifact-action-button").ToList())
+            foreach (var button in _detailOverlay.Query<Button>(className: "skill-action-button").ToList())
             {
                 if (button.text.StartsWith("融合") && !button.text.Contains("槽满"))
                 {
@@ -552,7 +555,7 @@ namespace Game.UI
             var actions = new VisualElement();
             actions.AddToClassList("artifact-detail-actions");
             var back = new Button { text = "返回详情" };
-            back.AddToClassList("artifact-action-button");
+            back.AddToClassList("skill-action-button");
             back.clicked += () =>
             {
                 _fusePicking = false;

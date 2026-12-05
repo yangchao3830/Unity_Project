@@ -2693,8 +2693,10 @@
 /* 详情浮层：挂在抽屉面板内，覆盖背包但保留标题 */
 .artifact-detail {
     position: absolute;
-    top: 150px;
-    bottom: 88px;
+    /* 抽屉只有 700px 高：顶部避开标题栏 + 灵石徽章行（142px），底部贴住抽屉底，给正文留出滚动空间
+       （原 top 150 / bottom 88 只剩 460px，正文会压住按钮行） */
+    top: 148px;
+    bottom: 12px;
     left: 24px;
     right: 24px;
     background-color: rgba(14, 18, 30, 0.98);
@@ -2708,6 +2710,8 @@
     flex-direction: row;
     align-items: center;
     padding-bottom: 8px;
+    /* 头部与按钮行固定高度：空间不足时只压缩正文滚动区，避免按钮被挤出行外互相重叠 */
+    flex-shrink: 0;
 }
 
 .artifact-detail-titlebox { margin-left: 14px; flex-shrink: 1; }
@@ -2719,7 +2723,7 @@
 .artifact-quality-text-3 { color: rgb(190, 120, 255); }
 .artifact-quality-text-4 { color: rgb(255, 200, 70); }
 
-.artifact-detail-body { flex-grow: 1; }
+.artifact-detail-body { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
 .artifact-detail-line { font-size: 20px; color: rgb(224, 216, 196); margin: 2px 0; white-space: normal; }
 
 /* 词条档位配色：普通白 / 优秀绿 / 完美金 */
@@ -2741,6 +2745,7 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     margin-top: 8px;
+    flex-shrink: 0;
 }
 
 .artifact-action-button {
@@ -2749,6 +2754,17 @@
     font-size: 20px;
     margin: 4px 0 4px 10px;
     padding: 0 16px;
+}
+
+/* 详情操作按钮与功法 / 坊市信息窗保持一致：220x64、九宫格底图、更大的点击区（法宝详情按钮过小会点空） */
+.artifact-detail-actions .skill-action-button {
+    width: 220px;
+    margin: 6px 0 4px 12px;
+}
+
+.artifact-detail .skill-action-button.primary {
+    color: rgb(255, 224, 150);
+    text-shadow: 0 2px 6px rgba(120, 78, 16, 0.9);
 }
 
 .artifact-action-button.primary { border-color: rgb(255, 200, 70); color: rgb(255, 224, 150); }
