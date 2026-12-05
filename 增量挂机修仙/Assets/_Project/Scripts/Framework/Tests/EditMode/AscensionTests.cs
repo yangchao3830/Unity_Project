@@ -111,13 +111,14 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void Ascend_ResetsQuestEncounterSecretTower()
+        public void Ascend_ResetsDailyQuest_ButKeepsAchievements()
         {
             var session = SessionWithPeak(1e7);
 
-            // 任务：日常 + 成就计数都攒起来
-            session.Quests.Advance(QuestMetrics.Tap, 5);
+            // 任务：日常 + 成就计数都攒起来；先领一条成就，验证领取记录跨飞升保留
+            session.Quests.Advance(QuestMetrics.Tap, 2000);
             Assert.That(session.Save.meta.questCounters, Is.Not.Empty);
+            Assert.That(session.Quests.Claim("quest_ach_tap2000"), Is.True);
 
             // 镇妖塔：爬到 7 层，有战力快照与里程碑记录
             session.Save.run.towerFloor = 7;
@@ -135,14 +136,15 @@ namespace Game.Framework.Tests
 
             session.Ascend();
 
-            // 任务全清（含成就），只留飞升后重新登记的飞升次数/当前境界两个峰值指标
+            // 日常清空（只留飞升后重新登记的飞升次数/当前境界两个峰值指标）
             Assert.That(session.Save.run.quests.counters, Has.Count.EqualTo(2),
                 "日常计数只留 ascend/realm 两个峰值指标");
-            Assert.That(session.Save.meta.questCounters, Has.Count.EqualTo(2),
-                "成就计数只留 ascend/realm 两个峰值指标");
-            Assert.That(session.Save.meta.questCounters.Exists(c => c.id == QuestMetrics.Tap), Is.False,
-                "打坐等行为计数已清零");
-            Assert.That(session.Save.meta.claimedQuests, Is.Empty);
+            // 成就跨飞升保留：计数与领取记录都不清空，奖励不可重复领取
+            Assert.That(session.Save.meta.questCounters.Exists(c => c.id == QuestMetrics.Tap), Is.True,
+                "成就计数跨飞升保留");
+            Assert.That(session.Save.meta.claimedQuests, Does.Contain("quest_ach_tap2000"),
+                "成就领取记录跨飞升保留");
+            Assert.That(session.Quests.Claim("quest_ach_tap2000"), Is.False, "成就奖励不可重复领取");
             Assert.That(session.Save.meta.ascensionCount, Is.EqualTo(1));
 
             // 秘境：次数回满、每怪独立刷新冷却清空

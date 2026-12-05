@@ -290,6 +290,15 @@ namespace Game.Data
         /// <summary>已领取的成就任务 ID。</summary>
         public List<string> claimedQuests = new List<string>();
 
+        /// <summary>周常计数对应的周键（ISO 周，如 2026-W49），周键变化即清空。</summary>
+        public string questWeek = string.Empty;
+
+        /// <summary>指标 → 本周累计次数（周常任务，跨飞升保留）。</summary>
+        public List<CounterEntry> questWeekCounters = new List<CounterEntry>();
+
+        /// <summary>本周已领取的周常任务 ID。</summary>
+        public List<string> questWeekClaimed = new List<string>();
+
         /// <summary>历史最高境界序号（图鉴/成就用，飞升不清空）。</summary>
         public int maxRealmOrder;
 

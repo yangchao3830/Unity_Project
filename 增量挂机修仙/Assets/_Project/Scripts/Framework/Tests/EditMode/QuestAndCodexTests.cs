@@ -274,16 +274,64 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void DescribeReward_FormatsCurrencies()
+        public void DescribeReward_FormatsCurrenciesAndArtifacts()
         {
+            Fixture f = Create();
+
             var stone = new QuestRow { rewardId = CurrencyIds.SpiritStone, rewardCount = 200 };
-            Assert.That(QuestSystem.DescribeReward(stone), Is.EqualTo("◆200"));
+            Assert.That(f.Quests.DescribeReward(stone), Is.EqualTo("◆200"));
 
             var talent = new QuestRow { rewardId = CurrencyIds.TalentPoints, rewardCount = 10 };
-            Assert.That(QuestSystem.DescribeReward(talent), Is.EqualTo("天赋点 ×10"));
+            Assert.That(f.Quests.DescribeReward(talent), Is.EqualTo("天赋点 ×10"));
 
             var none = new QuestRow { rewardId = string.Empty, rewardCount = 0 };
-            Assert.That(QuestSystem.DescribeReward(none), Is.EqualTo("无奖励"));
+            Assert.That(f.Quests.DescribeReward(none), Is.EqualTo("无奖励"));
+
+            // 法宝奖励显示中文名，不暴露内部 ID（quest_ach_secret25 → 紫电青霜剑）
+            QuestRow artifact = f.Configs.Quests.Get("quest_ach_secret25");
+            Assert.That(f.Quests.DescribeReward(artifact), Is.EqualTo("紫电青霜剑 ×1"));
+        }
+
+        [Test]
+        public void Weekly_ScopeIsIndependent_AndResetsAcrossWeek()
+        {
+            Fixture f = Create();
+            f.Quests.RefreshWeekly("2026-W49");
+
+            f.Quests.Advance(QuestMetrics.Tap);
+
+            QuestRow weekly = f.Configs.Quests.Get("quest_week_tap");
+            Assert.That(f.Quests.GetProgress(weekly), Is.EqualTo(1), "周常作用域要同步累加");
+            Assert.That(f.Quests.GetProgress(f.Row(DailyTapQuest)), Is.EqualTo(1), "日常作用域不受影响");
+            Assert.That(f.Quests.GetProgress(f.Row(AchTapQuest)), Is.EqualTo(1), "成就作用域不受影响");
+
+            f.Quests.RefreshWeekly("2026-W50");
+            Assert.That(f.Quests.GetProgress(weekly), Is.Zero, "跨周清空周常进度");
+            Assert.That(f.Quests.GetProgress(f.Row(AchTapQuest)), Is.EqualTo(1), "跨周不影响成就");
+        }
+
+        [Test]
+        public void RefreshWeekly_SyncsPeakMetrics()
+        {
+            Fixture f = Create();
+            f.Quests.Raise(QuestMetrics.Tower, 20);
+
+            f.Quests.RefreshWeekly("2026-W49");
+
+            QuestRow weeklyTower = f.Configs.Quests.Get("quest_week_tower");
+            Assert.That(f.Quests.GetProgress(weeklyTower), Is.EqualTo(weeklyTower.target),
+                "峰值型指标跨周从成就计数同步（20 层 ≥ 15 目标）");
+        }
+
+        [Test]
+        public void ClaimAll_ClaimsEveryClaimableOnce()
+        {
+            Fixture f = Create();
+            f.Quests.Advance(QuestMetrics.Tap, f.Row(DailyTapQuest).target);
+
+            Assert.That(f.Quests.ClaimAll(QuestCategories.Daily), Is.GreaterThanOrEqualTo(1));
+            Assert.That(f.Quests.Claim(DailyTapQuest), Is.False, "一键领取后不可重复领");
+            Assert.That(f.Quests.ClaimAll(QuestCategories.Daily), Is.Zero);
         }
     }
 
@@ -540,6 +588,51 @@ namespace Game.Framework.Tests
             Assert.That(session.Quests.Claim("quest_ach_ascend1"), Is.True);
             Assert.That(session.Save.meta.claimedQuests.Contains("quest_ach_ascend1"), Is.True,
                 "成就领取记录在 meta，飞升后仍保留");
+        }
+
+        [Test]
+        public void SessionMetrics_UpgradeTalentCaveCritPillUse()
+        {
+            var session = NewSession();
+            GameConfigs configs = TestConfigs.Load();
+
+            // 功法升级 → upgrade（不属于 talent）
+            session.Currencies.Add(CurrencyIds.SpiritStone, 1000000);
+            Assert.That(session.Upgrades.TryUpgrade("skill_tuna_auto"), Is.True);
+            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_upgrade25")), Is.EqualTo(1));
+            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_talent50")), Is.Zero);
+
+            // 天赋加点 → talent
+            session.Currencies.Add(CurrencyIds.TalentPoints, 100);
+            Assert.That(session.Talents.TryUpgrade("talent_insight"), Is.True);
+            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_talent50")), Is.EqualTo(1));
+
+            // 洞府扩建 → cave（峰值 = 已建成档位）
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000000);
+            Assert.That(session.TryExpandCave(), Is.True);
+            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_cave3")), Is.EqualTo(1));
+
+            // 第 10 下打坐必暴击 → crit
+            for (int i = 0; i < 10; i++) session.TapCultivate();
+            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_crit1000")), Is.EqualTo(1));
+
+            // 服用丹药 → pill_use
+            session.Inventory.TryAdd("pill_juqi", 1);
+            Assert.That(session.UsePill("pill_juqi"), Is.True);
+            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_use100")), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LoadSave_BackfillsArtifactOwnPeak()
+        {
+            var save = new GameSaveData();
+            for (int i = 0; i < 5; i++)
+                save.meta.artifactInstances.Add(new ArtifactInstanceSave { uid = i + 1, id = "artifact_1_power" });
+
+            GameSession session = GameSession.Create(TestConfigs.Load(), save);
+
+            Assert.That(session.Quests.GetProgress(TestConfigs.Load().Quests.Get("quest_ach_own5")), Is.EqualTo(5),
+                "读档时按现有库存补登记法宝件数峰值");
         }
 
         [Test]

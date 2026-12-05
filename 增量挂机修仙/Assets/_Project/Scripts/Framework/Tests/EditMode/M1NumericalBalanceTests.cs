@@ -154,11 +154,13 @@ namespace Game.Framework.Tests
         [Test]
         public void DescribeReward_DynamicQuest_ShowsTimeEquivalent()
         {
+            var session = NewSession();
+
             var dynamic = new QuestRow { rewardId = CurrencyIds.SpiritStone, rewardCount = 200, rewardTimeSeconds = 300 };
-            Assert.That(QuestSystem.DescribeReward(dynamic), Is.EqualTo("◆5分钟产出"));
+            Assert.That(session.Quests.DescribeReward(dynamic), Is.EqualTo("◆5分钟产出"));
 
             var fixedAmount = new QuestRow { rewardId = CurrencyIds.SpiritStone, rewardCount = 200 };
-            Assert.That(QuestSystem.DescribeReward(fixedAmount), Is.EqualTo("◆200"));
+            Assert.That(session.Quests.DescribeReward(fixedAmount), Is.EqualTo("◆200"));
         }
 
         // ---------------- 配置常量进表 ----------------

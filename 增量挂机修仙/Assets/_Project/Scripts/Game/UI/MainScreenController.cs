@@ -686,7 +686,7 @@ namespace Game.UI
 
         void CreateQuestPanel()
             => CreateTabbedPanel("quest", "任务",
-                new[] { "日常", "成就" }, BuildQuestRows, BuildQuestStatus, BuildQuestSummary);
+                new[] { "日常", "周常", "成就" }, BuildQuestRows, BuildQuestStatus, BuildQuestSummary);
 
         void CreateCodexPanel()
             => CreateTabbedPanel("codex", "图鉴",
@@ -713,10 +713,21 @@ namespace Game.UI
             _tabbedPanels.Add(panel);
         }
 
+        static int QuestCategoryOf(int tab)
+        {
+            switch (tab)
+            {
+                case 0: return QuestCategories.Daily;
+                case 1: return QuestCategories.Weekly;
+                default: return QuestCategories.Achievement;
+            }
+        }
+
         List<ActionListPanel.RowModel> BuildQuestRows(int tab)
         {
             var rows = new List<ActionListPanel.RowModel>();
-            int category = tab == 0 ? QuestCategories.Daily : QuestCategories.Achievement;
+            int category = QuestCategoryOf(tab);
+            int claimable = 0;
 
             foreach (QuestRow quest in _session.Quests.GetRows(category))
             {
@@ -725,6 +736,7 @@ namespace Game.UI
                 bool claimed = _session.Quests.IsClaimed(target);
                 bool canClaim = _session.Quests.CanClaim(target);
                 int progress = _session.Quests.GetProgress(target);
+                if (canClaim) claimable++;
 
                 string desc = unlocked
                     ? target.desc
@@ -734,7 +746,7 @@ namespace Game.UI
                 {
                     Name = unlocked ? target.name : "？？？",
                     Extra = unlocked ? $"{progress}/{target.target}" : "未解锁",
-                    Desc = desc + " · 奖励 " + QuestSystem.DescribeReward(target),
+                    Desc = desc + " · 奖励 " + _session.Quests.DescribeReward(target),
                     Cost = !unlocked ? "达到境界后解锁" : (claimed ? "已领取" : (canClaim ? "奖励可领取" : "进行中")),
                     // Locked quests collapse with their button, avoiding a gray button that does nothing.
                     PrimaryText = unlocked ? (claimed ? "已领" : "领取") : null,
@@ -743,21 +755,44 @@ namespace Game.UI
                 });
             }
 
+            // 一键领取：本页有 2 条以上可领时才出现，避免单条任务多一个多余按钮
+            if (claimable >= 2)
+            {
+                rows.Add(new ActionListPanel.RowModel
+                {
+                    Name = "全部领取",
+                    Extra = $"可领 {claimable}",
+                    Desc = "一键领取本页所有已完成任务的奖励",
+                    Cost = string.Empty,
+                    PrimaryText = "全部领取",
+                    PrimaryEnabled = true,
+                    OnPrimary = () => ClaimAllInTab(tab)
+                });
+            }
+
             if (rows.Count == 0)
             {
                 rows.Add(new ActionListPanel.RowModel
                 {
                     Name = "暂无任务",
-                    Desc = "在 ConfigSource/Export/Quest.csv 里配置日常/成就条目"
+                    Desc = "在 ConfigSource/Export/Quest.csv 里配置日常/周常/成就条目"
                 });
             }
 
             return rows;
         }
 
+        void ClaimAllInTab(int tab)
+        {
+            int claimed = _session.Quests.ClaimAll(QuestCategoryOf(tab));
+            RefreshAll();
+            if (claimed > 0)
+                ShowDialog("任务奖励", $"已领取 {claimed} 项任务奖励。", "确定", null);
+        }
+
         string BuildQuestStatus(int tab)
         {
-            int category = tab == 0 ? QuestCategories.Daily : QuestCategories.Achievement;
+            int category = QuestCategoryOf(tab);
             int claimable = 0;
             foreach (QuestRow quest in _session.Quests.GetRows(category))
             {
@@ -767,9 +802,21 @@ namespace Game.UI
         }
 
         string BuildQuestSummary(int tab)
-            => tab == 0
-                ? "日常每日 0 点重置 · 成就永久累积（飞升不清空）"
-                : "成就按累计行为统计 · 奖励需手动领取";
+        {
+            int category = QuestCategoryOf(tab);
+            int total = _session.Quests.GetRows(category).Count;
+            int claimed = _session.Quests.ClaimedCount(category);
+
+            switch (category)
+            {
+                case QuestCategories.Daily:
+                    return $"日常每日 08:00 重置（UTC 0 点） · 今日已领 {claimed}/{total}";
+                case QuestCategories.Weekly:
+                    return $"周常每周一 08:00 重置（UTC 周界） · 本周已领 {claimed}/{total}";
+                default:
+                    return $"成就永久累积（飞升不清空） · 已领 {claimed}/{total}";
+            }
+        }
 
         List<ActionListPanel.RowModel> BuildCodexRows(int tab)
         {

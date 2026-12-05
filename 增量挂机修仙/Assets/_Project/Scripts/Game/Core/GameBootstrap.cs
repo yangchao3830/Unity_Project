@@ -70,8 +70,9 @@ namespace Game.Core
 
             Session = GameSession.Create(Configs, save);
 
-            // 跨天重置秘境次数（进入游戏时先对齐日期）
+            // 跨天/跨周重置（进入游戏时先对齐日期与周键）
             Session.RefreshDaily(System.DateTime.UtcNow.ToString("yyyy-MM-dd"));
+            Session.RefreshWeekly(CurrentWeekKey());
 
             long lastSaved = _saveManager.LastSavedUnixSeconds;
             if (lastSaved > 0 && save != null)
@@ -88,12 +89,13 @@ namespace Game.Core
 
             Session.Ticker.Update(UnityEngine.Time.unscaledDeltaTime);
 
-            // 每 60 秒对齐一次日期，处理"跨零点仍在玩"的情况
+            // 每 60 秒对齐一次日期/周键，处理"跨零点/跨周仍在玩"的情况
             _dailyTimer += UnityEngine.Time.unscaledDeltaTime;
             if (_dailyTimer >= 60f)
             {
                 _dailyTimer = 0f;
                 Session.RefreshDaily(System.DateTime.UtcNow.ToString("yyyy-MM-dd"));
+                Session.RefreshWeekly(CurrentWeekKey());
             }
 
             _autoSaveTimer += UnityEngine.Time.unscaledDeltaTime;
@@ -102,6 +104,23 @@ namespace Game.Core
                 _autoSaveTimer = 0f;
                 Save();
             }
+        }
+
+        /// <summary>
+        /// ISO 周键（如 2026-W49）：取本周周四所在年份，避免跨年周键与年初第 1 周重复。
+        /// 周界与日常一致用 UTC（防改系统时间、跨设备一致），北京时间每周一 08:00 重置。
+        /// </summary>
+        static string CurrentWeekKey()
+        {
+            System.DateTime today = System.DateTime.UtcNow.Date;
+            int sinceMonday = ((int)today.DayOfWeek + 6) % 7; // 周一=0
+            System.DateTime thursday = today.AddDays(3 - sinceMonday);
+
+            var calendar = System.Globalization.CultureInfo.InvariantCulture.Calendar;
+            int week = calendar.GetWeekOfYear(thursday,
+                System.Globalization.CalendarWeekRule.FirstFourDayWeek, System.DayOfWeek.Monday);
+
+            return thursday.Year.ToString("0000") + "-W" + week.ToString("00");
         }
 
         /// <summary>立即存档（切后台、退出、手动保存都走这里）。</summary>

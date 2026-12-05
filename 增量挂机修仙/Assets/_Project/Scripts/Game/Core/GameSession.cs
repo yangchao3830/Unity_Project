@@ -55,6 +55,9 @@ namespace Game.Core
             Tower = new TowerSystem(configs, save.run, Currencies, Stats);
             Quests = new QuestSystem(configs, save.run, save.meta, Currencies, Realms);
             Quests.ArtifactRewardHandler = id => GrantArtifactInstance(id); // T8：任务奖励发法宝实例（带词条入库存）
+
+            // 功法/洞府建筑与天赋共用 UpgradeSystem：按升级 ID 所属表区分任务指标（upgrade / talent）。
+            Events.Subscribe<UpgradeCompleted>(OnUpgradeCompleted);
             Codex = new CodexSystem(configs, save.meta, Realms);
             Encounters = new EncounterSystem(configs, Realms, Events, null, save.run);
             AscensionCodex = new AscensionCodexSystem(configs, save.meta, Currencies);
@@ -73,6 +76,15 @@ namespace Game.Core
 
             // Market emergency price: items with priceRatio > 0 cost current craft price x ratio.
             Shop.CostResolver = id => Pills.GetCraftCost(id);
+        }
+
+        /// <summary>升级完成事件：功法/洞府建筑 → upgrade，天赋 → talent。</summary>
+        void OnUpgradeCompleted(UpgradeCompleted e)
+        {
+            bool isTalent = !string.IsNullOrEmpty(e.UpgradeId)
+                            && Configs.Talents != null
+                            && Configs.Talents.TryGet(e.UpgradeId, out _);
+            Quests.Advance(isTalent ? QuestMetrics.Talent : QuestMetrics.Upgrade);
         }
 
         public EventBus Events { get; }
@@ -267,6 +279,8 @@ namespace Game.Core
 
             // Legacy migration: fill missing artifact instance / equip-slot fields with defaults (3 empty slots) instead of crashing.
             Save.EnsureArtifactSlots();
+            // 老档补登记「同时拥有法宝件数」峰值（新指标上线前的库存）
+            TouchArtifactCount();
 
             // Market state backfill for old saves + artifact-purchase callback (codex + stat recompute) + quest metrics.
             Save.EnsureMarketState();
@@ -281,6 +295,7 @@ namespace Game.Core
         void OnMarketArtifactAcquired(string artifactId)
         {
             Codex.ObserveArtifact(artifactId);
+            TouchArtifactCount();
             RebuildStats();
         }
 
@@ -391,6 +406,7 @@ namespace Game.Core
             if (!Currencies.TrySpend(CurrencyIds.SpiritStone, new BigNumber(next.cost))) return false;
 
             Save.meta.caveExpansionTier++;
+            Quests.Raise(QuestMetrics.Cave, Save.meta.caveExpansionTier);
             RebuildStats();
             return true;
         }
@@ -401,6 +417,9 @@ namespace Game.Core
             Quests.RefreshDaily(todayUtcDate);
             Secrets.RefreshAttempts(DateTime.UtcNow.Ticks);
         }
+
+        /// <summary>Reset weeklies across a week boundary (called on start and every 60s).</summary>
+        public void RefreshWeekly(string weekKey) => Quests.RefreshWeekly(weekKey);
 
         // ---------------- Convenience entry points for the UI (keep stats and state consistent) ----------------
 
@@ -438,6 +457,7 @@ namespace Game.Core
         public BigNumber TapCultivate(double extraMultiplier = 1)
         {
             LastTapCritical = AdvanceTapCounter();
+            if (LastTapCritical) Quests.Advance(QuestMetrics.Crit);
 
             BigNumber gain = Stats.CultivationPerSec;
             gain = gain * (1.0 + Stats.CultivationPerTap);
@@ -470,6 +490,7 @@ namespace Game.Core
         public BigNumber TapMine()
         {
             LastTapCritical = AdvanceTapCounter();
+            if (LastTapCritical) Quests.Advance(QuestMetrics.Crit);
 
             BigNumber gain = Stats.SpiritStonePerSec + new BigNumber(Stats.SpiritStonePerTap);
             if (LastTapCritical) gain = gain * (2.0 + Stats.SpiritStoneCritMultiplier);
@@ -765,6 +786,7 @@ namespace Game.Core
         public bool UsePill(string pillId)
         {
             if (!Pills.Use(pillId)) return false;
+            Quests.Advance(QuestMetrics.PillUse);
 
             // Breakthrough-success pills (legacy foundation-pill mechanic, unused by config) attach no buff, only a one-off bonus.
             if (Configs.Pills.TryGet(pillId, out PillRow pill) && pill.useKind == PillUseKinds.BreakthroughChance)
@@ -1030,6 +1052,7 @@ namespace Game.Core
             Save.meta.artifactInstances.Add(inst);
             if (!Save.meta.seenArtifacts.Contains(artifactId)) Save.meta.seenArtifacts.Add(artifactId);
             Codex.ObserveArtifact(artifactId);
+            TouchArtifactCount();
             return inst;
         }
 
@@ -1219,6 +1242,7 @@ namespace Game.Core
             result.ok = true;
 
             ConsumeArtifactInstance(materialUid);
+            Quests.Advance(QuestMetrics.Fuse);
             RebuildStats();
             return result;
         }
@@ -1260,6 +1284,7 @@ namespace Game.Core
                 Currencies.Add(CurrencyIds.SpiritStone, new BigNumber(rule.decomposeStone));
 
             ConsumeArtifactInstance(uid);
+            Quests.Advance(QuestMetrics.Decompose);
             RebuildStats();
             return true;
         }
@@ -1288,6 +1313,22 @@ namespace Game.Core
                         Save.run.equippedArtifactIds[i] = string.Empty;
                 }
             }
+
+            TouchArtifactCount();
+        }
+
+        /// <summary>同步「同时拥有法宝件数」峰值指标（库存增减后调用；峰值只升不降）。</summary>
+        void TouchArtifactCount()
+        {
+            int count = 0;
+            if (Save.meta.artifactInstances != null)
+            {
+                foreach (ArtifactInstanceSave inst in Save.meta.artifactInstances)
+                {
+                    if (inst != null && !string.IsNullOrEmpty(inst.id)) count++;
+                }
+            }
+            Quests.Raise(QuestMetrics.ArtifactOwn, count);
         }
 
         /// <summary>Consecutive no-drop kills on a boss (pity progress).</summary>
@@ -1648,7 +1689,7 @@ namespace Game.Core
         /// Perform ascension:
         /// - keep: talents, ascension count, 10% of spirit stones;
         /// - reset: realm back to the start, cultivation to 0, skill / artifact / building levels to 0 (artifacts return to base form);
-        ///   quests (daily + achievement), encounters, secret realm and tower progress are all cleared.
+        ///   daily quests, encounters, secret realm and tower progress are cleared. Achievements and weeklies are kept (meta layer).
         /// </summary>
         public AscensionResult Ascend()
         {
@@ -1690,7 +1731,8 @@ namespace Game.Core
             RebuildStats();
             Unlocks.Refresh();
 
-            // Quest counters are cleared; peak metrics kept across ascension (ascension count / current realm) are re-registered here.
+            // Daily quest counters are cleared; re-register the peak metrics (ascension count / current realm).
+            // Achievement and weekly scopes live in meta and survive ascension.
             Quests.Raise(QuestMetrics.Ascend, ascensionCount);
             Quests.Raise(QuestMetrics.Realm, Realms.Order);
 

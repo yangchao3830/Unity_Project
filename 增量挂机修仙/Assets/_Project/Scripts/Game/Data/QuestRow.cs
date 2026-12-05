@@ -15,7 +15,7 @@ namespace Game.Data
         public string name;
         public string desc;
 
-        /// <summary>1=日常（每日重置） 2=成就（永久，飞升不清空）。</summary>
+        /// <summary>1=日常（每日重置） 3=周常（每周重置） 2=成就（永久，飞升不清空）。</summary>
         public int category;
 
         /// <summary>统计指标 ID，见 QuestMetrics。填了表里没有的指标时进度恒为 0。</summary>
@@ -45,6 +45,9 @@ namespace Game.Data
 
         /// <summary>成就：累计统计，飞升不清空。</summary>
         public const int Achievement = 2;
+
+        /// <summary>周常：每周一 0 点（UTC 周界）重置进度与领取记录。</summary>
+        public const int Weekly = 3;
     }
 
     /// <summary>
@@ -76,11 +79,39 @@ namespace Game.Data
         /// <summary>历史最高境界序号（取峰值）。</summary>
         public const string Realm = "realm";
 
+        /// <summary>完成的奇遇次数（接受并结算，成败都算；主动放弃不计）。</summary>
+        public const string Encounter = "encounter";
+
+        /// <summary>服用丹药次数。</summary>
+        public const string PillUse = "pill_use";
+
+        /// <summary>打坐/挖矿暴击次数。</summary>
+        public const string Crit = "crit";
+
+        /// <summary>法宝融合完成次数。</summary>
+        public const string Fuse = "fuse";
+
+        /// <summary>法宝分解次数。</summary>
+        public const string Decompose = "decompose";
+
+        /// <summary>同时拥有的法宝件数（取峰值）。</summary>
+        public const string ArtifactOwn = "artifact_own";
+
+        /// <summary>功法与洞府建筑升级次数（不含天赋）。</summary>
+        public const string Upgrade = "upgrade";
+
+        /// <summary>天赋加点次数。</summary>
+        public const string Talent = "talent";
+
+        /// <summary>洞府扩建档位（取峰值）。</summary>
+        public const string Cave = "cave";
+
         /// <summary>
         /// 该指标是否"取峰值"。
         /// 层数 / 境界 / 飞升次数这类是状态而不是行为次数，累加会算错（重复进出同一层不该叠加）。
         /// </summary>
         public static bool IsPeak(string metric)
-            => metric == Tower || metric == Realm || metric == Ascend;
+            => metric == Tower || metric == Realm || metric == Ascend
+               || metric == ArtifactOwn || metric == Cave;
     }
 }
