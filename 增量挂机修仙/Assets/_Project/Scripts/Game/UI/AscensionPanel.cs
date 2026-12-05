@@ -100,12 +100,11 @@ namespace Game.UI
 
             if (_summary != null)
             {
+                // 底部抽屉纵向空间紧：5 项信息并成 3 行（每行两组），给下方天赋/图鉴列表多留高度
                 _summary.text =
-                    $"当前境界：{_session.Realms.DisplayName}\n" +
-                    $"本轮最高修为：{NumberFormatter.Format(peak, 1)}\n" +
-                    $"飞升门槛：{NumberFormatter.Format(requirement, 1)}\n" +
-                    $"累计飞升：{ascensions} 次　　天赋点：{NumberFormatter.Format(talentPoints, 1)}\n" +
-                    $"修炼图鉴：{_session.AscensionCodex.OwnedCount}/{_session.AscensionCodex.TotalCount}";
+                    $"当前境界：{_session.Realms.DisplayName}　　本轮最高修为：{NumberFormatter.Format(peak, 1)}\n" +
+                    $"飞升门槛：{NumberFormatter.Format(requirement, 1)}　　累计飞升：{ascensions} 次\n" +
+                    $"天赋点：{NumberFormatter.Format(talentPoints, 1)}　　修炼图鉴：{_session.AscensionCodex.OwnedCount}/{_session.AscensionCodex.TotalCount}";
             }
 
             if (_reward != null)

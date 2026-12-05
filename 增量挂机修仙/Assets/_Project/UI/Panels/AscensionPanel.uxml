@@ -10,7 +10,6 @@
         </ui:VisualElement>
 
         <ui:Label name="ascension-summary" text="" class="dialog-message" />
-        <ui:Label name="ascension-reward" text="" class="sub-number" />
 
         <ui:VisualElement name="ascension-tabs" class="segment-bar">
             <ui:Button name="ascension-tab-talents" text="天赋" class="segment-button selected" />
@@ -19,6 +18,10 @@
 
         <ui:ScrollView name="panel-list" class="upgrade-list" />
 
-        <ui:Button name="ascension-confirm" text="确认飞升" class="primary-button" />
+        <!-- 奖励 / 未达条件文案与确认按钮并排：抽屉纵向空间紧，不再用通栏大按钮独占一行 -->
+        <ui:VisualElement name="ascension-action" class="ascension-action">
+            <ui:Label name="ascension-reward" text="" class="sub-number" />
+            <ui:Button name="ascension-confirm" text="确认飞升" class="primary-button" />
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

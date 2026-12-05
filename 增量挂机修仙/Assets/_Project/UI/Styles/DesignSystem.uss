@@ -2844,3 +2844,59 @@
 .artifact-icon-artifact_4_stone_auto { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_auto.png?fileID=2800000&guid=36038742d8f67d94c9ebef464717c5e4&type=3"); }
 .artifact-icon-artifact_4_stone_crit { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_crit.png?fileID=2800000&guid=5541a7e620e88ea4b8aec65d51ece27d&type=3"); }
 .artifact-icon-artifact_4_stone_tap { background-image: url("project://database/Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_tap.png?fileID=2800000&guid=572ec32970ba5074092edb5ca2f4a876&type=3"); }
+
+/* ==========================================================================
+   飞升台抽屉适配（2026-12-05）
+   飞升并入底栏抽屉组时只套用了 .panel-bottom-sheet 的通用列表行收紧规则，
+   面板独有的境界摘要 / 奖励文案 / 确认飞升仍是全屏时代尺寸：5 行 30px 摘要占 218px、
+   确认按钮通栏 104px 高，700px 抽屉里列表视口只剩 93px（不到半行天赋卡片），
+   行内「升级 / 兑换」基本落在可视区外。
+   固定区压到约 370px（顶部内边距 20 + 标题 76 + 摘要 3 行 106 + 页签 76 + 操作行 76 + 底部内边距 16），
+   抽屉加高到 1000px 后列表视口约 606px，可完整露出 3 行卡片；
+   追加在文件尾保证覆盖上文 .panel-bottom-sheet / .panel-bg-ascension .overlay-panel 的同优先级规则
+   ========================================================================== */
+
+.panel-bg-ascension .overlay-panel {
+    height: 1000px;
+    padding-bottom: 16px;
+}
+
+/* 境界摘要：文案由 AscensionPanel 排成 3 行（每行两组「项：值」）；左内边距对齐列表卡片内的文字 */
+#ascension-summary {
+    font-size: 22px;
+    -unity-text-align: upper-left;
+    padding-left: 18px;
+    margin-bottom: 10px;
+}
+
+/* 操作行：奖励 / 未达条件文案占满剩余宽度（过长自动换行），确认按钮固定在右端 */
+.ascension-action {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 12px;
+    /* 固定区被压缩时不允许操作行收缩：确认按钮 64px 高，行高跟着 64，避免按钮溢出容器 */
+    flex-shrink: 0;
+    min-height: 64px;
+}
+
+#ascension-reward {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-size: 22px;
+    color: rgb(255, 224, 150);
+    text-shadow: 0 1px 3px rgba(6, 8, 14, 0.8);
+    -unity-text-align: middle-left;
+    white-space: normal;
+    padding-left: 18px;
+}
+
+/* 确认飞升：翡翠玉按钮源图 1024x250，280x64 保持原图比例（通栏 1024x104 在抽屉里过于笨重） */
+.panel-bg-ascension .primary-button {
+    width: 280px;
+    min-width: 0;
+    min-height: 64px;
+    margin: 0 0 0 12px;
+    padding: 0 20px;
+    font-size: 24px;
+    flex-shrink: 0;
+}
