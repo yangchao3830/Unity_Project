@@ -111,7 +111,7 @@ namespace Game.Data
         /// <summary>镇妖塔每日扫荡上限（批次③-3）；未配置时按 3 兜底。</summary>
         public int towerSweepsPerDay;
 
-        /// <summary>洞府扩建每档的灵脉扩容幅度（0.2 = +20% 修为秒产，批次⑤ P1-1）；未配置时按 0.2 兜底。</summary>
+        /// <summary>洞府扩建每档的灵脉扩容幅度（0.2 = +20% 灵石产出，批次⑤ P1-1；2026-12-05 修正为灵石产出加成）；未配置时按 0.2 兜底。</summary>
         public double caveExpansionBonusPercent;
 
         // ---------------- 批次⑥：镇妖塔快照口径 + 天劫疗伤 ----------------

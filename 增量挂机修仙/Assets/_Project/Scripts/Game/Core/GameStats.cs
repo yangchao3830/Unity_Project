@@ -56,7 +56,7 @@ namespace Game.Core
             UpgradeSystem upgrades,
             UpgradeSystem talents = null,
             ICollection<string> collectedArtifacts = null,
-            double caveCultivationPercent = 0,
+            double caveSpiritStonePercent = 0,
             IReadOnlyList<CodexRow> ascensionCodex = null,
             ICollection<string> equippedSkills = null,
             double skillSetBonusPercent = 0,
@@ -167,9 +167,11 @@ namespace Game.Core
 
             // 收集%战力注入已废弃（T1）：combatPowerPercent 列删除，收集加成统一由 T4 按 mainStatId 实现。
             // collectedArtifacts 参数保留（T4 上阵/收集语义复用）。
-            if (caveCultivationPercent > 0)
-                _stats.GetOrCreate(StatIds.CultivationPerSec)
-                    .AddModifier(StatModifier.AddPercent(caveCultivationPercent, "cave:cultivation"));
+            // 洞府扩建是灵石产出侧投资（2026-12-05 修正：此前误挂在修为秒产上）：
+            // 只提升挂机/挖矿的灵石产出，不进战力基值（战力只由修为秒产推导）。
+            if (caveSpiritStonePercent > 0)
+                _stats.GetOrCreate(StatIds.SpiritStonePerSec)
+                    .AddModifier(StatModifier.AddPercent(caveSpiritStonePercent, "cave:spirit_stone"));
 
             SetCombatPowerFromCultivation(configs);
         }

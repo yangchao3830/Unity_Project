@@ -6,8 +6,9 @@ using NUnit.Framework;
 namespace Game.Framework.Tests
 {
     /// <summary>
-    /// 批次⑤ P1-1：洞府扩建——顺序购买、每档固定灵脉扩容 +20% 修为秒产、跨飞升保留。
-    /// 2026-12-05 起取消三选一，旧存档按已建成档数统一折算（历史选择不再生效）。
+    /// 批次⑤ P1-1：洞府扩建——顺序购买、每档固定灵脉扩容 +20% 灵石产出、跨飞升保留。
+    /// 2026-12-05 起取消三选一，旧存档按已建成档数统一折算（历史选择不再生效）；
+    /// 同日修正加成口径：灵脉扩容作用于灵石产出，不再提升修为秒产/战力。
     /// </summary>
     public class CaveExpansionTests
     {
@@ -38,19 +39,23 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void Expand_GrantsFixedCultivationBonusAndFeedsCombatPower()
+        public void Expand_GrantsFixedSpiritStoneBonus()
         {
             var session = NewSession();
             session.Currencies.Set(CurrencyIds.SpiritStone, 1_000_000);
-            double baseline = session.Stats.CultivationPerSec.ToDouble();
+            double stoneBaseline = session.Stats.SpiritStonePerSec.ToDouble();
+            double cultivationBaseline = session.Stats.CultivationPerSec.ToDouble();
+            double powerBaseline = session.Stats.CombatPower.ToDouble();
 
             Assert.That(session.TryExpandCave(), Is.True);
 
-            Assert.That(session.CaveCultivationBonusPercent, Is.EqualTo(0.2).Within(1e-9));
+            Assert.That(session.CaveSpiritStoneBonusPercent, Is.EqualTo(0.2).Within(1e-9));
+            Assert.That(session.Stats.SpiritStonePerSec.ToDouble(),
+                Is.EqualTo(stoneBaseline * 1.2).Within(1e-6), "灵脉扩容：每档灵石产出 +20%");
             Assert.That(session.Stats.CultivationPerSec.ToDouble(),
-                Is.EqualTo(baseline * 1.2).Within(1e-6), "灵脉扩容：每档秒产 +20%");
+                Is.EqualTo(cultivationBaseline).Within(1e-6), "灵脉扩容不再提升修为秒产");
             Assert.That(session.Stats.CombatPower.ToDouble(),
-                Is.EqualTo(baseline * 1.2 * 100).Within(1e-6), "秒产增益接进战力线（战力 = 秒产 × 100）");
+                Is.EqualTo(powerBaseline).Within(1e-6), "战力只由修为秒产推导，洞府扩建不提升战力");
         }
 
         [Test]
@@ -58,7 +63,7 @@ namespace Game.Framework.Tests
         {
             var session = NewSession();
             session.Currencies.Set(CurrencyIds.SpiritStone, 1_000_000_000);
-            double baseline = session.Stats.CultivationPerSec.ToDouble();
+            double baseline = session.Stats.SpiritStonePerSec.ToDouble();
 
             for (int i = 0; i < 3; i++)
             {
@@ -66,8 +71,8 @@ namespace Game.Framework.Tests
             }
 
             Assert.That(session.CaveExpansionTier, Is.EqualTo(3));
-            Assert.That(session.CaveCultivationBonusPercent, Is.EqualTo(0.6).Within(1e-9), "三档叠成 +60%");
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(),
+            Assert.That(session.CaveSpiritStoneBonusPercent, Is.EqualTo(0.6).Within(1e-9), "三档叠成 +60%");
+            Assert.That(session.Stats.SpiritStonePerSec.ToDouble(),
                 Is.EqualTo(baseline * 1.6).Within(1e-6));
         }
 
@@ -83,8 +88,8 @@ namespace Game.Framework.Tests
             var session = GameSession.Create(TestConfigs.Load(), save);
             int baseLimit = session.Configs.Settings.secretMaxAttempts;
 
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(1.4).Within(1e-6),
-                "两档统一折算为 +40% 修为秒产");
+            Assert.That(session.Stats.SpiritStonePerSec.ToDouble(), Is.EqualTo(0.7).Within(1e-6),
+                "两档统一折算为 +40% 灵石产出");
             Assert.That(session.Secrets.MaxAttempts, Is.EqualTo(baseLimit), "旧「秘境密道」加成不再生效");
         }
 
@@ -106,8 +111,8 @@ namespace Game.Framework.Tests
             session.Ascend();
 
             Assert.That(session.CaveExpansionTier, Is.EqualTo(1), "扩建档数跨飞升保留");
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(1.2).Within(1e-6),
-                "飞升后炼气 1/秒 × 洞府 1.2，增益仍生效");
+            Assert.That(session.Stats.SpiritStonePerSec.ToDouble(), Is.EqualTo(0.6).Within(1e-6),
+                "飞升后基础灵石 0.5/秒 × 洞府 1.2，增益仍生效");
         }
 
         [Test]

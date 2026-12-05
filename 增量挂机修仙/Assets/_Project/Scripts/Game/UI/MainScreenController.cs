@@ -892,9 +892,9 @@ namespace Game.UI
             {
                 Name = next != null ? $"洞府扩建 · {next.name}" : "洞府扩建 · 大洞天已成",
                 Extra = $"已建成 {tier}/{total} 段"
-                        + (tier > 0 ? $" · 修为 +{_session.CaveCultivationBonusPercent * 100:0}%" : string.Empty),
+                        + (tier > 0 ? $" · 灵石 +{_session.CaveSpiritStoneBonusPercent * 100:0}%" : string.Empty),
                 Desc = next != null
-                    ? "建成即得灵脉扩容：修为秒产 +20%（跨飞升永久保留）"
+                    ? "建成即得灵脉扩容：灵石产出 +20%（跨飞升永久保留）"
                     : "八段灵脉扩容已全部生效（跨飞升永久保留）",
                 Cost = next != null ? "扩建需 ◆" + NumberFormatter.Format(next.cost, 0) : "已全部建成",
                 PrimaryText = next != null ? "扩建" : null,

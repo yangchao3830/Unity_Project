@@ -294,7 +294,7 @@ namespace Game.Core
             List<ArtifactInstanceSave> equippedArtifacts = ResolveEquippedArtifacts();
             Stats.Rebuild(
                 Configs, Realms.CurrentRealmId, Upgrades, Talents, Save.meta.seenArtifacts,
-                CaveCultivationBonusPercent, AscensionCodex.GetOwnedRows(),
+                CaveSpiritStoneBonusPercent, AscensionCodex.GetOwnedRows(),
                 equippedSkills, SkillLoadout.GetActiveSetBonus(), equippedArtifacts);
 
             // Dynamic bonuses: timed pill buffs + tower milestones must be re-applied after every recompute
@@ -356,7 +356,7 @@ namespace Game.Core
 
         // ---------------- Cave expansion (P1-1: large spirit-stone sink, kept across ascension) ----------------
 
-        /// <summary>Per-tier cultivation bonus (GameConfig.caveExpansionBonusPercent, default 20%).</summary>
+        /// <summary>Per-tier spirit-stone bonus (GameConfig.caveExpansionBonusPercent, default 20%).</summary>
         double CaveExpansionBonusPercent
         {
             get
@@ -376,13 +376,13 @@ namespace Game.Core
                 : null;
 
         /// <summary>
-        /// Total 灵脉扩容 bonus: every built tier grants a fixed +20% cultivation-per-second.
+        /// Total 灵脉扩容 bonus: every built tier grants a fixed +20% spirit-stone production.
         /// Old saves are folded by built tier count; the legacy per-tier choices are ignored.
         /// </summary>
-        public double CaveCultivationBonusPercent => CaveExpansionTier * CaveExpansionBonusPercent;
+        public double CaveSpiritStoneBonusPercent => CaveExpansionTier * CaveExpansionBonusPercent;
 
         /// <summary>
-        /// Buy the next cave tier: pays from the table in order and applies its fixed +20% cultivation bonus immediately.
+        /// Buy the next cave tier: pays from the table in order and applies its fixed +20% spirit-stone bonus immediately.
         /// </summary>
         public bool TryExpandCave()
         {
