@@ -178,6 +178,10 @@ namespace Game.Core
             // After load, register the current realm once: old saves lack maxRealmOrder, and skipping this leaves the codex empty.
             Codex.ObserveCurrentRealm();
 
+            // Encounter appears -> codex entry (accepting or declining does not matter). Subscribed before auto-advance
+            // so the guaranteed realm-breakthrough encounter during initialization is also recorded.
+            Events.Subscribe<EncounterOffered>(e => Codex.ObserveEncounter(e.Row != null ? e.Row.id : null));
+
             // Consume over-accumulated cultivation from old saves via auto-advance, otherwise a stray Breakthrough button appears.
             AutoAdvanceSubLevels();
 
@@ -565,6 +569,8 @@ namespace Game.Core
             SettleEncounterEffect(row.kind, "encounter:" + row.id, row.statId, row.effectKind,
                 row.effectValue, row.durationSeconds, row.rewardId, row.rewardCount, row.rewardTimeSeconds);
 
+            RecordEncounterHistory(row, accepted: true);
+
             // Accepting advances a chain (if any) and immediately offers the next step.
             Encounters.OnAccepted();
 
@@ -631,13 +637,41 @@ namespace Game.Core
                 SettleEncounterFailPenalty(option);
             }
 
+            RecordEncounterHistory(row, accepted: true);
             Encounters.OnAccepted();
             AutoAdvanceSubLevels();
             return true;
         }
 
-        /// <summary>Decline the current encounter: cooldown only, no effect.</summary>
-        public void DeclineEncounter() => Encounters.Consume();
+        /// <summary>Decline the current encounter: cooldown only, no effect (history records it as missed).</summary>
+        public void DeclineEncounter()
+        {
+            EncounterRow row = Encounters.Pending;
+            if (row != null) RecordEncounterHistory(row, accepted: false);
+            Encounters.Consume();
+        }
+
+        /// <summary>Recent encounters (newest first, max 10; result 1=accepted, 2=missed).</summary>
+        void RecordEncounterHistory(EncounterRow row, bool accepted)
+        {
+            if (row == null) return;
+
+            // 完成奇遇（接受并结算，成败都算）；主动放弃走 accepted=false，不计进度。
+            if (accepted) Quests.Advance(QuestMetrics.Encounter);
+
+            if (Save.meta.encounterHistory == null)
+                Save.meta.encounterHistory = new List<EncounterHistoryEntry>();
+
+            Save.meta.encounterHistory.Insert(0, new EncounterHistoryEntry
+            {
+                id = row.id,
+                result = accepted ? 1 : 2,
+                utcTicks = DateTime.UtcNow.Ticks
+            });
+
+            while (Save.meta.encounterHistory.Count > 10)
+                Save.meta.encounterHistory.RemoveAt(Save.meta.encounterHistory.Count - 1);
+        }
 
         /// <summary>
         /// Shared encounter-effect settlement entry (row effects and option effects use it):
@@ -686,14 +720,23 @@ namespace Game.Core
             }
         }
 
-        /// <summary>Option cost: dynamic (current rate x seconds) when costTimeSeconds is set, otherwise a fixed amount; rounded.</summary>
+        /// <summary>Option cost: percent of current stock, or current rate x seconds, or a fixed amount; rounded.</summary>
         BigNumber ComputeEncounterOptionCost(EncounterOptionRow option)
-            => option == null ? BigNumber.Zero : ComputeDynamicCost(option.costId, option.costCount, option.costTimeSeconds);
+            => option == null
+                ? BigNumber.Zero
+                : ComputeDynamicCost(option.costId, option.costCount, option.costTimeSeconds, option.costPercent);
 
-        /// <summary>Shared dynamic cost helper (option cost / fail penalty): rate x seconds, else fixed; rounded.</summary>
-        BigNumber ComputeDynamicCost(string costId, double costCount, double costTimeSeconds)
+        /// <summary>Shared dynamic cost helper (option cost / fail penalty): percent > rate x seconds > fixed; rounded.</summary>
+        BigNumber ComputeDynamicCost(string costId, double costCount, double costTimeSeconds, double percent = 0)
         {
             if (string.IsNullOrEmpty(costId)) return BigNumber.Zero;
+
+            // Percent cost (seclusion): pay a share of the player's current stock.
+            if (percent > 0)
+            {
+                BigNumber current = Currencies.Get(costId);
+                if (!current.IsZero) return (current * percent).Rounded();
+            }
 
             if (costTimeSeconds > 0)
             {

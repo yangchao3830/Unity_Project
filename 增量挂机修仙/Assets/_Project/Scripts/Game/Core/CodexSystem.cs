@@ -23,12 +23,13 @@ namespace Game.Core
         }
     }
 
-    /// <summary>图鉴分类常量，与 UI 的三个页签一一对应。</summary>
+    /// <summary>图鉴分类常量，与 UI 的四个页签一一对应。</summary>
     public static class CodexCategories
     {
         public const int Realm = 1;
         public const int Artifact = 2;
         public const int Boss = 3;
+        public const int Encounter = 4;
     }
 
     /// <summary>
@@ -54,6 +55,7 @@ namespace Game.Core
             // 老存档没有图鉴字段（JsonUtility 不跑字段初始化），缺字段时补空集合
             if (_meta.seenArtifacts == null) _meta.seenArtifacts = new List<string>();
             if (_meta.seenBosses == null) _meta.seenBosses = new List<string>();
+            if (_meta.seenEncounters == null) _meta.seenEncounters = new List<string>();
         }
 
         /// <summary>历史最高境界序号（图鉴按它判断境界是否已抵达）。</summary>
@@ -84,6 +86,14 @@ namespace Game.Core
             if (!_meta.seenBosses.Contains(bossId)) _meta.seenBosses.Add(bossId);
         }
 
+        /// <summary>记录遇到过的奇遇（出现即收录，选择与否不影响图鉴）。</summary>
+        public void ObserveEncounter(string encounterId)
+        {
+            if (string.IsNullOrEmpty(encounterId)) return;
+            if (!_configs.Encounters.Contains(encounterId)) return;
+            if (!_meta.seenEncounters.Contains(encounterId)) _meta.seenEncounters.Add(encounterId);
+        }
+
         // ---------------- 查询 ----------------
 
         public bool IsRealmDiscovered(RealmRow realm) => realm != null && _meta.maxRealmOrder >= realm.order;
@@ -93,6 +103,9 @@ namespace Game.Core
 
         public bool IsBossDiscovered(string bossId)
             => !string.IsNullOrEmpty(bossId) && _meta.seenBosses.Contains(bossId);
+
+        public bool IsEncounterDiscovered(string encounterId)
+            => !string.IsNullOrEmpty(encounterId) && _meta.seenEncounters.Contains(encounterId);
 
         /// <summary>某分类的全部条目（表内顺序）。</summary>
         public List<CodexEntry> BuildEntries(int category)
@@ -120,6 +133,11 @@ namespace Game.Core
                 // 突破劫 + 7 阶秘境怪按境界从低到高排，图鉴页签顺序和玩家推进顺序一致
                 bosses.Sort((a, b) => BossOrder(a).CompareTo(BossOrder(b)));
                 foreach (BossRow boss in bosses) entries.Add(BuildBossEntry(boss));
+            }
+            else if (category == CodexCategories.Encounter)
+            {
+                foreach (EncounterRow encounter in _configs.Encounters.Rows)
+                    entries.Add(BuildEncounterEntry(encounter));
             }
 
             return entries;
@@ -198,6 +216,22 @@ namespace Game.Core
             string desc = "血量 " + NumberFormatter.Format(new BigNumber(boss.hpBase), 0) +
                           " · 限时 " + boss.timeLimitSeconds + "s";
             return new CodexEntry(boss.id, boss.name, desc, true);
+        }
+
+        CodexEntry BuildEncounterEntry(EncounterRow encounter)
+        {
+            bool discovered = IsEncounterDiscovered(encounter.id);
+            if (!discovered)
+                return new CodexEntry(encounter.id, encounter.name, "尚未遇到（第 " + encounter.minRealmOrder + " 重后可能出现）", false);
+
+            string desc = encounter.desc;
+            if (!string.IsNullOrEmpty(encounter.chainName))
+                desc = "【" + encounter.chainName + " " + encounter.chainStep + "/" + encounter.chainTotal + "】" + desc;
+
+            string stars = EncounterRarity.Stars(encounter.rarity);
+            if (!string.IsNullOrEmpty(stars)) desc = stars + desc;
+
+            return new CodexEntry(encounter.id, encounter.name, desc, true);
         }
 
         static string Stars(int rarity)

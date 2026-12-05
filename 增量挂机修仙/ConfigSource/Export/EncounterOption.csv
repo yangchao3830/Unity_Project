@@ -1,17 +1,21 @@
-id,encounterId,order,label,desc,costId,costCount,costTimeSeconds,kind,statId,effectKind,effectValue,durationSeconds,rewardId,rewardCount,rewardTimeSeconds,successChance,failDesc,failPenaltyId,failPenaltyCount,failPenaltyTimeSeconds
-opt_lingqi_steady,enc_lingqi_tide,0,顺势打坐,稳住道心，修为产出 ×2 持续 30 秒,,0,0,1,CultivationPerSec,3,2,30,,0,0,0,,,0,0
-opt_lingqi_gamble,enc_lingqi_tide,1,引潮入体,冒险引动灵潮，修为产出 ×3 持续 60 秒,spirit_stone,200,0,1,CultivationPerSec,3,3,60,,0,0,0,,,0,0
-opt_stone_keep,enc_stone_rain,0,收下灵石,天边灵光坠落，灵石直接入账,,0,0,2,,0,0,0,spirit_stone,0,1800,0,,,0,0
-opt_stone_refine,enc_stone_rain,1,以石炼道,耗 1000 灵石换取修为,spirit_stone,1000,0,2,,0,0,0,cultivation,0,600,0,,,0,0
-opt_cave_force,enc_chain_cave_2,0,强破阵眼,强攻阵眼，成则大悟，败则反噬,,0,0,2,,0,0,0,cultivation,0,1800,0.6,阵纹反噬，修为受损,cultivation,0,900
-opt_cave_detour,enc_chain_cave_2,1,稳妥绕行,循阵纹缝隙缓行，收获较少但无风险,,0,0,2,,0,0,0,cultivation,0,600,0,,,0,0
-opt_cave_inherit,enc_chain_cave_3,0,接受传承,残魂灌顶，修为大涨,,0,0,2,,0,0,0,cultivation,0,3600,0,,,0,0
-opt_cave_treasure,enc_chain_cave_3,1,只取宝物,不碰传承，只收洞府遗宝,,0,0,2,,0,0,0,spirit_stone,0,1800,0,,,0,0
-opt_beast_fight,enc_combat_beast,0,迎战妖兽,正面迎战赤纹妖兽，胜则夺其灵材,,0,0,7,,0,0.85,30,spirit_stone,0,1800,0,,cultivation,0,600
-opt_beast_avoid,enc_combat_beast,1,绕道而行,不与妖兽纠缠，悄然离开,,0,0,0,,0,0,0,,0,0,0,,,0,0
-opt_rival_fight,enc_combat_rival,0,应战,与魔修一决高下,spirit_stone,500,0,7,,0,1.15,45,cultivation,0,3600,0,,spirit_stone,0,900
-opt_rival_refuse,enc_combat_rival,1,拒绝,不接这场无谓的挑战,,0,0,0,,0,0,0,,0,0,0,,,0,0
-opt_heart_face,enc_risk_heartdemon,0,直面心魔,以道心硬撼心魔，成则大悟，败则反噬,,0,0,2,,0,0,0,cultivation,0,3600,0.55,心魔反噬，修为倒退,cultivation,0,1800
-opt_heart_guard,enc_risk_heartdemon,1,守心不动,收束心神，稳稳压住心魔,,0,0,1,CultivationPerSec,3,1.5,60,,0,0,0,,,0,0
-opt_merchant_pill,enc_merchant_wander,0,买聚气丹,以三百灵石换一枚聚气丹,spirit_stone,300,0,4,,0,0,0,pill_juqi,1,0,0,,,0,0
-opt_merchant_herb,enc_merchant_wander,1,买灵草,以一百灵石换两株聚气草,spirit_stone,100,0,4,,0,0,0,herb_juqi,2,0,0,,,0,0
+id,encounterId,order,label,desc,costId,costCount,costTimeSeconds,kind,statId,effectKind,effectValue,durationSeconds,rewardId,rewardCount,rewardTimeSeconds,successChance,failDesc,failPenaltyId,failPenaltyCount,failPenaltyTimeSeconds,costPercent
+opt_lingqi_steady,enc_lingqi_tide,0,顺势打坐,稳住道心，修为产出 ×2 持续 30 秒,,0,0,1,CultivationPerSec,3,2,30,,0,0,0,,,0,0,0
+opt_lingqi_gamble,enc_lingqi_tide,1,引潮入体,冒险引动灵潮，修为产出 ×3 持续 60 秒,spirit_stone,200,0,1,CultivationPerSec,3,3,60,,0,0,0,,,0,0,0
+opt_stone_keep,enc_stone_rain,0,收下灵石,天边灵光坠落，灵石直接入账,,0,0,2,,0,0,0,spirit_stone,0,1800,0,,,0,0,0
+opt_stone_refine,enc_stone_rain,1,以石炼道,耗 1000 灵石换取修为,spirit_stone,1000,0,2,,0,0,0,cultivation,0,600,0,,,0,0,0
+opt_cave_force,enc_chain_cave_2,0,强破阵眼,强攻阵眼，成则大悟，败则反噬,,0,0,2,,0,0,0,cultivation,0,1800,0.6,阵纹反噬，修为受损,cultivation,0,900,0
+opt_cave_detour,enc_chain_cave_2,1,稳妥绕行,循阵纹缝隙缓行，收获较少但无风险,,0,0,2,,0,0,0,cultivation,0,600,0,,,0,0,0
+opt_cave_inherit,enc_chain_cave_3,0,接受传承,残魂灌顶，修为大涨,,0,0,2,,0,0,0,cultivation,0,3600,0,,,0,0,0
+opt_cave_treasure,enc_chain_cave_3,1,只取宝物,不碰传承，只收洞府遗宝,,0,0,2,,0,0,0,spirit_stone,0,1800,0,,,0,0,0
+opt_beast_fight,enc_combat_beast,0,迎战妖兽,正面迎战赤纹妖兽，胜则夺其灵材,,0,0,7,,0,0.85,30,spirit_stone,0,1800,0,,cultivation,0,600,0
+opt_beast_avoid,enc_combat_beast,1,绕道而行,不与妖兽纠缠，悄然离开,,0,0,0,,0,0,0,,0,0,0,,,0,0,0
+opt_rival_fight,enc_combat_rival,0,应战,与魔修一决高下,spirit_stone,500,0,7,,0,1.15,45,cultivation,0,3600,0,,spirit_stone,0,900,0
+opt_rival_refuse,enc_combat_rival,1,拒绝,不接这场无谓的挑战,,0,0,0,,0,0,0,,0,0,0,,,0,0,0
+opt_heart_face,enc_risk_heartdemon,0,直面心魔,以道心硬撼心魔，成则大悟，败则反噬,,0,0,2,,0,0,0,cultivation,0,3600,0.55,心魔反噬，修为倒退,cultivation,0,1800,0
+opt_heart_guard,enc_risk_heartdemon,1,守心不动,收束心神，稳稳压住心魔,,0,0,1,CultivationPerSec,3,1.5,60,,0,0,0,,,0,0,0
+opt_merchant_pill,enc_merchant_wander,0,买聚气丹,以三百灵石换一枚聚气丹,spirit_stone,300,0,4,,0,0,0,pill_juqi,1,0,0,,,0,0,0
+opt_merchant_herb,enc_merchant_wander,1,买灵草,以一百灵石换两株聚气草,spirit_stone,100,0,4,,0,0,0,herb_juqi,2,0,0,,,0,0,0
+opt_seclusion_enter,enc_seclusion,0,入定闭关,耗三成修为入定，修为产出 ×2.5 持续 15 分钟,cultivation,0,0,1,CultivationPerSec,3,2.5,900,,0,0,0,,,0,0,0.3
+opt_seclusion_leave,enc_seclusion,1,暂不闭关,不入定，继续赶路,,0,0,0,,0,0,0,,0,0,0,,,0,0,0
+opt_sword_inherit,enc_chain_sword_2,0,承剑意,引剑意入体，修为产出 ×3 持续 90 秒,,0,0,1,CultivationPerSec,3,3,90,,0,0,0,,,0,0,0
+opt_sword_stone,enc_chain_sword_2,1,取剑石,不碰剑意，只取剑冢灵石,,0,0,2,,0,0,0,spirit_stone,0,1800,0,,,0,0,0

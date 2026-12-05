@@ -15,7 +15,7 @@ namespace Game.UI
     /// </summary>
     public sealed class TabbedListPanel : UIPanel
     {
-        const int MaxTabs = 3;
+        const int MaxTabs = 4;
 
         readonly VisualElement _root;
         readonly ScrollView _list;

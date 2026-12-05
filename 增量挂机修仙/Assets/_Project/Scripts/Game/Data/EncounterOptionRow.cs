@@ -37,6 +37,9 @@ namespace Game.Data
         /// <summary>代价的动态定价时间当量（秒）：&gt;0 时按当前秒产 × 秒数扣费。</summary>
         public double costTimeSeconds;
 
+        /// <summary>按当前持有量百分比扣费（0.3 = 当前资源的 30%；&gt;0 时优先于固定/时间当量）。</summary>
+        public double costPercent;
+
         /// <summary>收益效果类型，见 EncounterKinds（0 = 无收益，纯叙事/仅展示）。</summary>
         public int kind;
 

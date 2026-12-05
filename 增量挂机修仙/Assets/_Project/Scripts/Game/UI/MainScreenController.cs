@@ -690,7 +690,7 @@ namespace Game.UI
 
         void CreateCodexPanel()
             => CreateTabbedPanel("codex", "图鉴",
-                new[] { "境界", "法宝", "Boss" }, BuildCodexRows, BuildCodexStatus, BuildCodexSummary);
+                new[] { "境界", "法宝", "Boss", "奇遇" }, BuildCodexRows, BuildCodexStatus, BuildCodexSummary);
 
         void CreateTabbedPanel(string panelId, string title, string[] tabTitles,
             System.Func<int, List<ActionListPanel.RowModel>> buildRows,
@@ -818,12 +818,21 @@ namespace Game.UI
             }
         }
 
+        static int CodexCategoryOf(int tab)
+        {
+            switch (tab)
+            {
+                case 0: return CodexCategories.Realm;
+                case 1: return CodexCategories.Artifact;
+                case 2: return CodexCategories.Boss;
+                default: return CodexCategories.Encounter;
+            }
+        }
+
         List<ActionListPanel.RowModel> BuildCodexRows(int tab)
         {
             var rows = new List<ActionListPanel.RowModel>();
-            int category = tab == 0
-                ? CodexCategories.Realm
-                : (tab == 1 ? CodexCategories.Artifact : CodexCategories.Boss);
+            int category = CodexCategoryOf(tab);
 
             foreach (CodexEntry entry in _session.Codex.BuildEntries(category))
             {
@@ -844,18 +853,14 @@ namespace Game.UI
         }
 
         string BuildCodexStatus(int tab)
-        {
-            int category = tab == 0
-                ? CodexCategories.Realm
-                : (tab == 1 ? CodexCategories.Artifact : CodexCategories.Boss);
-            return _session.Codex.BuildProgressText(category);
-        }
+            => _session.Codex.BuildProgressText(CodexCategoryOf(tab));
 
         string BuildCodexSummary(int tab)
         {
             if (tab == 0) return "抵达过的境界自动收录 · 点境界名随时回来查看";
             if (tab == 1) return "秘境 / 坊市 / 任务 / 奇遇获取即收录 · 飞升后法宝图鉴清空，需重新收集";
-            return "击败过的 Boss 自动收录 · 镇妖塔层主按层生成，不占图鉴位";
+            if (tab == 2) return "击败过的 Boss 自动收录 · 镇妖塔层主按层生成，不占图鉴位";
+            return "遇到过的奇遇自动收录（接受/错过都算） · 事件链按进度点亮";
         }
 
         /// <summary>Realm ID -> display name (falls back to the ID on misconfiguration, so the UI never shows an empty label).</summary>
@@ -1190,7 +1195,32 @@ namespace Game.UI
                 });
             }
 
+            AppendEncounterHistory(rows);
             return rows;
+        }
+
+        /// <summary>Append the last few resolved encounters (display only, no buttons) under the current pool.</summary>
+        void AppendEncounterHistory(List<ActionListPanel.RowModel> rows)
+        {
+            var history = _session.Save.meta.encounterHistory;
+            if (history == null || history.Count == 0) return;
+
+            int shown = 0;
+            foreach (EncounterHistoryEntry entry in history)
+            {
+                if (entry == null || shown >= 3) break;
+                if (!_session.Configs.Encounters.TryGet(entry.id, out EncounterRow row)) continue;
+
+                rows.Add(new ActionListPanel.RowModel
+                {
+                    Name = "· " + row.name,
+                    Extra = entry.result == 1 ? "已接受" : "已错过",
+                    Desc = DescribeEncounterDesc(row),
+                    Cost = "最近奇遇",
+                    PrimaryText = null
+                });
+                shown++;
+            }
         }
 
         /// <summary>Encounter description with an event-chain prefix (chain name + step/total).</summary>
@@ -1334,12 +1364,20 @@ namespace Game.UI
 
                 if (!string.IsNullOrEmpty(option.costId))
                 {
-                    BigNumber cost = option.costTimeSeconds > 0
-                        ? _session.GetPerSecRate(option.costId) * new BigNumber(option.costTimeSeconds)
-                        : new BigNumber(option.costCount);
-                    if (!cost.IsZero)
-                        message.Append("（消耗 ").Append(CurrencyName(option.costId))
-                            .Append(' ').Append(NumberFormatter.Format(cost.Rounded(), 0)).Append('）');
+                    if (option.costPercent > 0)
+                    {
+                        message.Append("（消耗 当前").Append(CurrencyName(option.costId))
+                            .Append(' ').Append((option.costPercent * 100).ToString("0")).Append("%）");
+                    }
+                    else
+                    {
+                        BigNumber cost = option.costTimeSeconds > 0
+                            ? _session.GetPerSecRate(option.costId) * new BigNumber(option.costTimeSeconds)
+                            : new BigNumber(option.costCount);
+                        if (!cost.IsZero)
+                            message.Append("（消耗 ").Append(CurrencyName(option.costId))
+                                .Append(' ').Append(NumberFormatter.Format(cost.Rounded(), 0)).Append('）');
+                    }
                 }
 
                 if (option.successChance > 0 && option.successChance < 1)

@@ -680,6 +680,62 @@ namespace Game.Framework.Tests
             Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(100).Within(1e-6));
             Assert.That(session.Inventory.Get("pill_juqi"), Is.EqualTo(1));
         }
+
+        [Test]
+        public void Codex_ObservesEncounterOnOffer()
+        {
+            var session = NewSession();
+
+            Assert.That(session.Codex.IsEncounterDiscovered("enc_lingqi_tide"), Is.False);
+            Assert.That(session.TryTriggerEncounter("enc_lingqi_tide"), Is.True);
+
+            Assert.That(session.Codex.IsEncounterDiscovered("enc_lingqi_tide"), Is.True,
+                "奇遇出现即收录（选择与否不影响）");
+            Assert.That(session.Codex.Total(CodexCategories.Encounter), Is.EqualTo(session.Configs.Encounters.Count));
+            Assert.That(session.Codex.Discovered(CodexCategories.Encounter), Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void History_RecordsAcceptedAndDeclined()
+        {
+            var session = NewSession();
+
+            Assert.That(session.TryTriggerEncounter("enc_lingqi_tide"), Is.True);
+            session.AcceptEncounter();
+
+            Assert.That(session.Save.meta.encounterHistory, Is.Not.Null);
+            Assert.That(session.Save.meta.encounterHistory.Count, Is.EqualTo(1));
+            Assert.That(session.Save.meta.encounterHistory[0].id, Is.EqualTo("enc_lingqi_tide"));
+            Assert.That(session.Save.meta.encounterHistory[0].result, Is.EqualTo(1), "1 = 接受");
+
+            session.Encounters.Tick(session.Encounters.ManualCooldownSeconds + 1);
+            Assert.That(session.TryTriggerEncounter("enc_stone_rain"), Is.True);
+            session.DeclineEncounter();
+
+            Assert.That(session.Save.meta.encounterHistory.Count, Is.EqualTo(2));
+            Assert.That(session.Save.meta.encounterHistory[0].id, Is.EqualTo("enc_stone_rain"));
+            Assert.That(session.Save.meta.encounterHistory[0].result, Is.EqualTo(2), "2 = 错过");
+        }
+
+        [Test]
+        public void Seclusion_ChargesPercentCost_AndAppliesBuff()
+        {
+            var session = NewSession();
+            session.Configs.Settings.autoSubLevelMaxOrder = 0; // 关闭自动进阶，精确校验百分比扣费
+            session.Realms.SetRealm("realm_02");
+            session.RebuildStats();
+
+            double baseRate = session.Stats.CultivationPerSec.ToDouble();
+            session.Currencies.Set(CurrencyIds.Cultivation, new BigNumber(1000));
+
+            Assert.That(session.TryTriggerEncounter("enc_seclusion"), Is.True);
+            Assert.That(session.AcceptEncounterOption("opt_seclusion_enter"), Is.True);
+
+            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(), Is.EqualTo(700).Within(1e-6),
+                "闭关扣当前修为的 30%");
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate * 2.5).Within(1e-6),
+                "闭关 buff：修为产出 ×2.5");
+        }
     }
 
     /// <summary>设置：默认值、存档往返、飞升不清空。</summary>

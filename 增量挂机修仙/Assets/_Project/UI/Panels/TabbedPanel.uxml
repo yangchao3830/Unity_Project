@@ -20,6 +20,7 @@
             <ui:Button name="tab-0" text="页签一" class="segment-button selected" />
             <ui:Button name="tab-1" text="页签二" class="segment-button" />
             <ui:Button name="tab-2" text="页签三" class="segment-button" />
+            <ui:Button name="tab-3" text="页签四" class="segment-button" />
         </ui:VisualElement>
 
         <ui:ScrollView name="panel-list" class="upgrade-list" />

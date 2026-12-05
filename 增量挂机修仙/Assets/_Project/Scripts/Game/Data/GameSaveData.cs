@@ -309,6 +309,12 @@ namespace Game.Data
         /// <summary>击败过的 Boss ID（图鉴收集，飞升不清空）。</summary>
         public List<string> seenBosses = new List<string>();
 
+        /// <summary>遇到过的奇遇 ID（图鉴收集，飞升不清空）。</summary>
+        public List<string> seenEncounters = new List<string>();
+
+        /// <summary>最近奇遇记录（最新在前，最多 10 条；飞升不清空）。</summary>
+        public List<EncounterHistoryEntry> encounterHistory = new List<EncounterHistoryEntry>();
+
         /// <summary>秘境掉落法宝的垫刀进度：Boss ID → 已连续击杀未掉落次数（飞升清空，2026-12-05 拍板）。</summary>
         public List<CounterEntry> artifactDropProgress = new List<CounterEntry>();
 
@@ -323,6 +329,15 @@ namespace Game.Data
 
         /// <summary>已兑换的修炼图鉴 ID（天赋点买断，加成永久生效，飞升不清空）。</summary>
         public List<string> ascensionCodex = new List<string>();
+    }
+
+    /// <summary>一条最近奇遇记录：结果 1=接受，2=错过。</summary>
+    [Serializable]
+    public class EncounterHistoryEntry
+    {
+        public string id;
+        public int result;
+        public long utcTicks;
     }
 
     /// <summary>玩家设置。既不参与结算，也不随飞升清空。</summary>
