@@ -688,7 +688,6 @@ namespace Game.UI
             int tier = Math.Clamp(item.Tier, 1, 4);
             int copies = _session.SkillLoadout.GetCopies(row.id);
             bool owned = copies > 0;
-            bool unlocked = _session.SkillLoadout.IsRealmUnlocked(row);
             VisualElement body, actions;
             var overlay = BuildDetailShell("skill-icon-" + row.id, tier,
                 $"{row.name} · {SkillLoadoutSystem.QualityNames[tier]}",
@@ -715,9 +714,7 @@ namespace Game.UI
 
             string noteText = owned
                 ? $"说明：已拥有该功法（{copies} 本），仍可继续购买副本囤积；副本不影响等级与装备。"
-                : unlocked
-                    ? "说明：购买后自动装备到功法栏（若有空槽），可继续用灵石升级；已拥有的功法同样会重复上架。"
-                    : "说明：当前境界尚未解锁该功法，提升境界后可购买。";
+                : "说明：购买后自动装备到功法栏（若有空槽），可继续用灵石升级；功法不设境界门槛，价格即购买门槛。";
             var note = new Label(noteText);
             note.AddToClassList("skill-detail-note");
             body.Add(note);
