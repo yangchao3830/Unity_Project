@@ -512,18 +512,27 @@ namespace Game.UI
             if (!any) _invScroll.Add(MakeHint("尚未收集法宝：去秘境挑战 Boss，或在货架购买成品。"));
         }
 
+        /// <summary>
+        /// 功法按「本」逐本展示：每本一个图标，不在单个格子里累计 ×N；
+        /// 上阵中的功法同样显示，并在其中一本上标「阵」角标。
+        /// </summary>
         void BuildSkillTiles(VisualElement grid)
         {
             bool any = false;
             foreach (SkillRow skill in _session.Configs.Skills.Rows)
             {
-                if (!_session.SkillLoadout.IsOwned(skill.id)) continue;
+                int copies = _session.SkillLoadout.GetCopies(skill.id);
+                if (copies <= 0) continue;
+
                 any = true;
                 int level = _session.Upgrades.GetLevel(skill.id);
-                int copies = _session.SkillLoadout.GetCopies(skill.id);
-                AddTile(grid, "skill-icon-" + skill.id, skill.name,
-                    copies > 1 ? $"Lv.{level} ×{copies}" : "Lv." + level, false, Math.Clamp(skill.quality, 1, 4),
-                    () => OpenItemDetail(MarketEntryKind.Skill, skill.id));
+                bool equipped = _session.SkillLoadout.IsEquipped(skill.id);
+                for (int i = 0; i < copies; i++)
+                {
+                    AddTile(grid, "skill-icon-" + skill.id, skill.name, "Lv." + level, equipped && i == 0,
+                        Math.Clamp(skill.quality, 1, 4),
+                        () => OpenItemDetail(MarketEntryKind.Skill, skill.id));
+                }
             }
             if (!any) _invScroll.Add(MakeHint("尚未拥有功法，可在上方货架购买。"));
         }

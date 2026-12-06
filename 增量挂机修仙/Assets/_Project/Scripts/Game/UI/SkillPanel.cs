@@ -42,8 +42,9 @@ namespace Game.UI
         readonly Dictionary<string, int> _cellStates = new Dictionary<string, int>();
         readonly Dictionary<int, Button> _slotButtons = new Dictionary<int, Button>();
         readonly Dictionary<int, Label> _slotLevelLabels = new Dictionary<int, Label>();
-        readonly Dictionary<string, Label> _cellLevelLabels = new Dictionary<string, Label>();
-        readonly Dictionary<string, Button> _bagCells = new Dictionary<string, Button>();
+        // 功法按「本」展示：同一功法可能有多本，每本一个格子，所以按 id 存一组标签 / 按钮。
+        readonly Dictionary<string, List<Label>> _cellLevelLabels = new Dictionary<string, List<Label>>();
+        readonly Dictionary<string, List<Button>> _bagCells = new Dictionary<string, List<Button>>();
 
         /// <summary>Fixed three-slot area (does not scroll with the inventory); rebuilt by RebuildAll.</summary>
         VisualElement _fixedZone;
@@ -275,7 +276,11 @@ namespace Game.UI
             string occupantId = _replaceSlot != 0 ? _session.SkillLoadout.GetEquipped(_replaceSlot) : string.Empty;
             foreach (var pair in _bagCells)
             {
-                pair.Value.EnableInClassList("skill-bag-cell-replace", _replaceSlot != 0 && pair.Key != occupantId);
+                bool highlight = _replaceSlot != 0 && pair.Key != occupantId;
+                foreach (Button cell in pair.Value)
+                {
+                    if (cell != null) cell.EnableInClassList("skill-bag-cell-replace", highlight);
+                }
             }
         }
 
@@ -357,15 +362,18 @@ namespace Game.UI
 
             foreach (var row in _session.Configs.Skills.Rows)
             {
-                if (!_session.SkillLoadout.IsOwned(row.id)) continue; // 未获得功法不占格（获取走其他模块）
-                grid.Add(BuildBagCell(row));
+                int copies = _session.SkillLoadout.GetCopies(row.id);
+                if (copies <= 0) continue; // 未获得功法不占格（获取走其他模块）
+
+                // 每本一个格子（正常叠加图片），不在单个格子里累计 ×N
+                for (int i = 0; i < copies; i++) grid.Add(BuildBagCell(row, i == 0));
             }
 
             _list.Add(grid);
             UIFonts.Apply(grid);
         }
 
-        VisualElement BuildBagCell(SkillRow row)
+        VisualElement BuildBagCell(SkillRow row, bool firstCopy)
         {
             int state = _cellStates.TryGetValue(row.id, out int s) ? s : ComputeCellState(row);
             _cellStates[row.id] = state;
@@ -384,20 +392,23 @@ namespace Game.UI
             name.AddToClassList("skill-bag-name");
             cell.Add(name);
 
-            if (state == StateEquipped)
+            // 副本逐本展示，只在本功法第一本上标「装」，避免每个副本都挂角标
+            if (state == StateEquipped && firstCopy)
             {
                 var mark = new Label("装");
                 mark.AddToClassList("skill-bag-equipped-mark");
                 cell.Add(mark);
             }
 
-            int copies = _session.SkillLoadout.GetCopies(row.id);
-            var level = new Label(copies > 1
-                ? $"Lv.{_session.Upgrades.GetLevel(row.id)} ×{copies}"
-                : $"Lv.{_session.Upgrades.GetLevel(row.id)}");
+            var level = new Label($"Lv.{_session.Upgrades.GetLevel(row.id)}");
             level.AddToClassList("skill-bag-level");
             cell.Add(level);
-            _cellLevelLabels[row.id] = level;
+            if (!_cellLevelLabels.TryGetValue(row.id, out List<Label> levelLabels))
+            {
+                levelLabels = new List<Label>();
+                _cellLevelLabels[row.id] = levelLabels;
+            }
+            levelLabels.Add(level);
 
             cell.clicked += () =>
             {
@@ -405,7 +416,12 @@ namespace Game.UI
                 RefreshDetail();
             };
 
-            _bagCells[row.id] = cell;
+            if (!_bagCells.TryGetValue(row.id, out List<Button> cells))
+            {
+                cells = new List<Button>();
+                _bagCells[row.id] = cells;
+            }
+            cells.Add(cell);
             if (_replaceSlot != 0) RefreshReplaceHighlight();
             return cell;
         }
@@ -416,10 +432,11 @@ namespace Game.UI
             foreach (var pair in _cellLevelLabels)
             {
                 if (!_session.Configs.Skills.TryGet(pair.Key, out var row) || pair.Value == null) continue;
-                int copies = _session.SkillLoadout.GetCopies(row.id);
-                pair.Value.text = copies > 1
-                    ? $"Lv.{_session.Upgrades.GetLevel(row.id)} ×{copies}"
-                    : $"Lv.{_session.Upgrades.GetLevel(row.id)}";
+                string text = $"Lv.{_session.Upgrades.GetLevel(row.id)}";
+                foreach (Label label in pair.Value)
+                {
+                    if (label != null) label.text = text;
+                }
             }
 
             for (int slot = 1; slot <= SkillLoadoutSystem.SlotCount; slot++)
