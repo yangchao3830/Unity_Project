@@ -21,6 +21,8 @@ MonoBehaviour:
   gameConfig: {fileID: 4900000, guid: 74b292a2f23b1bc429e748b80ad07944, type: 3}
   talent: {fileID: 4900000, guid: ec061fa98ecdf7c47ac870fcc9b7e549, type: 3}
   pill: {fileID: 4900000, guid: 6795e228cc788dc4e82f825ce269977c, type: 3}
+  pillEffect: {fileID: 4900000, guid: cd9e0409ee6afd24b9cae3d80929d376, type: 3}
+  pillIngredient: {fileID: 4900000, guid: 20273cfea80ddf743acdff87979e2da2, type: 3}
   shopItem: {fileID: 4900000, guid: 98cbc0daf5439d44ab932a69d89c8d47, type: 3}
   tower: {fileID: 4900000, guid: 6ed5ff7f63aecca40bcc5a17bb0af0a7, type: 3}
   quest: {fileID: 4900000, guid: 281bf9c00f32087438bade94fa080fae, type: 3}

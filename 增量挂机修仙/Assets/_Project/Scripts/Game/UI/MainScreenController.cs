@@ -873,24 +873,39 @@ namespace Game.UI
                     ? $"炼制需 ◆{NumberFormatter.Format(craftCost, 0)}（{pill.costTimeSeconds / 60.0:0.#} 分钟灵石产出）"
                     : "炼制需 ◆" + NumberFormatter.Format(craftCost, 0);
 
-                // Recipe with herbs: append "+ herb x2" to Cost, and merge the herb description and owned count into the description row.
+                // Recipe materials (PillIngredient): append "+ herb xN" per material, and merge names/owned counts into the description row.
                 string herbCostText = string.Empty;
                 string herbIntro = string.Empty;
-                if (!string.IsNullOrEmpty(pill.herbId) && pill.herbCount > 0)
+                IReadOnlyList<PillIngredientRow> materials = _session.Pills.IngredientsOf(id);
+                if (materials.Count > 0)
                 {
-                    int herbCount = _session.Inventory.Get(pill.herbId);
-                    canCraft &= herbCount >= pill.herbCount;
-                    string herbName = pill.herbId;
-                    string herbDesc = string.Empty;
-                    if (_session.Configs.Herbs.TryGet(pill.herbId, out HerbRow herb))
+                    var costParts = new List<string>(materials.Count);
+                    var introParts = new List<string>(materials.Count);
+
+                    for (int i = 0; i < materials.Count; i++)
                     {
-                        herbName = herb.name;
-                        herbDesc = herb.desc;
+                        PillIngredientRow material = materials[i];
+                        if (material == null || string.IsNullOrEmpty(material.herbId) || material.count <= 0) continue;
+
+                        int have = _session.Inventory.Get(material.herbId);
+                        canCraft &= have >= material.count;
+
+                        string herbName = material.herbId;
+                        string herbDesc = string.Empty;
+                        if (_session.Configs.Herbs.TryGet(material.herbId, out HerbRow herb))
+                        {
+                            herbName = herb.name;
+                            herbDesc = herb.desc;
+                        }
+
+                        costParts.Add($"{herbName}×{material.count}");
+                        introParts.Add(string.IsNullOrEmpty(herbDesc)
+                            ? $"{herbName}×{material.count} · 持有 {have}"
+                            : $"{herbName}（{herbDesc}）×{material.count} · 持有 {have}");
                     }
-                    herbCostText = $" + {herbName}×{pill.herbCount}";
-                    herbIntro = string.IsNullOrEmpty(herbDesc)
-                        ? $"\n主药：{herbName}×{pill.herbCount} · 持有 {herbCount}"
-                        : $"\n主药：{herbName}（{herbDesc}）×{pill.herbCount} · 持有 {herbCount}";
+
+                    if (costParts.Count > 0) herbCostText = " + " + string.Join(" + ", costParts);
+                    if (introParts.Count > 0) herbIntro = "\n主药：" + string.Join("；", introParts);
                 }
 
                 // Use cooldown (P0-1): disable Use while cooling down and show the remainder next to the owned count.

@@ -25,6 +25,8 @@ namespace Game.Data
         public TextAsset gameConfig;
         public TextAsset talent;
         public TextAsset pill;
+        public TextAsset pillEffect;
+        public TextAsset pillIngredient;
         public TextAsset shopItem;
         public TextAsset tower;
         public TextAsset quest;

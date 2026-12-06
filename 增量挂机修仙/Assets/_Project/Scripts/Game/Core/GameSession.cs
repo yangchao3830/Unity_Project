@@ -849,7 +849,9 @@ namespace Game.Core
             // Breakthrough-success pills (legacy foundation-pill mechanic, unused by config) attach no buff, only a one-off bonus.
             if (Configs.Pills.TryGet(pillId, out PillRow pill) && pill.useKind == PillUseKinds.BreakthroughChance)
             {
-                AddBreakthroughBonus(pill.effectValue);
+                // 突破丹的效果值来自效果子表（当前无配置使用，保留通道）
+                IReadOnlyList<PillEffectRow> effects = Pills.EffectsOf(pillId);
+                if (effects.Count > 0 && effects[0] != null) AddBreakthroughBonus(effects[0].effectValue);
                 return true;
             }
 

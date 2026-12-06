@@ -2,11 +2,11 @@
   "version": 2,
   "rows": [
     {"id":"shop_juqi","name":"聚气丹","itemId":"pill_juqi","cost":320,"amount":1,"priceRatio":4},
-    {"id":"shop_jizhu","name":"气血丹","itemId":"pill_jizhu","cost":1200,"amount":1,"priceRatio":4},
+    {"id":"shop_jizhu","name":"聚灵丹","itemId":"pill_jizhu","cost":1200,"amount":1,"priceRatio":4},
     {"id":"shop_hujie","name":"赤焰丹","itemId":"pill_hujie","cost":2000,"amount":1,"priceRatio":4},
     {"id":"shop_xuanbing","name":"玄冰丹","itemId":"pill_xuanbing","cost":6000,"amount":1,"priceRatio":4},
-    {"id":"shop_youming","name":"幽冥丹","itemId":"pill_youming","cost":32000,"amount":1,"priceRatio":4},
-    {"id":"shop_liekong","name":"裂空丹","itemId":"pill_liekong","cost":160000,"amount":1,"priceRatio":4},
-    {"id":"shop_hundun","name":"混沌丹","itemId":"pill_hundun","cost":800000,"amount":1,"priceRatio":4}
+    {"id":"shop_youming","name":"幽冥丹","itemId":"pill_youming","cost":12000,"amount":1,"priceRatio":4},
+    {"id":"shop_liekong","name":"裂空丹","itemId":"pill_liekong","cost":80000,"amount":1,"priceRatio":4},
+    {"id":"shop_hundun","name":"混沌丹","itemId":"pill_hundun","cost":400000,"amount":1,"priceRatio":4}
   ]
 }

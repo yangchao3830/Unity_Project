@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "rows": [
+    {"id":"ing_juqi_1","pillId":"pill_juqi","herbId":"herb_juqi","count":2},
+    {"id":"ing_jizhu_1","pillId":"pill_jizhu","herbId":"herb_xueshen","count":2},
+    {"id":"ing_jizhu_2","pillId":"pill_jizhu","herbId":"herb_juqi","count":2},
+    {"id":"ing_hujie_1","pillId":"pill_hujie","herbId":"herb_chiyanhua","count":2},
+    {"id":"ing_xuanbing_1","pillId":"pill_xuanbing","herbId":"herb_xuanbingzhi","count":2},
+    {"id":"ing_xuanbing_2","pillId":"pill_xuanbing","herbId":"herb_xueshen","count":5},
+    {"id":"ing_youming_1","pillId":"pill_youming","herbId":"herb_youminglian","count":2},
+    {"id":"ing_youming_2","pillId":"pill_youming","herbId":"herb_juqi","count":5},
+    {"id":"ing_liekong_1","pillId":"pill_liekong","herbId":"herb_liekongguo","count":2},
+    {"id":"ing_liekong_2","pillId":"pill_liekong","herbId":"herb_chiyanhua","count":10},
+    {"id":"ing_hundun_1","pillId":"pill_hundun","herbId":"herb_hundunlinggen","count":2},
+    {"id":"ing_hundun_2","pillId":"pill_hundun","herbId":"herb_juqi","count":20},
+    {"id":"ing_hundun_3","pillId":"pill_hundun","herbId":"herb_youminglian","count":10},
+    {"id":"ing_hundun_4","pillId":"pill_hundun","herbId":"herb_xueshen","count":20},
+    {"id":"ing_hundun_5","pillId":"pill_hundun","herbId":"herb_xuanbingzhi","count":10}
+  ]
+}

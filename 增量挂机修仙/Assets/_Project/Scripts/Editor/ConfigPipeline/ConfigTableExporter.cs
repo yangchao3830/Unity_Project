@@ -43,6 +43,8 @@ namespace Game.Tools.ConfigPipeline
                 total += ExportTable<GameConfigRow>("GameConfig", r => r.id, report);
                 total += ExportTable<TalentRow>("Talent", r => r.id, report);
                 total += ExportTable<PillRow>("Pill", r => r.id, report);
+                total += ExportTable<PillEffectRow>("PillEffect", r => r.id, report);
+                total += ExportTable<PillIngredientRow>("PillIngredient", r => r.id, report);
                 total += ExportTable<ShopItemRow>("ShopItem", r => r.id, report);
                 total += ExportTable<TowerRow>("Tower", r => r.id, report);
                 total += ExportTable<QuestRow>("Quest", r => r.id, report);
@@ -83,6 +85,8 @@ namespace Game.Tools.ConfigPipeline
                 total += ValidateTable<GameConfigRow>("GameConfig", r => r.id, report);
                 total += ValidateTable<TalentRow>("Talent", r => r.id, report);
                 total += ValidateTable<PillRow>("Pill", r => r.id, report);
+                total += ValidateTable<PillEffectRow>("PillEffect", r => r.id, report);
+                total += ValidateTable<PillIngredientRow>("PillIngredient", r => r.id, report);
                 total += ValidateTable<ShopItemRow>("ShopItem", r => r.id, report);
                 total += ValidateTable<TowerRow>("Tower", r => r.id, report);
                 total += ValidateTable<QuestRow>("Quest", r => r.id, report);
@@ -176,6 +180,8 @@ namespace Game.Tools.ConfigPipeline
             manifest.gameConfig = LoadJsonAsset("GameConfig");
             manifest.talent = LoadJsonAsset("Talent");
             manifest.pill = LoadJsonAsset("Pill");
+            manifest.pillEffect = LoadJsonAsset("PillEffect");
+            manifest.pillIngredient = LoadJsonAsset("PillIngredient");
             manifest.shopItem = LoadJsonAsset("ShopItem");
             manifest.tower = LoadJsonAsset("Tower");
             manifest.quest = LoadJsonAsset("Quest");

@@ -38,8 +38,8 @@ namespace Game.Framework.Tests
             Assert.That(session.Pills.Craft("pill_juqi"), Is.True);
 
             Assert.That(session.Pills.Count("pill_juqi"), Is.EqualTo(1));
-            // 动态定价（P0-1）：炼气基础灵石秒产 0.5 × 120s = 60
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(940).Within(1e-6));
+            // 2026-12-06 起全部丹药固定价：聚气丹 80
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(920).Within(1e-6));
         }
 
         [Test]
@@ -77,7 +77,7 @@ namespace Game.Framework.Tests
 
             double before = session.Stats.CultivationPerSec.ToDouble();
             session.UsePill("pill_juqi");
-            session.Tick(61); // 超过 60 秒
+            session.Tick(1801); // 超过 30 分钟
 
             Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before).Within(1e-6));
         }
@@ -86,20 +86,18 @@ namespace Game.Framework.Tests
         public void Pill_SameStatBuffs_ReplaceNotStack()
         {
             var session = NewSession();
-            GrantStone(session, 1_000_000);
-            session.Inventory.TryAdd("herb_juqi", 2);
-            session.Inventory.TryAdd("herb_youminglian", 2);
-            session.Pills.Craft("pill_juqi");
-            session.Pills.Craft("pill_youming");
+            session.Inventory.TryAdd("pill_juqi", 1);
+            session.Inventory.TryAdd("pill_hundun", 1);
 
             double before = session.Stats.CultivationPerSec.ToDouble();
             session.UsePill("pill_juqi");
             Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before * 1.1).Within(1e-6));
 
-            // 同属性（修为产出）丹药互相顶替：幽冥丹 +50% 覆盖聚气丹 +10%，不叠成 +60%
-            session.UsePill("pill_youming");
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before * 1.5).Within(1e-6));
-            Assert.That(session.Buffs.Active, Has.Count.EqualTo(1), "同属性只保留一个槽");
+            // 同属性（修为产出）丹药互相顶替：混沌丹 +30% 覆盖聚气丹 +10%，不叠成 +40%
+            session.UsePill("pill_hundun");
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before * 1.3).Within(1e-6));
+            // 混沌丹四槽同时生效（修为/灵石/点击灵石/点击修为），修为槽是覆盖不是新增
+            Assert.That(session.Buffs.Active, Has.Count.EqualTo(4), "四个属性槽，同属性用覆盖");
         }
 
         [Test]
@@ -129,12 +127,12 @@ namespace Game.Framework.Tests
 
             Assert.That(session.Shop.Buy("shop_juqi"), Is.True);
             Assert.That(session.Inventory.Get("pill_juqi"), Is.EqualTo(1));
-            // 应急价 = 炼制价 ×4（批次④-N5）：0.5 × 120 × 4 = 240
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(760).Within(1e-6));
+            // 应急价 = 炼制价 ×4（批次④-N5）：80 × 4 = 320
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(680).Within(1e-6));
 
             Assert.That(session.Shop.Sell("pill_juqi", 1), Is.True);
             // 卖出回收 30% 按炼制价计（不随商店涨价）：80 * 0.3 = 24
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(784).Within(1e-6));
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(704).Within(1e-6));
             Assert.That(session.Inventory.Get("pill_juqi"), Is.EqualTo(0));
         }
 

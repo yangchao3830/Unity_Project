@@ -59,7 +59,7 @@ namespace Game.Core
     {
         public const string JuQi = "pill_juqi";
 
-        /// <summary>气血丹（原筑基丹）：修为产出限时加成。</summary>
+        /// <summary>聚灵丹（原气血丹/筑基丹）：灵石产出限时加成。</summary>
         public const string ZhuJi = "pill_jizhu";
 
         /// <summary>赤焰丹（原护劫丹）：战力限时加成。</summary>

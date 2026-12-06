@@ -70,8 +70,8 @@ namespace Game.Framework.Tests
             session.Inventory.TryAdd("herb_juqi", 3);
 
             Assert.That(session.Pills.Craft("pill_juqi"), Is.True);
-            // 动态定价（P0-1）：炼气基础灵石秒产 0.5 × 120s = 60
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(940).Within(1e-6));
+            // 2026-12-06 起全部丹药固定价：聚气丹 80
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(920).Within(1e-6));
             Assert.That(session.Inventory.Get("herb_juqi"), Is.EqualTo(1));
             Assert.That(session.Pills.Count("pill_juqi"), Is.EqualTo(1));
         }

@@ -58,27 +58,42 @@ namespace Game.Core
         public IReadOnlyList<ActiveBuff> Active => _buffs;
 
         /// <summary>
-        /// 使用丹药：按「属性槽」挂限时加成——同属性丹药后吃覆盖先吃（2026-12-01：
-        /// 修为/战力/灵石各一个槽，同类加成不叠加），不同属性丹药互不影响；
-        /// 同一颗丹药重复服用仍是刷新持续时间。
+        /// 使用丹药：按效果子表逐条挂「属性槽」——同属性后吃覆盖先吃，不同属性并存
+        /// （混沌丹四槽同时生效）；同一颗丹药重复服用仍是刷新持续时间。
         /// </summary>
-        public bool Apply(PillRow pill)
+        public bool Apply(PillRow pill, IReadOnlyList<PillEffectRow> effects)
         {
-            if (pill == null) return false;
+            if (pill == null || effects == null) return false;
 
-            string slot = "pill:" + pill.effectStatId;
+            bool applied = false;
+            for (int i = 0; i < effects.Count; i++)
+            {
+                PillEffectRow effect = effects[i];
+                if (effect == null || string.IsNullOrEmpty(effect.statId)) continue;
+
+                applied |= ApplyOrRefresh("pill:" + effect.statId, effect.statId,
+                    effect.effectKind, effect.effectValue, pill.durationSeconds);
+            }
+
+            return applied;
+        }
+
+        bool ApplyOrRefresh(string slot, string statId, int effectKind, double value, double durationSeconds)
+        {
+            if (durationSeconds <= 0) return false;
+
             for (int i = 0; i < _buffs.Count; i++)
             {
                 if (_buffs[i].SourceId != slot) continue;
-                _buffs[i].EffectKind = pill.effectKind;
-                _buffs[i].Value = pill.effectValue;
-                _buffs[i].RemainingSeconds = pill.durationSeconds;
-                _buffs[i].DurationSeconds = pill.durationSeconds;
+                _buffs[i].EffectKind = effectKind;
+                _buffs[i].Value = value;
+                _buffs[i].RemainingSeconds = durationSeconds;
+                _buffs[i].DurationSeconds = durationSeconds;
                 _buffs[i].Decays = false;
                 return true;
             }
 
-            return ApplyTimed(slot, pill.effectStatId, pill.effectKind, pill.effectValue, pill.durationSeconds);
+            return ApplyTimed(slot, statId, effectKind, value, durationSeconds);
         }
 
         /// <summary>

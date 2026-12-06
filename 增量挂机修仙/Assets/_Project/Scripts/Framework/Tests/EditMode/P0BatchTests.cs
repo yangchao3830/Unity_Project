@@ -9,57 +9,29 @@ namespace Game.Framework.Tests
 {
     /// <summary>
     /// P0 批次（07 清单 §三）：
-    /// P0-1 聚气丹动态定价（2 分钟灵石产出）+ 90s 服用冷却；
+    /// 丹药固定价（2026-12-06 起取消动态定价）+ 3600s 服用冷却；
     /// P0-2 灵气余韵——大境界进阶瞬间秒产 ×2，15 分钟线性衰减回 ×1。
     /// </summary>
     public class P0BatchTests
     {
         static GameSession NewSession() => GameSession.Create(TestConfigs.Load(), new GameSaveData());
 
-        // ---------------- P0-1 动态定价 ----------------
+        // ---------------- 丹药固定价 ----------------
 
         [Test]
-        public void Pill_DynamicPrice_ScalesWithStoneRate()
+        public void Pill_CraftCost_IsFixedForAllPills()
         {
             var session = NewSession();
-            // 炼气基础灵石秒产 0.5 → 聚气丹 = 0.5 × 120 = 60
-            Assert.That(session.Pills.GetCraftCost("pill_juqi").ToDouble(), Is.EqualTo(60).Within(1e-6));
-
+            // 灵石秒产上涨不影响炼制价：全部丹药 costTimeSeconds=0，按 Pill.cost 固定价
             session.Stats.All.GetOrCreate(StatIds.SpiritStonePerSec)
                 .AddModifier(StatModifier.Multiply(10, "test:rate"));
 
-            Assert.That(session.Pills.GetCraftCost("pill_juqi").ToDouble(), Is.EqualTo(600).Within(1e-6),
-                "动态价 = 当前灵石秒产 × costTimeSeconds");
-
-            session.Currencies.Set(CurrencyIds.SpiritStone, 1000);
-            session.Inventory.TryAdd("herb_juqi", 2);
-            Assert.That(session.Pills.Craft("pill_juqi"), Is.True);
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(400).Within(1e-6),
-                "扣费与显示同一个动态价");
+            Assert.That(session.Pills.GetCraftCost("pill_juqi").ToDouble(), Is.EqualTo(80).Within(1e-6));
+            Assert.That(session.Pills.GetCraftCost("pill_jizhu").ToDouble(), Is.EqualTo(300).Within(1e-6));
+            Assert.That(session.Pills.GetCraftCost("pill_hundun").ToDouble(), Is.EqualTo(100000).Within(1e-6));
         }
 
-        [Test]
-        public void Pill_DynamicPrice_FallsBackToFixedCost_WithoutResolver()
-        {
-            var session = NewSession();
-            session.Pills.PriceResolver = null;
-
-            Assert.That(session.Pills.GetCraftCost("pill_juqi").ToDouble(), Is.EqualTo(80).Within(1e-6),
-                "未注入 resolver 时回退 Pill.cost 固定价");
-        }
-
-        [Test]
-        public void Pill_FixedPricePills_IgnoreDynamicPricing()
-        {
-            var session = NewSession();
-            session.Stats.All.GetOrCreate(StatIds.SpiritStonePerSec)
-                .AddModifier(StatModifier.Multiply(10, "test:rate"));
-
-            Assert.That(session.Pills.GetCraftCost("pill_jizhu").ToDouble(), Is.EqualTo(300).Within(1e-6),
-                "costTimeSeconds=0 的丹药仍按固定价");
-        }
-
-        // ---------------- P0-1 服用冷却 ----------------
+        // ---------------- 服用冷却 ----------------
 
         [Test]
         public void Pill_UseCooldown_BlocksWithinWindow_AllowsAfter()
@@ -74,10 +46,10 @@ namespace Game.Framework.Tests
             Assert.That(session.Pills.Craft("pill_juqi"), Is.True);
 
             Assert.That(session.Pills.Use("pill_juqi"), Is.True, "首次服用成功");
-            Assert.That(session.Pills.Use("pill_juqi"), Is.False, "90s 冷却内第二次服用应被挡");
+            Assert.That(session.Pills.Use("pill_juqi"), Is.False, "3600s 冷却内第二次服用应被挡");
             Assert.That(session.Pills.CooldownRemaining("pill_juqi"), Is.GreaterThan(0));
 
-            ticks += (long)(89 * TimeSpan.TicksPerSecond);
+            ticks += (long)(3599 * TimeSpan.TicksPerSecond);
             Assert.That(session.Pills.Use("pill_juqi"), Is.False, "冷却还剩 1 秒，仍要挡");
 
             ticks += 2 * TimeSpan.TicksPerSecond;
@@ -105,7 +77,7 @@ namespace Game.Framework.Tests
                 "冷却持久化（批次④-N4）：重启后仍在冷却");
             Assert.That(restored.Pills.Use("pill_juqi"), Is.False, "重启不能清冷却刷服用");
 
-            ticks += (long)(91 * TimeSpan.TicksPerSecond);
+            ticks += (long)(3601 * TimeSpan.TicksPerSecond);
             Assert.That(restored.Pills.Use("pill_juqi"), Is.True, "冷却随绝对时间戳自然结束");
         }
 

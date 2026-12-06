@@ -342,7 +342,7 @@ namespace Game.Framework.Tests
         {
             var session = NewSession();
             session.Currencies.Set(CurrencyIds.SpiritStone, 1000000);
-            Assert.That(session.Inventory.TryAdd("pill_juqi", 20), Is.True, "聚气丹 maxCarry=20");
+            Assert.That(session.Inventory.TryAdd("pill_juqi", 99), Is.True, "聚气丹 maxCarry=99");
 
             // 槽 0 即聚气丹（炼气境），背包已满 → 购买失败且不扣灵石
             Assert.That(session.Market.TryBuy(MarketSystem.TabPills, 0), Is.False);
@@ -350,7 +350,7 @@ namespace Game.Framework.Tests
 
             Assert.That(session.Inventory.TryRemove("pill_juqi", 1), Is.True);
             Assert.That(session.Market.TryBuy(MarketSystem.TabPills, 0), Is.True);
-            Assert.That(session.Inventory.Get("pill_juqi"), Is.EqualTo(20));
+            Assert.That(session.Inventory.Get("pill_juqi"), Is.EqualTo(99));
         }
 
         [Test]

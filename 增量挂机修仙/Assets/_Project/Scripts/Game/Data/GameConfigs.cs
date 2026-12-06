@@ -19,6 +19,8 @@ namespace Game.Data
             ConfigTable<GameConfigRow> gameConfig,
             ConfigTable<TalentRow> talents,
             ConfigTable<PillRow> pills,
+            ConfigTable<PillEffectRow> pillEffects,
+            ConfigTable<PillIngredientRow> pillIngredients,
             ConfigTable<ShopItemRow> shopItems,
             ConfigTable<TowerRow> towers,
             ConfigTable<QuestRow> quests,
@@ -40,6 +42,8 @@ namespace Game.Data
             GameConfig = gameConfig ?? throw new ArgumentNullException(nameof(gameConfig));
             Talents = talents ?? throw new ArgumentNullException(nameof(talents));
             Pills = pills ?? throw new ArgumentNullException(nameof(pills));
+            PillEffects = pillEffects ?? throw new ArgumentNullException(nameof(pillEffects));
+            PillIngredients = pillIngredients ?? throw new ArgumentNullException(nameof(pillIngredients));
             ShopItems = shopItems ?? throw new ArgumentNullException(nameof(shopItems));
             Towers = towers ?? throw new ArgumentNullException(nameof(towers));
             Quests = quests ?? throw new ArgumentNullException(nameof(quests));
@@ -64,6 +68,12 @@ namespace Game.Data
         public ConfigTable<GameConfigRow> GameConfig { get; }
         public ConfigTable<TalentRow> Talents { get; }
         public ConfigTable<PillRow> Pills { get; }
+
+        /// <summary>丹药效果子表（一味丹药多条效果，按 pillId 归属）。</summary>
+        public ConfigTable<PillEffectRow> PillEffects { get; }
+
+        /// <summary>丹药材料子表（一味丹药多种主药，按 pillId 归属）。</summary>
+        public ConfigTable<PillIngredientRow> PillIngredients { get; }
         public ConfigTable<ShopItemRow> ShopItems { get; }
         public ConfigTable<TowerRow> Towers { get; }
         public ConfigTable<QuestRow> Quests { get; }
@@ -104,6 +114,8 @@ namespace Game.Data
                 ConfigLoader.LoadFromTextAsset<GameConfigRow>(manifest.gameConfig, r => r.id, "GameConfig"),
                 ConfigLoader.LoadFromTextAsset<TalentRow>(manifest.talent, r => r.id, "Talent"),
                 ConfigLoader.LoadFromTextAsset<PillRow>(manifest.pill, r => r.id, "Pill"),
+                ConfigLoader.LoadFromTextAsset<PillEffectRow>(manifest.pillEffect, r => r.id, "PillEffect"),
+                ConfigLoader.LoadFromTextAsset<PillIngredientRow>(manifest.pillIngredient, r => r.id, "PillIngredient"),
                 ConfigLoader.LoadFromTextAsset<ShopItemRow>(manifest.shopItem, r => r.id, "ShopItem"),
                 ConfigLoader.LoadFromTextAsset<TowerRow>(manifest.tower, r => r.id, "Tower"),
                 ConfigLoader.LoadFromTextAsset<QuestRow>(manifest.quest, r => r.id, "Quest"),

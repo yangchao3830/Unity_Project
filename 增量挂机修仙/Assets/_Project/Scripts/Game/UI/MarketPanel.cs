@@ -400,8 +400,22 @@ namespace Game.UI
 
         string PillEffectText(PillRow pill)
         {
-            string value = pill.effectKind == 2 ? $"+{pill.effectValue * 100:0.#}%" : $"+{pill.effectValue:0.##}";
-            return $"{StatIds.DisplayName(pill.effectStatId)} {value} / {pill.durationSeconds:0} 秒";
+            IReadOnlyList<PillEffectRow> effects = _session.Pills.EffectsOf(pill.id);
+            if (effects.Count == 0) return string.Empty;
+
+            var parts = new List<string>(effects.Count);
+            for (int i = 0; i < effects.Count; i++)
+            {
+                PillEffectRow effect = effects[i];
+                if (effect == null || string.IsNullOrEmpty(effect.statId)) continue;
+
+                string value = effect.effectKind == 2
+                    ? $"+{effect.effectValue * 100:0.#}%"
+                    : $"+{effect.effectValue:0.##}";
+                parts.Add($"{StatIds.DisplayName(effect.statId)} {value}");
+            }
+
+            return parts.Count == 0 ? string.Empty : $"{string.Join("、", parts)} / {pill.durationSeconds:0} 秒";
         }
 
         string SkillEffectText(string statId, double perLevel, int effectKind)

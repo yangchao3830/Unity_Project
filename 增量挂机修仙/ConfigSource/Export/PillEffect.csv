@@ -1,0 +1,11 @@
+id,pillId,statId,effectValue,effectKind
+eff_juqi_cultivation,pill_juqi,CultivationPerSec,0.1,2
+eff_jizhu_stone,pill_jizhu,SpiritStonePerSec,0.1,2
+eff_hujie_power,pill_hujie,CombatPower,0.1,2
+eff_xuanbing_tap_stone,pill_xuanbing,SpiritStonePerTap,0.2,2
+eff_youming_tap_cultivation,pill_youming,CultivationPerTap,0.2,2
+eff_liekong_power,pill_liekong,CombatPower,0.3,2
+eff_hundun_cultivation,pill_hundun,CultivationPerSec,0.3,2
+eff_hundun_stone,pill_hundun,SpiritStonePerSec,0.2,2
+eff_hundun_tap_stone,pill_hundun,SpiritStonePerTap,0.3,2
+eff_hundun_tap_cultivation,pill_hundun,CultivationPerTap,0.3,2

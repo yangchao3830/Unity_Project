@@ -1,0 +1,16 @@
+id,pillId,herbId,count
+ing_juqi_1,pill_juqi,herb_juqi,2
+ing_jizhu_1,pill_jizhu,herb_xueshen,2
+ing_jizhu_2,pill_jizhu,herb_juqi,2
+ing_hujie_1,pill_hujie,herb_chiyanhua,2
+ing_xuanbing_1,pill_xuanbing,herb_xuanbingzhi,2
+ing_xuanbing_2,pill_xuanbing,herb_xueshen,5
+ing_youming_1,pill_youming,herb_youminglian,2
+ing_youming_2,pill_youming,herb_juqi,5
+ing_liekong_1,pill_liekong,herb_liekongguo,2
+ing_liekong_2,pill_liekong,herb_chiyanhua,10
+ing_hundun_1,pill_hundun,herb_hundunlinggen,2
+ing_hundun_2,pill_hundun,herb_juqi,20
+ing_hundun_3,pill_hundun,herb_youminglian,10
+ing_hundun_4,pill_hundun,herb_xueshen,20
+ing_hundun_5,pill_hundun,herb_xuanbingzhi,10

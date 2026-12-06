@@ -150,15 +150,16 @@ namespace Game.Framework.Tests
             var session = NewSession();
             session.Currencies.Add(CurrencyIds.SpiritStone, 1000);
             session.Inventory.TryAdd("herb_xueshen", 2);
+            session.Inventory.TryAdd("herb_juqi", 2);
             Assert.That(session.CraftPill(ZhuJiPill), Is.True);
 
             Assert.That(session.UsePill(ZhuJiPill), Is.True);
 
-            // 2026-12-01：气血丹（原筑基丹）改为常规限时 buff，突破判率通道休眠
+            // 2026-12-06：聚灵丹（原气血丹/筑基丹）为常规限时 buff，突破判率通道休眠
             Assert.That(session.BreakthroughBonus, Is.Zero, "不再提供突破判率加成");
-            Assert.That(session.Buffs.Active, Has.Count.EqualTo(1), "气血丹挂一条常规限时 buff");
-            Assert.That(session.Buffs.Active[0].StatId, Is.EqualTo("CultivationPerSec"));
-            Assert.That(session.Buffs.Active[0].Value, Is.EqualTo(0.2).Within(1e-9));
+            Assert.That(session.Buffs.Active, Has.Count.EqualTo(1), "聚灵丹挂一条常规限时 buff");
+            Assert.That(session.Buffs.Active[0].StatId, Is.EqualTo("SpiritStonePerSec"));
+            Assert.That(session.Buffs.Active[0].Value, Is.EqualTo(0.1).Within(1e-9));
             Assert.That(session.Pills.Count(ZhuJiPill), Is.Zero);
         }
 

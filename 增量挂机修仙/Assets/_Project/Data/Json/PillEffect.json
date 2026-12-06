@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "rows": [
+    {"id":"eff_juqi_cultivation","pillId":"pill_juqi","statId":"CultivationPerSec","effectValue":0.1,"effectKind":2},
+    {"id":"eff_jizhu_stone","pillId":"pill_jizhu","statId":"SpiritStonePerSec","effectValue":0.1,"effectKind":2},
+    {"id":"eff_hujie_power","pillId":"pill_hujie","statId":"CombatPower","effectValue":0.1,"effectKind":2},
+    {"id":"eff_xuanbing_tap_stone","pillId":"pill_xuanbing","statId":"SpiritStonePerTap","effectValue":0.2,"effectKind":2},
+    {"id":"eff_youming_tap_cultivation","pillId":"pill_youming","statId":"CultivationPerTap","effectValue":0.2,"effectKind":2},
+    {"id":"eff_liekong_power","pillId":"pill_liekong","statId":"CombatPower","effectValue":0.3,"effectKind":2},
+    {"id":"eff_hundun_cultivation","pillId":"pill_hundun","statId":"CultivationPerSec","effectValue":0.3,"effectKind":2},
+    {"id":"eff_hundun_stone","pillId":"pill_hundun","statId":"SpiritStonePerSec","effectValue":0.2,"effectKind":2},
+    {"id":"eff_hundun_tap_stone","pillId":"pill_hundun","statId":"SpiritStonePerTap","effectValue":0.3,"effectKind":2},
+    {"id":"eff_hundun_tap_cultivation","pillId":"pill_hundun","statId":"CultivationPerTap","effectValue":0.3,"effectKind":2}
+  ]
+}
