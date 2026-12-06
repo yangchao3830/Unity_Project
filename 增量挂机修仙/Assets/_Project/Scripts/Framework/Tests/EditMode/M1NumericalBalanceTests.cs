@@ -44,13 +44,13 @@ namespace Game.Framework.Tests
             var session = NewSession();
             double powerBefore = session.Stats.CombatPower.ToDouble();
 
-            // 灵气潮汐：修为秒产 ×2（乘法区）。秒产 buff 挂在 Rebuild 之后，不进战力基值——
+            // 灵气潮汐：修为秒产 ×1.2（乘法区）。秒产 buff 挂在 Rebuild 之后，不进战力基值——
             // 战斗加成由护劫丹 / 战意沸腾这类 CombatPower buff 专属提供，两条线保持分离
             Assert.That(session.TryTriggerEncounter("enc_lingqi_tide"), Is.True);
             Assert.That(session.AcceptEncounter(), Is.True);
 
             Assert.That(session.Stats.CultivationPerSec.ToDouble(),
-                Is.EqualTo(2.0).Within(1e-6), "秒产 buff 本身生效");
+                Is.EqualTo(1.2).Within(1e-6), "秒产 buff 本身生效");
             Assert.That(session.Stats.CombatPower.ToDouble(),
                 Is.EqualTo(powerBefore).Within(1e-6), "秒产 buff 不外溢到战力");
         }
@@ -113,21 +113,8 @@ namespace Game.Framework.Tests
         }
 
         // ---------------- 奖励动态定价 ----------------
-
-        [Test]
-        public void Quest_DynamicReward_PricedByCurrentRate()
-        {
-            var session = NewSession();
-            QuestRow row = session.Configs.Quests.Get("quest_daily_tap");
-            Assert.That(row.rewardTimeSeconds, Is.GreaterThan(0), "日常任务应为动态定价");
-
-            session.Quests.Advance(QuestMetrics.Tap, row.target);
-
-            double expected = session.Stats.SpiritStonePerSec.ToDouble() * row.rewardTimeSeconds;
-            Assert.That(session.Quests.Claim(row.id), Is.True);
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
-                Is.EqualTo(expected).Within(1e-6), "奖励 = 当前灵石秒产 × 时间当量");
-        }
+        // 任务奖励已全部改为固定数值（Quest.csv rewardTimeSeconds = 0），任务动态定价只剩代码路径；
+        // 文案格式由 DescribeReward_DynamicQuest_ShowsTimeEquivalent 用合成行覆盖。
 
         [Test]
         public void Encounter_DynamicReward_ScalesWithProgress()
@@ -148,7 +135,7 @@ namespace Game.Framework.Tests
             double expected = session.Stats.CultivationPerSec.ToDouble() * row.rewardTimeSeconds;
             Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(),
                 Is.EqualTo(expected).Within(1e-6),
-                "造化灵雨 = 当前修为秒产 × 12 小时（境界分池后改用大乘池条目验证动态定价不贬值）");
+                "造化灵雨 = 当前修为秒产 × 30 秒（境界分池后改用大乘池条目验证动态定价不贬值）");
         }
 
         [Test]

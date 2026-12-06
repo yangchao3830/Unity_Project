@@ -518,8 +518,8 @@ namespace Game.Framework.Tests
             Assert.That(session.TryTriggerEncounter("enc_lingqi_tide"), Is.True);
             Assert.That(session.AcceptEncounterOption("opt_lingqi_gamble"), Is.True);
 
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(800).Within(1e-6));
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate * 3).Within(1e-6));
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(960).Within(1e-6));
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate * 1.4).Within(1e-6));
             Assert.That(session.Encounters.HasPending, Is.False);
         }
 
@@ -593,7 +593,7 @@ namespace Game.Framework.Tests
             session.RandomSource = () => 0.0; // 必成功
 
             BigNumber before = session.Currencies.Get(CurrencyIds.Cultivation);
-            double expected = session.Stats.CultivationPerSec.ToDouble() * 3600;
+            double expected = session.Stats.CultivationPerSec.ToDouble() * 30;
 
             Assert.That(session.TryTriggerEncounter("enc_risk_heartdemon"), Is.True);
             Assert.That(session.AcceptEncounterOption("opt_heart_face"), Is.True);
@@ -615,7 +615,7 @@ namespace Game.Framework.Tests
             session.RandomSource = () => 1.0; // 必失败
 
             session.Currencies.Set(CurrencyIds.Cultivation, new BigNumber(100000));
-            double penalty = session.Stats.CultivationPerSec.ToDouble() * 1800;
+            double penalty = session.Stats.CultivationPerSec.ToDouble() * 30;
 
             Assert.That(session.TryTriggerEncounter("enc_risk_heartdemon"), Is.True);
             Assert.That(session.AcceptEncounterOption("opt_heart_face"), Is.True);
@@ -634,7 +634,7 @@ namespace Game.Framework.Tests
             session.RebuildStats();
 
             BigNumber before = session.Currencies.Get(CurrencyIds.SpiritStone);
-            double expected = session.Stats.SpiritStonePerSec.ToDouble() * 1800;
+            double expected = session.Stats.SpiritStonePerSec.ToDouble() * 30;
 
             Assert.That(session.TryTriggerEncounter("enc_combat_beast"), Is.True);
             Assert.That(session.AcceptEncounterOption("opt_beast_fight"), Is.True);
@@ -657,15 +657,15 @@ namespace Game.Framework.Tests
 
             session.Currencies.Set(CurrencyIds.SpiritStone, new BigNumber(1000));
 
-            // opt_rival_fight：消耗 500，ratio 1.15 → 零投资玩家 TTK 51.75s > 45s，必败
+            // opt_rival_fight：消耗 100，ratio 1.15 → 零投资玩家 TTK 51.75s > 45s，必败
             Assert.That(session.TryTriggerEncounter("enc_combat_rival"), Is.True);
             Assert.That(session.AcceptEncounterOption("opt_rival_fight"), Is.True);
 
             Assert.That(session.LastEncounterOptionSucceeded, Is.False);
             Assert.That(session.LastEncounterCombatOutcome.HasValue, Is.True);
             Assert.That(session.LastEncounterCombatOutcome.Value.Victory, Is.False);
-            // 1000 - 500 代价 - 900s×0.5 罚金 = 50
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(50).Within(1e-6));
+            // 1000 - 100 代价 - 30s×0.5 罚金 = 885
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(885).Within(1e-6));
         }
 
         [Test]
@@ -677,7 +677,7 @@ namespace Game.Framework.Tests
             Assert.That(session.TryTriggerEncounter("enc_merchant_wander"), Is.True);
             Assert.That(session.AcceptEncounterOption("opt_merchant_pill"), Is.True);
 
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(100).Within(1e-6));
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(340).Within(1e-6));
             Assert.That(session.Inventory.Get("pill_juqi"), Is.EqualTo(1));
         }
 
@@ -731,10 +731,10 @@ namespace Game.Framework.Tests
             Assert.That(session.TryTriggerEncounter("enc_seclusion"), Is.True);
             Assert.That(session.AcceptEncounterOption("opt_seclusion_enter"), Is.True);
 
-            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(), Is.EqualTo(700).Within(1e-6),
-                "闭关扣当前修为的 30%");
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate * 2.5).Within(1e-6),
-                "闭关 buff：修为产出 ×2.5");
+            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(), Is.EqualTo(990).Within(1e-6),
+                "闭关扣当前修为的 1%");
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate * 1.3).Within(1e-6),
+                "闭关 buff：修为产出 ×1.3");
         }
     }
 
