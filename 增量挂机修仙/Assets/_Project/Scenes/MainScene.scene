@@ -265,7 +265,7 @@ MonoBehaviour:
   actionRowTemplate: {fileID: 9197481963319205126, guid: be2e7508e0bc6d64597ff583c0c9dd26, type: 3}
   tabbedPanelTemplate: {fileID: 9197481963319205126, guid: 07a817c58ba0e794db7457bb23452434, type: 3}
   designSystem: {fileID: 7433441132597879392, guid: 126b9a9aad097104296dce8c018a981d, type: 3}
-  uiFont: {fileID: 11400000, guid: 33d6a41f2f9a3394dadb79290a4cbee0, type: 2}
+  uiFont: {fileID: 11400000, guid: aeb5be3947187c940b75afe4b8f6026f, type: 2}
 --- !u!114 &1966326127
 MonoBehaviour:
   m_ObjectHideFlags: 0

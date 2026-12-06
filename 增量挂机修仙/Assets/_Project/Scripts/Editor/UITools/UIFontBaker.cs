@@ -25,12 +25,13 @@ namespace Game.Tools.UITools
         const string OutputPath = "Assets/_Project/Fonts/Body/思源黑体-Regular SDF Static.asset";
         const string TextSettingsPath = "Assets/_Project/Fonts/Body/UITK Text Settings.asset";
 
-        // 采样与图集参数：40pt 采样 + 1024 图集，兼顾清晰度与包体（≈1MB）
-        // 如果新增文案后字符数超过约 400，再调大图集或减小采样
+        // 采样与图集参数：40pt 采样 + 2048 图集，兼顾清晰度与包体（≈2MB）
+        // 包体优化时字符集扩到约 1000 字（含 UI 代码文案），1024 图集会溢出到第二张图集，
+        // 因此固定 2048；若字符数继续增长到约 1600，再减小采样或改用多图集评估。
         const int SamplingPointSize = 40;
         const int AtlasPadding = 5;
-        const int AtlasWidth = 1024;
-        const int AtlasHeight = 1024;
+        const int AtlasWidth = 2048;
+        const int AtlasHeight = 2048;
 
         /// <summary>必带的字符：ASCII 可打印区 + 中文标点 + 界面常用符号。</summary>
         const string BaseCharacters =
@@ -163,6 +164,7 @@ namespace Game.Tools.UITools
             CollectFromFiles("Assets/_Project/UI", "*.uxml", set);
             CollectFromFiles("ConfigSource", "*.csv", set);
             CollectFromFiles("Assets/_Project/Data/Json", "*.json", set);
+            CollectFromCSharpLiterals("Assets/_Project/Scripts", set);
 
             var builder = new StringBuilder(set.Count);
             foreach (char c in set) builder.Append(c);
@@ -186,6 +188,34 @@ namespace Game.Tools.UITools
                     if (char.IsSurrogate(c)) continue;
                     if (c < 0x20) continue;
                     set.Add(c);
+                }
+            }
+        }
+
+        /// <summary>UI 代码里的文案（面板标题、按钮文字、单位符号）不在 UXML/CSV 中，单独收集字符串字面量。
+        /// 数字格式化（万/亿）与状态提示分散在 Framework 层，因此扫描整个 Scripts，只跳过 Editor 目录。</summary>
+        static void CollectFromCSharpLiterals(string root, HashSet<char> set)
+        {
+            if (!Directory.Exists(root)) return;
+
+            foreach (string file in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Replace('\\', '/').Contains("/Editor/")) continue;
+                string text;
+                try { text = File.ReadAllText(file); }
+                catch { continue; }
+
+                // 去掉注释，只取双引号字面量
+                text = System.Text.RegularExpressions.Regex.Replace(text, @"/\*.*?\*/", " ", System.Text.RegularExpressions.RegexOptions.Singleline);
+                text = System.Text.RegularExpressions.Regex.Replace(text, @"//[^\n]*", " ");
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, "\"((?:[^\"\\\\]|\\\\.)*)\""))
+                {
+                    foreach (char c in m.Groups[1].Value)
+                    {
+                        if (char.IsControl(c)) continue;
+                        if (char.IsSurrogate(c)) continue;
+                        set.Add(c);
+                    }
                 }
             }
         }

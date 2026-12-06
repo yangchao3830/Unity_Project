@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: UITK Text Settings
   m_EditorClassIdentifier: 
   m_Version: 
-  m_DefaultFontAsset: {fileID: 11400000, guid: 33d6a41f2f9a3394dadb79290a4cbee0, type: 2}
+  m_DefaultFontAsset: {fileID: 11400000, guid: aeb5be3947187c940b75afe4b8f6026f, type: 2}
   m_DefaultFontAssetPath: Fonts & Materials/
   m_FallbackFontAssets: []
   m_MatchMaterialPreset: 0

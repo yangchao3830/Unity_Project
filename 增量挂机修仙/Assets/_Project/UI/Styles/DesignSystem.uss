@@ -154,10 +154,10 @@
     padding: 8px 110px 8px 110px;
     background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_top_bar.png?fileID=2800000&guid=c74e5e542fffeb648bd499cf8fafc2b0&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 300;
-    -unity-slice-right: 300;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 150;
+    -unity-slice-right: 150;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 /* 境界名：与修炼槽进度数字同一套嵌金效果（暖金填充 + 深描边 + 投影），字号保持标题层级 */
@@ -566,10 +566,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_jade_9s.png?fileID=2800000&guid=0d70f19e3fe7e134b978201ba6b33251&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 180;
-    -unity-slice-right: 180;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 .primary-button:disabled {
@@ -665,10 +665,10 @@
     padding-right: 62px;
     background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_bottom_bar_9s.png?fileID=2800000&guid=f2327d73ad575c248861911f11fb2348&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 56;
-    -unity-slice-right: 56;
-    -unity-slice-top: 22;
-    -unity-slice-bottom: 22;
+    -unity-slice-left: 27;
+    -unity-slice-right: 27;
+    -unity-slice-top: 10;
+    -unity-slice-bottom: 10;
 }
 
 /* 底部 5 入口：专属石牌底图（图标烤入上半部，下半部留空；文字缩小放底部） */
@@ -981,10 +981,10 @@
     margin-right: 14px;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_chip_stone_9s.png?fileID=2800000&guid=a319cd87db8d99843a9cb74e45113d2f&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 100;
-    -unity-slice-right: 100;
-    -unity-slice-top: 95;
-    -unity-slice-bottom: 95;
+    -unity-slice-left: 50;
+    -unity-slice-right: 50;
+    -unity-slice-top: 48;
+    -unity-slice-bottom: 48;
 }
 
 /* 标题：刻在石匾上的金字，居中于 .panel-title-bar 的平坦中段 */
@@ -1006,10 +1006,10 @@
     justify-content: center;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_dialog_title_9s.png?fileID=2800000&guid=82f2f9ffe9ab1cb4b9cd519fec261a45&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 155;
-    -unity-slice-right: 155;
-    -unity-slice-top: 18;
-    -unity-slice-bottom: 18;
+    -unity-slice-left: 78;
+    -unity-slice-right: 78;
+    -unity-slice-top: 9;
+    -unity-slice-bottom: 9;
 }
 
 /* 徽章行：标题匾下方的独立居中一行，灵石/状态徽章放这里，石匾保持整行宽 */
@@ -1075,10 +1075,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_chip_stone_9s.png?fileID=2800000&guid=a319cd87db8d99843a9cb74e45113d2f&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 100;
-    -unity-slice-right: 100;
-    -unity-slice-top: 95;
-    -unity-slice-bottom: 95;
+    -unity-slice-left: 50;
+    -unity-slice-right: 50;
+    -unity-slice-top: 48;
+    -unity-slice-bottom: 48;
 }
 
 .panel-primary {
@@ -1090,10 +1090,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png?fileID=2800000&guid=683ad8acd3cb6554684b3f58cf76b80e&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 180;
-    -unity-slice-right: 180;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 /* 次级操作（洞府「挖矿」）：深色石板按钮底图，与底部主按钮同尺寸 */
@@ -1105,10 +1105,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 180;
-    -unity-slice-right: 180;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 .panel-primary.secondary:disabled {
@@ -1212,10 +1212,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png?fileID=2800000&guid=683ad8acd3cb6554684b3f58cf76b80e&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 180;
-    -unity-slice-right: 180;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 .upgrade-button:disabled {
@@ -1245,10 +1245,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 180;
-    -unity-slice-right: 180;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 .upgrade-button.small.secondary:disabled {
@@ -1276,10 +1276,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 180;
-    -unity-slice-right: 180;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 .segment-button.selected {
@@ -1386,10 +1386,10 @@
     padding: 48px 60px 48px 60px;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_dialog_box_9s.png?fileID=2800000&guid=92876992bdb602943a66fcedffbc78e6&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 210;
-    -unity-slice-right: 210;
-    -unity-slice-top: 165;
-    -unity-slice-bottom: 165;
+    -unity-slice-left: 105;
+    -unity-slice-right: 105;
+    -unity-slice-top: 83;
+    -unity-slice-bottom: 83;
 }
 
 /* 弹窗标题条：全新生成的龙首石匾长条（ui_dialog_title_9s.png，8:1 设计），
@@ -1402,10 +1402,10 @@
     padding: 0 40px;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_dialog_title_9s.png?fileID=2800000&guid=82f2f9ffe9ab1cb4b9cd519fec261a45&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 155;
-    -unity-slice-right: 155;
-    -unity-slice-top: 18;
-    -unity-slice-bottom: 18;
+    -unity-slice-left: 78;
+    -unity-slice-right: 78;
+    -unity-slice-top: 9;
+    -unity-slice-bottom: 9;
 }
 
 /* 标题：面板标题同款金字投影（在标题条内时外边距由条承担） */
@@ -1446,10 +1446,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 180;
-    -unity-slice-right: 180;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 .dialog-extra:hover { background-color: rgba(20, 28, 42, 0.55); border-color: rgb(206, 172, 110); }
@@ -1470,10 +1470,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png?fileID=2800000&guid=683ad8acd3cb6554684b3f58cf76b80e&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 180;
-    -unity-slice-right: 180;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 /* 取消按钮：深色石板按钮底图，与主按钮成对 */
@@ -1488,10 +1488,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png?fileID=2800000&guid=8354dbc7bbd605944bb93e79442f3712&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 180;
-    -unity-slice-right: 180;
-    -unity-slice-top: 60;
-    -unity-slice-bottom: 60;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
 }
 
 /* ---------- Boss 战 ---------- */
@@ -1613,10 +1613,10 @@
     border-width: 0;
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_chip_stone_9s.png?fileID=2800000&guid=a319cd87db8d99843a9cb74e45113d2f&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 100;
-    -unity-slice-right: 100;
-    -unity-slice-top: 95;
-    -unity-slice-bottom: 95;
+    -unity-slice-left: 50;
+    -unity-slice-right: 50;
+    -unity-slice-top: 48;
+    -unity-slice-bottom: 48;
 }
 
 /* ==========================================================================

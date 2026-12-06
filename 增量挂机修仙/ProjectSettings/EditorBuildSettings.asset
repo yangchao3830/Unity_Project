@@ -9,9 +9,7 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/MainScene.scene
     guid: 3fc8acdd13e6c734bafef6554d6fdbcd
   m_BuildProfiles: []
-  m_configObjects:
-    com.unity.adaptiveperformance.loader_settings: {fileID: 11400000, guid: 5e0bb098692d20c4eb0545ee39cc43a3, type: 2}
-    com.unity.adaptiveperformance.simulator.provider_settings: {fileID: 11400000, guid: 3d907ac9852a84f439f9b6d5ab1a6c20, type: 2}
+  m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:
     ACLDecompression: 0
     AllocateOverhead: 1
