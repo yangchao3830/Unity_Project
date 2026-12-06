@@ -424,7 +424,8 @@ namespace Game.Framework.Tests
 
             // 卖最后一本：额外返还累计升级消耗 80%，自动下槽、等级清零
             double lastValue = session.SkillLoadout.GetSellValue(row).ToDouble();
-            Assert.That(lastValue, Is.EqualTo(copyValue + upgradeRefund).Within(1e-6));
+            Assert.That(lastValue, Is.EqualTo(copyValue + upgradeRefund).Within(1),
+                "最后一本额外返还 80% 累计升级消耗（返还额整体取整）");
             stonesBefore = session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble();
             Assert.That(session.SkillLoadout.TrySell("skill_tuna_auto"), Is.True);
             Assert.That(session.SkillLoadout.IsOwned("skill_tuna_auto"), Is.False);
