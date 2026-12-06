@@ -55,3 +55,10 @@
 ## 9. 版本控制分工
 - Agent 负责本地 `git add` + `git commit`，标题用中文并带类型前缀（功能 / 修复 / 重构 / 文档 / 配置）。
 - 只提交本次改动相关文件；不 `git push`、不改 remote —— 推送由用户在 GitHub Desktop 完成。
+
+## 10. 闲置生成图片归档（不直接删除）
+- 项目中 AI 生成、但界面上已不再需要的图片（UI 底图 / 参考图 / 效果图等），判定为闲置后**不直接删除**，统一移到桌面 `AI生成参考图片` 文件夹归档，方便日后回退或复用。
+  - 目标路径：`%USERPROFILE%\Desktop\AI生成参考图片\`
+  - 移动时把同名 `.meta` 一起移走，避免遗留孤儿 meta。
+  - 移动后必须清理仍指向它的引用（USS/UXML 的 `project://database`、C# 的 `AssetDatabase.LoadAssetAtPath` 等），再刷新编辑器，确认 Console 0 error / 0 warning。
+- 判定「闲置」的前提：该资源不在构建依赖闭包内（构建场景 + `Resources` + `StreamingAssets`），且全项目无字符串加载、USS/UXML 引用。破坏性操作前先把清单列给用户确认。

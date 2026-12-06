@@ -10,7 +10,7 @@
 
 /* 背景图（无人物+无静态石阵版）：ui_main_bg_nofigure_plain_1080x1920.png
    静态石雕法阵已 AI 擦除（平台素石面），动态金色法阵由 meditation-vfx 承担；
-   原无石阵版 ui_main_bg_nofigure_1080x1920.png 与含人物版 ui_main_bg_portrait_1080x1920.png 均保留可回退 */
+   原无石阵版 ui_main_bg_nofigure_1080x1920.png 保留可回退；含人物版已移出项目（归档至桌面「AI生成参考图片」） */
 .app-bg {
     position: absolute;
     left: 0;
@@ -761,10 +761,8 @@
     /* 同时给 100% 尺寸：Tuanjie 的 UI Toolkit 对 top+bottom 拉伸解析不稳定，这里双保险 */
     width: 100%;
     height: 100%;
-    /* 与主界面同款洞府插画做底（面板 1080x1920 与图同尺寸，1:1 铺满不裁切），
-       不再是纯色深底；压暗交给首个子元素 .panel-scrim（见各面板 UXML） */
-    background-image: url("project://database/Assets/_Project/Art/UI/Backgrounds/ui_main_bg_portrait_1080x1920.png?fileID=2800000&guid=f136d13ea4852ca4d871f95eb2ceb9c7&type=3");
-    -unity-background-scale-mode: scale-and-crop;
+    /* 默认底：纯色深底（原洞府插画 ui_main_bg_portrait_1080x1920.png 已移出项目）；
+       需要专属底图的面板用 .panel-bg-{id} 覆盖，压暗交给首个子元素 .panel-scrim */
     background-color: rgb(8, 10, 16);
     padding: 40px 28px 32px 28px;
 }
@@ -1717,19 +1715,17 @@
 .battle-boost:hover { background-color: rgb(142, 216, 178); }
 .battle-boost:active { background-color: rgb(96, 170, 132); }
 
-/* ---- 秘境面板专属皮肤（2026-11-30） ---- */
+/* ---- 秘境/奇遇面板纯色背景（2026-12-06，对齐任务面板） ---- */
 
-/* 秘境面板背景：CreateActionPanel 给面板根挂 panel-bg-{id} 类（此处 id=secret），
-   幽蓝秘境洞窟插画 scale-and-crop 铺满；尺寸/内边距沿用 .overlay-panel，压暗交给 UXML 的 .panel-scrim */
-.panel-bg-secret {
-    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_bg_portrait_1080x1920.png?fileID=2800000&guid=b2dd90861bb0477459e04764c48c9b98&type=3");
-    -unity-background-scale-mode: scale-and-crop;
-}
-
-/* 秘境面板压暗层调轻（默认 .panel-scrim 是 0.46）：秘境背景整体偏暗，
-   压得太重会被误认为还是旧背景，行卡片两侧露出的背景要能看出洞窟质感 */
-.panel-bg-secret .panel-scrim {
-    background-color: rgba(8, 10, 16, 0.32);
+/* 与任务面板一致：不再用洞府/秘境洞窟插画，改为纯色深蓝夜底。
+   CreateActionPanel 把 panel-bg-{id} 挂在模板根上（根同时是 .overlay-panel），
+   自身选择器与后代选择器两种都覆盖，避免被 .overlay-panel 的默认底图/背景色盖回 */
+.panel-bg-secret,
+.panel-bg-secret .overlay-panel,
+.panel-bg-encounter,
+.panel-bg-encounter .overlay-panel {
+    background-image: none;
+    background-color: rgb(16, 20, 32);
 }
 
 /* 秘境 7 阶行框：按境界分档的九宫格长条卡片底图（炼气青玉/筑基铁蓝/结丹赤焰/元婴玄冰/
@@ -2341,6 +2337,13 @@
 }
 
 .market-row-empty { opacity: 0.5; }
+
+/* 坊市货架行可点击查看详情：悬停高亮提示可交互 */
+.market-row-clickable:hover {
+    background-color: rgba(36, 46, 70, 0.96);
+    border-color: rgb(226, 186, 110);
+}
+
 .market-row-info { flex-grow: 1; padding-left: 8px; }
 .market-row-name { font-size: 22px; -unity-font-style: bold; }
 .market-row-desc { color: rgb(175, 172, 158); font-size: 17px; white-space: normal; }
