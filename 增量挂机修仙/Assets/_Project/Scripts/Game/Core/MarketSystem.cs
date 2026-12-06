@@ -50,7 +50,7 @@ namespace Game.Core
         readonly System.Random _random = new System.Random();
 
         int _version;
-        int[][] _qualityWeights;
+        double[][] _qualityWeights;
         List<PillRow> _pillsByCost;
         Dictionary<int, List<PillRow>> _pillsByTier;
 
@@ -147,17 +147,17 @@ namespace Game.Core
 
         // ---------------- Tier weights (looked up by realm order) ----------------
 
-        int[][] QualityWeights()
+        double[][] QualityWeights()
         {
             if (_qualityWeights != null) return _qualityWeights;
 
-            var groups = new List<int[]>();
+            var groups = new List<double[]>();
             string raw = P.marketQualityWeightsByRealm;
             if (!string.IsNullOrEmpty(raw))
             {
                 foreach (string part in raw.Split('|'))
                 {
-                    int[] w = ParseIntList(part, ';', TierCount);
+                    double[] w = ParseWeightList(part, ';', TierCount);
                     if (w != null) groups.Add(w);
                 }
             }
@@ -165,16 +165,16 @@ namespace Game.Core
             if (groups.Count == 0)
             {
                 // Fallback: 8-realm progression table (common;fine;rare;immortal), matching Docs/09 §3.
-                int[][] fallback =
+                double[][] fallback =
                 {
-                    new[] { 55, 35, 10, 0 },
-                    new[] { 45, 38, 15, 2 },
-                    new[] { 35, 38, 22, 5 },
-                    new[] { 25, 35, 28, 12 },
-                    new[] { 18, 30, 32, 20 },
-                    new[] { 12, 24, 34, 30 },
-                    new[] { 8, 18, 34, 40 },
-                    new[] { 5, 13, 32, 50 },
+                    new[] { 55.0, 35.0, 9.9, 0.1 },
+                    new[] { 48.0, 38.0, 13.8, 0.2 },
+                    new[] { 40.0, 40.0, 19.5, 0.5 },
+                    new[] { 32.0, 42.0, 26.0, 1.0 },
+                    new[] { 25.0, 40.0, 33.5, 1.5 },
+                    new[] { 20.0, 37.0, 41.0, 2.0 },
+                    new[] { 15.0, 33.0, 48.0, 4.0 },
+                    new[] { 12.0, 31.0, 51.0, 6.0 },
                 };
                 groups.AddRange(fallback);
             }
@@ -185,16 +185,16 @@ namespace Game.Core
 
         int RollTier(int realmOrder)
         {
-            int[][] groups = QualityWeights();
+            double[][] groups = QualityWeights();
             int idx = Math.Clamp(realmOrder - 1, 0, groups.Length - 1);
-            int[] w = groups[idx];
+            double[] w = groups[idx];
 
-            int total = 0;
-            foreach (int v in w) total += Math.Max(v, 0);
+            double total = 0;
+            foreach (double v in w) total += Math.Max(v, 0);
             if (total <= 0) return 1;
 
             double roll = RandomSource() * total;
-            int acc = 0;
+            double acc = 0;
             for (int i = 0; i < w.Length; i++)
             {
                 acc += Math.Max(w[i], 0);
@@ -205,16 +205,19 @@ namespace Game.Core
 
         // ---------------- Parsing and random helpers ----------------
 
-        static int[] ParseIntList(string text, char sep, int expect)
+        /// <summary>Parse a tier-weight row; decimals are allowed and 0 is a legal weight (that tier never rolls).</summary>
+        static double[] ParseWeightList(string text, char sep, int expect)
         {
             if (string.IsNullOrEmpty(text)) return null;
             string[] parts = text.Split(sep);
             if (parts.Length < expect) return null;
 
-            var result = new int[expect];
+            var result = new double[expect];
             for (int i = 0; i < expect; i++)
             {
-                if (!int.TryParse(parts[i].Trim(), out result[i])) return null;
+                if (!double.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
+                    return null;
+                result[i] = Math.Max(v, 0);
             }
             return result;
         }
@@ -259,7 +262,7 @@ namespace Game.Core
             HealEmptyArtifactShelfOnce();
             HealEmptySkillShelfOnce();
             if (_run.marketStock == null || _run.marketStock.Count == 0 || FreeRefreshDue)
-                GenerateStock(resetStreak: true);
+                GenerateStock(resetStreak: true, resetFreeTimer: true);
         }
 
         bool _artifactShelfHealed;
@@ -320,8 +323,13 @@ namespace Game.Core
             Touch();
         }
 
-        /// <summary>Regenerate all three shelves. A free refresh resets the streak; a manual refresh keeps it (escalating price).</summary>
-        void GenerateStock(bool resetStreak)
+        /// <summary>
+        /// Regenerate all three shelves.
+        /// resetFreeTimer: true = free refresh / initial stock (restart the free countdown);
+        /// false = manual refresh, which must NOT push the free countdown forward.
+        /// resetStreak: only a free refresh resets the escalating manual-refresh streak.
+        /// </summary>
+        void GenerateStock(bool resetStreak, bool resetFreeTimer)
         {
             var list = new List<MarketStockEntry>(StockSlots * 3);
             AddPillStock(list);
@@ -329,7 +337,8 @@ namespace Game.Core
             AddSkillStock(list);
 
             _run.marketStock = list;
-            _run.marketFreeRefreshUtcTicks = DateTime.UtcNow.Ticks + TimeSpan.FromMinutes(FreeRefreshMinutes).Ticks;
+            if (resetFreeTimer)
+                _run.marketFreeRefreshUtcTicks = DateTime.UtcNow.Ticks + TimeSpan.FromMinutes(FreeRefreshMinutes).Ticks;
             if (resetStreak) _run.marketRefreshStreak = 0;
             Touch();
         }
@@ -390,13 +399,9 @@ namespace Game.Core
 
         void AddSkillStock(List<MarketStockEntry> list)
         {
-            // 功法按「本」重复上架（2026-12-06）：境界已解锁即可进池，已拥有的也会再次出现（购买只加副本）。
-            var candidates = new List<SkillRow>();
-            foreach (SkillRow row in _configs.Skills.Rows)
-            {
-                if (!_skillLoadout.IsRealmUnlocked(row)) continue;
-                candidates.Add(row);
-            }
+            // 功法按「本」重复上架（2026-12-06）：全部功法都进池，已拥有的也会再次出现（购买只加副本）。
+            // 境界不再是上架门槛：货架严格按品质权重表出（低境界也能刷出高品功法），baseCost 即价格门槛。
+            var candidates = new List<SkillRow>(_configs.Skills.Rows);
 
             var used = new HashSet<string>();
             for (int slot = 0; slot < StockSlots; slot++)
@@ -548,7 +553,8 @@ namespace Game.Core
                         view.Tier = Math.Clamp(skill.quality, 1, TierCount);
                         view.Price = new BigNumber(skill.baseCost);
                         view.Note = SkillLoadoutSystem.QualityNames[view.Tier];
-                        view.CanBuy = _skillLoadout.IsRealmUnlocked(skill);
+                        // 境界不再是购买门槛（价格即门槛），与 AddSkillStock 的全量池保持一致。
+                        view.CanBuy = true;
                     }
                     else
                     {
@@ -577,12 +583,12 @@ namespace Game.Core
             return new BigNumber(RealmCost().ToDouble() * RefreshRatio * factor).Rounded();
         }
 
-        /// <summary>Manual refresh of all three shelves: deducts the escalating price; the streak is kept, only a free refresh resets it.</summary>
+        /// <summary>Manual refresh of all three shelves: deducts the escalating price; the streak and the free-refresh countdown are kept.</summary>
         public bool TryManualRefresh()
         {
             if (!_currencies.TrySpend(CurrencyIds.SpiritStone, GetRefreshCost())) return false;
             _run.marketRefreshStreak++;
-            GenerateStock(resetStreak: false);
+            GenerateStock(resetStreak: false, resetFreeTimer: false);
             return true;
         }
 

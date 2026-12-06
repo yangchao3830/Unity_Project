@@ -79,7 +79,20 @@ namespace Game.Framework.Tests
             Assert.That(session.Market.TryManualRefresh(), Is.True);
             var after = session.Market.GetStock(MarketSystem.TabSkills);
             Assert.That(after.TrueForAll(i => i.Kind == MarketEntryKind.Skill), Is.True,
-                "功法货架应始终有货（境界已解锁即可上架）");
+                "功法货架应始终有货（全部 30 本功法都进池）");
+        }
+
+        [Test]
+        public void StockGeneration_SkillTier_FollowsWeightTable_EvenBelowUnlockRealm()
+        {
+            var session = NewSession();
+            session.Market.RandomSource = () => 0.9999; // 骰到最高品级（仙品）
+
+            var skills = session.Market.GetStock(MarketSystem.TabSkills);
+            Assert.That(skills.Exists(i => i.Kind == MarketEntryKind.Skill && i.Tier == 4), Is.True,
+                "炼气境也应能按权重表刷出仙品功法（境界不再是上架门槛）");
+            Assert.That(skills.Exists(i => i.CanBuy), Is.True,
+                "刷出的功法应可购买（baseCost 即价格门槛）");
         }
 
         [Test]
@@ -109,6 +122,25 @@ namespace Game.Framework.Tests
             Assert.That(session.Market.TryManualRefresh(), Is.False);
             Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(10).Within(1e-6));
             Assert.That(session.Market.RefreshStreak, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ManualRefresh_KeepsFreeRefreshCountdown()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
+
+            // 先取一次货架，确保免费刷新倒计时已初始化（新档首次可能处于「已到期」状态）
+            _ = session.Market.GetStock(MarketSystem.TabPills);
+            long before = session.Market.FreeRefreshAtTicks;
+
+            Assert.That(session.Market.TryManualRefresh(), Is.True);
+            Assert.That(session.Market.FreeRefreshAtTicks, Is.EqualTo(before),
+                "手动刷新不得重置免费刷新倒计时");
+
+            Assert.That(session.Market.TryManualRefresh(), Is.True);
+            Assert.That(session.Market.FreeRefreshAtTicks, Is.EqualTo(before),
+                "连续手动刷新同样不推进免费刷新时间");
         }
 
         [Test]
