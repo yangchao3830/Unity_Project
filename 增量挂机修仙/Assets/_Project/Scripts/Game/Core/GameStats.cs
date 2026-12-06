@@ -26,13 +26,16 @@ namespace Game.Core
 
         public BigNumber CombatPower => _stats[StatIds.CombatPower].Value;
 
-        /// <summary>单次打坐的修为百分比加成（0.3 = +30%）。</summary>
+        /// <summary>单次打坐的修为加值（净加成，0.3 = 每次 +0.3 修为；点击功法每级加成）。</summary>
         public double CultivationPerTap => _stats[StatIds.CultivationPerTap].Value.ToDouble() - 1.0;
+
+        /// <summary>单次打坐的修为加值（含基础 1 点；无功法时点击 = 1 修为/次）。</summary>
+        public BigNumber CultivationPerTapTotal => _stats[StatIds.CultivationPerTap].Value;
 
         /// <summary>打坐暴击的额外倍率（最终倍率 = 2 + 该值）。</summary>
         public double CultivationCritMultiplier => _stats[StatIds.CultivationCritMultiplier].Value.ToDouble() - 1.0;
 
-        /// <summary>打坐暴击触发概率（功法·暴击产出，封顶 75%：概率功法只提升"提前暴击"，每 10 次必暴击的保底不变）。</summary>
+        /// <summary>打坐暴击触发概率（功法·暴击产出，封顶 75%；每次点击独立判定，无 10 次保底）。</summary>
         public double CultivationCritChance => Math.Min(
             SkillLoadoutSystem.MaxCritChance,
             _stats[StatIds.CultivationCritChance].Value.ToDouble() - 1.0);
@@ -59,7 +62,7 @@ namespace Game.Core
             double caveSpiritStonePercent = 0,
             IReadOnlyList<CodexRow> ascensionCodex = null,
             ICollection<string> equippedSkills = null,
-            double skillSetBonusPercent = 0,
+            SkillSetRow activeSet = null,
             IReadOnlyList<ArtifactInstanceSave> equippedArtifacts = null)
         {
             if (configs == null) throw new ArgumentNullException(nameof(configs));
@@ -90,7 +93,7 @@ namespace Game.Core
                 return;
             }
 
-            // 功法 v2：只有装备在槽上的功法生效；三槽成套时套内效果按品级百分比放大。
+            // 功法 v2：只有装备在槽上的功法生效；三槽成套时按套装行配置的百分比放大对应成长线。
             // equippedSkills == null 视为全生效（旧口径，供模拟器等未接槽位的调用方）。
             foreach (var row in configs.Skills.Rows)
             {
@@ -100,7 +103,8 @@ namespace Game.Core
                 if (level <= 0) continue;
 
                 double value = row.effectValuePerLevel * level;
-                if (skillSetBonusPercent > 0) value *= 1.0 + skillSetBonusPercent;
+                double setBonus = GetSetBonus(activeSet, row.effectStatId);
+                if (setBonus > 0) value *= 1.0 + setBonus;
 
                 var stat = _stats.GetOrCreate(row.effectStatId);
                 stat.AddModifier(MakeModifier(row.effectKind, value, "skill:" + row.id));
@@ -174,6 +178,19 @@ namespace Game.Core
                     .AddModifier(StatModifier.AddPercent(caveSpiritStonePercent, "cave:spirit_stone"));
 
             SetCombatPowerFromCultivation(configs);
+        }
+
+        /// <summary>套装只放大对应成长线：自动/点击/暴击各取套装行的独立百分比。</summary>
+        static double GetSetBonus(SkillSetRow set, string statId)
+        {
+            if (set == null) return 0;
+            switch (statId)
+            {
+                case StatIds.CultivationPerSec: return set.autoBonus;
+                case StatIds.CultivationPerTap: return set.tapBonus;
+                case StatIds.CultivationCritChance: return set.critBonus;
+                default: return 0;
+            }
         }
 
         /// <summary>

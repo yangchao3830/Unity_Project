@@ -35,12 +35,12 @@ namespace Game.Data
 
         /// <summary>
         /// 本大境界细分的段数：
-        /// 1 = 炼气十三层；3 = 初/中/后期；-1 = 不细分（如大乘境）；0 = 用 GameConfig 的全局默认值。
+        /// 13 = 炼气十三层；4 = 初/中/后期/大圆满；-1 = 不细分（如大乘境）；0 = 用 GameConfig 的全局默认值。
         /// </summary>
         public int subLevelCount;
 
         /// <summary>
-        /// 各段名称，分号分隔，如「初期;中期;后期」。
+        /// 各段名称，分号分隔，如「初期;中期;后期;大圆满」。
         /// 留空则用中文层数（一层、二层…十三层）；段数与名称数量不一致时按层数显示。
         /// </summary>
         public string subLevelNames;

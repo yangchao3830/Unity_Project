@@ -57,22 +57,29 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void StockGeneration_SkillSlots_ExcludeOwnedSkills()
+        public void StockGeneration_SkillSlots_IncludeOwnedSkills_ForRepeatPurchase()
         {
             var session = NewSession();
             session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
 
-            // 买下货架上的第一件功法后重新取货架，不得再出现同一功法
+            // 首次购买：进入拥有集（1 本）
             var before = session.Market.GetStock(MarketSystem.TabSkills);
             MarketSystem.StockItem first = before.Find(i => i.Kind == MarketEntryKind.Skill && i.CanBuy);
-            Assert.That(first, Is.Not.Null, "新会话应有未拥有功法可上架");
+            Assert.That(first, Is.Not.Null, "新会话应有已解锁功法可上架");
 
             Assert.That(session.Market.TryBuy(MarketSystem.TabSkills, first.Slot), Is.True);
             Assert.That(session.SkillLoadout.IsOwned(first.ItemId), Is.True, "购买后功法应入拥有集");
+            Assert.That(session.SkillLoadout.GetCopies(first.ItemId), Is.EqualTo(1), "首次购买获得 1 本");
 
+            // 重复购买同一本：只增加副本，不影响等级与装备
+            Assert.That(session.SkillLoadout.TryBuyCopy(Row(session, first.ItemId)), Is.True);
+            Assert.That(session.SkillLoadout.GetCopies(first.ItemId), Is.EqualTo(2), "重复购买应增加副本");
+
+            // 刷新后货架仍须有货（已拥有功法同样上架，不再是「买完即消失」的图鉴式）
+            Assert.That(session.Market.TryManualRefresh(), Is.True);
             var after = session.Market.GetStock(MarketSystem.TabSkills);
-            Assert.That(after.Find(i => i.Kind == MarketEntryKind.Skill && i.ItemId == first.ItemId),
-                Is.Null, "已拥有功法不得再上架");
+            Assert.That(after.TrueForAll(i => i.Kind == MarketEntryKind.Skill), Is.True,
+                "功法货架应始终有货（境界已解锁即可上架）");
         }
 
         [Test]
@@ -279,6 +286,26 @@ namespace Game.Framework.Tests
         }
 
         [Test]
+        public void LegacyEmptySkillShelf_IsHealedOnLoad()
+        {
+            var broken = NewSession();
+            broken.Market.GetStock(MarketSystem.TabSkills); // 先有一条正常货架
+            foreach (MarketStockEntry entry in broken.Save.run.marketStock)
+            {
+                if (entry == null || entry.tab != MarketSystem.TabSkills) continue;
+                entry.kind = (int)MarketEntryKind.Empty;
+                entry.itemId = string.Empty;
+            }
+
+            // 老档（功法全部已拥有时整页缺货）载入后应免费重排
+            var reloaded = NewSession(broken.Save);
+            var stock = reloaded.Market.GetStock(MarketSystem.TabSkills);
+            Assert.That(stock.Count, Is.EqualTo(5));
+            Assert.That(stock, Has.All.Matches<MarketSystem.StockItem>(i => i.Kind == MarketEntryKind.Skill),
+                "老档里整页缺货的功法货架应在载入后重排");
+        }
+
+        [Test]
         public void BuyPill_RespectsMaxCarry()
         {
             var session = NewSession();
@@ -368,28 +395,43 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void SellSkill_Unequips_ClearsLevel_AndRefunds80PercentUpgradeCost()
+        public void SellSkill_SellsOneCopy_LastCopyUnequipsAndClearsLevel()
         {
             var session = NewSession();
             session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
             Assert.That(session.SkillLoadout.TryAcquire(Row(session, "skill_tuna_auto")), Is.True);
             Assert.That(session.Upgrades.TryUpgrade("skill_tuna_auto"), Is.True);
             Assert.That(session.Upgrades.TryUpgrade("skill_tuna_auto"), Is.True);
+            Assert.That(session.SkillLoadout.TryBuyCopy(Row(session, "skill_tuna_auto")), Is.True, "再囤一本");
 
             var row = Row(session, "skill_tuna_auto");
-            double refund = session.SkillLoadout.GetRefundAmount(row).ToDouble();
-            Assert.That(refund, Is.GreaterThan(0));
-            Assert.That(session.SkillLoadout.IsEquipped("skill_tuna_auto"), Is.True, "购买后自动装备，卖出前应在上阵");
+            double copyValue = session.SkillLoadout.GetCopySellValue(row).ToDouble();
+            double upgradeRefund = session.SkillLoadout.GetRefundAmount(row).ToDouble();
+            Assert.That(copyValue, Is.GreaterThan(0));
+            Assert.That(upgradeRefund, Is.GreaterThan(0));
+            Assert.That(session.SkillLoadout.GetSellValue(row).ToDouble(),
+                Is.EqualTo(copyValue).Within(1e-6), "多本时只回收单本获得价 30%");
 
             double stonesBefore = session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble();
             Assert.That(session.SkillLoadout.TrySell("skill_tuna_auto"), Is.True);
 
-            Assert.That(session.SkillLoadout.IsOwned("skill_tuna_auto"), Is.False);
-            Assert.That(session.Upgrades.GetLevel("skill_tuna_auto"), Is.EqualTo(0), "卖出后等级清零");
-            Assert.That(session.SkillLoadout.IsEquipped("skill_tuna_auto"), Is.False, "卖出后自动下槽");
-            Assert.That(session.SkillLoadout.GetEquipped(1), Is.Empty);
+            Assert.That(session.SkillLoadout.GetCopies("skill_tuna_auto"), Is.EqualTo(1), "卖出一本后仍持有 1 本");
+            Assert.That(session.SkillLoadout.IsOwned("skill_tuna_auto"), Is.True);
+            Assert.That(session.Upgrades.GetLevel("skill_tuna_auto"), Is.EqualTo(2), "非最后一本不清等级");
+            Assert.That(session.SkillLoadout.IsEquipped("skill_tuna_auto"), Is.True, "非最后一本不下槽");
             Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
-                Is.EqualTo(stonesBefore + refund).Within(1e-6));
+                Is.EqualTo(stonesBefore + copyValue).Within(1e-6));
+
+            // 卖最后一本：额外返还累计升级消耗 80%，自动下槽、等级清零
+            double lastValue = session.SkillLoadout.GetSellValue(row).ToDouble();
+            Assert.That(lastValue, Is.EqualTo(copyValue + upgradeRefund).Within(1e-6));
+            stonesBefore = session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble();
+            Assert.That(session.SkillLoadout.TrySell("skill_tuna_auto"), Is.True);
+            Assert.That(session.SkillLoadout.IsOwned("skill_tuna_auto"), Is.False);
+            Assert.That(session.Upgrades.GetLevel("skill_tuna_auto"), Is.EqualTo(0), "卖出最后一本后等级清零");
+            Assert.That(session.SkillLoadout.GetEquipped(1), Is.Empty, "卖出最后一本后自动下槽");
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
+                Is.EqualTo(stonesBefore + lastValue).Within(1e-6));
         }
 
         [Test]
@@ -397,6 +439,55 @@ namespace Game.Framework.Tests
         {
             var session = NewSession();
             Assert.That(session.SkillLoadout.TrySell("skill_tuna_auto"), Is.False);
+        }
+
+        [Test]
+        public void StockGeneration_AllSkillsOwned_SkillShelfStillStocked()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
+
+            // 全部功法已拥有后，功法货架仍须上架（允许重复购买副本），不再出现整页缺货。
+            foreach (SkillRow row in session.Configs.Skills.Rows)
+                session.SkillLoadout.GrantOwned(row.id);
+
+            Assert.That(session.Market.TryManualRefresh(), Is.True);
+
+            var skills = session.Market.GetStock(MarketSystem.TabSkills);
+            Assert.That(skills.Count, Is.EqualTo(5));
+            Assert.That(skills.TrueForAll(i => i.Kind == MarketEntryKind.Skill), Is.True,
+                "全部拥有后功法货架仍须上架可重复购买的功法");
+            Assert.That(skills.TrueForAll(i => i.CanBuy), Is.True, "已拥有功法同样可购买（增加副本）");
+        }
+
+        [Test]
+        public void EnsureSkillCopies_MigratesLegacySkillOwned_ToSingleCopy()
+        {
+            var save = new GameSaveData();
+            save.run.skillOwned.Add("skill_tuna_auto");
+            save.run.skillOwned.Add("skill_tuna_tap");
+
+            save.EnsureSkillCopies();
+
+            Assert.That(save.run.skillOwned, Is.Empty, "迁移后清空旧字段");
+            Assert.That(save.run.skillCopies.Count, Is.EqualTo(2));
+
+            var session = NewSession(save);
+            Assert.That(session.SkillLoadout.IsOwned("skill_tuna_auto"), Is.True);
+            Assert.That(session.SkillLoadout.GetCopies("skill_tuna_auto"), Is.EqualTo(1));
+            Assert.That(session.SkillLoadout.GetCopies("skill_tuna_tap"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FreeRefreshInterval_RegeneratesStock_WithTenMinuteWindow()
+        {
+            var session = NewSession();
+            session.Save.run.marketFreeRefreshUtcTicks = 0;
+            session.Market.EnsureStockReady();
+
+            long remainTicks = session.Save.run.marketFreeRefreshUtcTicks - DateTime.UtcNow.Ticks;
+            Assert.That(TimeSpan.FromTicks(remainTicks).TotalMinutes, Is.EqualTo(10).Within(0.5),
+                "免费刷新窗口应为 10 分钟");
         }
     }
 }

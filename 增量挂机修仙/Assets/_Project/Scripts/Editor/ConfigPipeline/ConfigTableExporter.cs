@@ -36,6 +36,7 @@ namespace Game.Tools.ConfigPipeline
             {
                 total += ExportTable<RealmRow>("Realm", r => r.id, report);
                 total += ExportTable<SkillRow>("Skill", r => r.id, report);
+                total += ExportTable<SkillSetRow>("SkillSet", r => r.id, report);
                 total += ExportTable<ArtifactRow>("Artifact", r => r.id, report);
                 total += ExportTable<BossRow>("Boss", r => r.id, report);
                 total += ExportTable<BuildingRow>("Building", r => r.id, report);
@@ -75,6 +76,7 @@ namespace Game.Tools.ConfigPipeline
             {
                 total += ValidateTable<RealmRow>("Realm", r => r.id, report);
                 total += ValidateTable<SkillRow>("Skill", r => r.id, report);
+                total += ValidateTable<SkillSetRow>("SkillSet", r => r.id, report);
                 total += ValidateTable<ArtifactRow>("Artifact", r => r.id, report);
                 total += ValidateTable<BossRow>("Boss", r => r.id, report);
                 total += ValidateTable<BuildingRow>("Building", r => r.id, report);
@@ -167,6 +169,7 @@ namespace Game.Tools.ConfigPipeline
 
             manifest.realm = LoadJsonAsset("Realm");
             manifest.skill = LoadJsonAsset("Skill");
+            manifest.skillSet = LoadJsonAsset("SkillSet");
             manifest.artifact = LoadJsonAsset("Artifact");
             manifest.boss = LoadJsonAsset("Boss");
             manifest.building = LoadJsonAsset("Building");

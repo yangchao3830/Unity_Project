@@ -8,12 +8,14 @@ using Game.Framework.Systems;
 namespace Game.Core
 {
     /// <summary>
-    /// 功法槽位系统（功法 v2.1，2026-12-05 改版）：
+    /// 功法槽位系统（功法 v2.2，2026-12-06 改版）：
     /// - 三槽通用、不绑定属性：任意功法可放入任意槽位，可自由组合（skillType 只做效果分类与展示）；
-    /// - 获得：花 baseCost 拥有（0 级），升级另计；本体永久拥有（图鉴式），套装进度不回退；
+    /// - 获得：花 baseCost 拥有（0 级），升级另计；功法按「本」持有（skillCopies），重复购买只增加副本，
+    ///   副本不影响等级/装备；卖出每次 1 本（回收 baseCost×30%），卖最后一本时额外返还累计升级消耗 80%、自动下槽清级；
     /// - 覆盖：不再限制品级，任意功法可互相替换；被换下者等级清零，返还其累计升级消耗的 80%
     ///   （等比求和，不含购买价——购买价是沉没成本，防止买进卖出循环套利）；
-    /// - 套装：三槽佩戴同一 setId 的功法时，套内效果按品级百分比放大（凡 10% / 上 20% / 珍 30% / 仙 50%）。
+    /// - 套装：三槽佩戴同一 setId 的功法时成套，按 SkillSet.csv 中该套装的 autoBonus/tapBonus/critBonus
+    ///   分别放大「自动 / 点击 / 暴击」三条成长线（每套只放大配置为 >0 的线）。
     /// 状态全部落在 RunData（飞升清零），属性重算由 GameSession 订阅 Changed 后调 RebuildStats。
     /// </summary>
     public sealed class SkillLoadoutSystem
@@ -26,9 +28,6 @@ namespace Game.Core
 
         /// <summary>暴击概率读取封顶（GameStats 同步 clamp，防配置叠加超 100%）。</summary>
         public const double MaxCritChance = 0.75;
-
-        /// <summary>套装效果按品级档位：索引 = quality（1 凡品 ~ 4 仙品），未佩戴成套时为 0。</summary>
-        static readonly double[] SetBonusByQuality = { 0, 0.10, 0.20, 0.30, 0.50 };
 
         /// <summary>品级中文名，面板与描述共用。</summary>
         public static readonly string[] QualityNames = { string.Empty, "凡品", "上品", "珍品", "仙品" };
@@ -49,6 +48,9 @@ namespace Game.Core
             _currencies = currencies ?? throw new ArgumentNullException(nameof(currencies));
             _realms = realms ?? throw new ArgumentNullException(nameof(realms));
             _run = run ?? throw new ArgumentNullException(nameof(run));
+            // 老档/直构场景兜底：副本数是运行时唯一拥有态来源。
+            if (_run.skillCopies == null) _run.skillCopies = new List<CounterEntry>();
+            if (_run.skillOwned == null) _run.skillOwned = new List<string>();
         }
 
         /// <summary>拥有/装备/覆盖后触发，GameSession 订阅它做 RebuildStats。</summary>
@@ -56,7 +58,42 @@ namespace Game.Core
 
         // ---------------- 查询 ----------------
 
-        public bool IsOwned(string skillId) => !string.IsNullOrEmpty(skillId) && _run.skillOwned.Contains(skillId);
+        /// <summary>该功法当前持有本数（≥1 即拥有本体；0 = 未拥有）。</summary>
+        public int GetCopies(string skillId)
+        {
+            if (string.IsNullOrEmpty(skillId)) return 0;
+            foreach (CounterEntry entry in _run.skillCopies)
+            {
+                if (entry != null && entry.id == skillId) return Math.Max(entry.value, 0);
+            }
+            return 0;
+        }
+
+        void AddCopies(string skillId, int amount)
+        {
+            if (string.IsNullOrEmpty(skillId) || amount <= 0) return;
+            foreach (CounterEntry entry in _run.skillCopies)
+            {
+                if (entry == null || entry.id != skillId) continue;
+                entry.value += amount;
+                return;
+            }
+            _run.skillCopies.Add(new CounterEntry { id = skillId, value = amount });
+        }
+
+        void RemoveOneCopy(string skillId)
+        {
+            for (int i = 0; i < _run.skillCopies.Count; i++)
+            {
+                CounterEntry entry = _run.skillCopies[i];
+                if (entry == null || entry.id != skillId) continue;
+                entry.value--;
+                if (entry.value <= 0) _run.skillCopies.RemoveAt(i);
+                return;
+            }
+        }
+
+        public bool IsOwned(string skillId) => GetCopies(skillId) > 0;
 
         public bool IsEquipped(string skillId) => GetEquippedSlot(skillId) != 0;
 
@@ -136,17 +173,39 @@ namespace Game.Core
             return _currencies.CanAfford(CurrencyIds.SpiritStone, new BigNumber(row.baseCost));
         }
 
-        /// <summary>购买功法：花 baseCost 获得 0 级本体；有空槽时自动装备到首个空槽（槽位通用）。</summary>
+        /// <summary>获得功法本体（首次）：花 baseCost 获得 0 级；有空槽时自动装备到首个空槽（槽位通用）。</summary>
         public bool TryAcquire(SkillRow row)
         {
             if (row == null || IsOwned(row.id) || !IsRealmUnlocked(row)) return false;
             if (!_currencies.TrySpend(CurrencyIds.SpiritStone, new BigNumber(row.baseCost))) return false;
 
-            _run.skillOwned.Add(row.id);
+            AddCopies(row.id, 1);
             _upgrades.SetLevel(row.id, 0);
 
             int slot = GetFirstEmptySlot();
             if (slot != 0) SetEquipped(slot, row.id);
+
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// 坊市购买功法：花 baseCost 增加 1 本。
+        /// 未拥有时等同首次获得（0 级、自动装备空槽）；已拥有时只加副本数，等级与装备保持不变。
+        /// </summary>
+        public bool TryBuyCopy(SkillRow row)
+        {
+            if (row == null || !IsRealmUnlocked(row)) return false;
+            if (!_currencies.TrySpend(CurrencyIds.SpiritStone, new BigNumber(row.baseCost))) return false;
+
+            bool first = !IsOwned(row.id);
+            AddCopies(row.id, 1);
+            if (first)
+            {
+                _upgrades.SetLevel(row.id, 0);
+                int slot = GetFirstEmptySlot();
+                if (slot != 0) SetEquipped(slot, row.id);
+            }
 
             Changed?.Invoke();
             return true;
@@ -161,7 +220,7 @@ namespace Game.Core
             if (string.IsNullOrEmpty(skillId) || IsOwned(skillId)) return false;
             if (!_configs.Skills.TryGet(skillId, out SkillRow row)) return false;
 
-            _run.skillOwned.Add(skillId);
+            AddCopies(skillId, 1);
             _upgrades.SetLevel(skillId, 0);
 
             int slot = GetFirstEmptySlot();
@@ -231,27 +290,45 @@ namespace Game.Core
         /// <summary>覆盖换下该功法可返还的灵石（累计升级消耗 × 80%）。</summary>
         public BigNumber GetRefundAmount(SkillRow row) => GetCumulativeUpgradeCost(row) * RefundRatio;
 
+        /// <summary>单本功法回收价 = 获得价 × 30%（买进卖出必亏 70%）。</summary>
+        public BigNumber GetCopySellValue(SkillRow row)
+            => row == null ? BigNumber.Zero : new BigNumber(row.baseCost * ShopSystem.SellRatio).Rounded();
+
         /// <summary>
-        /// 卖出功法（坊市背包，2026-12-04）：自动下槽（槽位清空）、移除拥有、等级清零；
-        /// 返还 = 累计升级消耗 × 80%（与覆盖换装同口径）。购买价是沉没成本不返还，
-        /// 沿用功法 v2 防套利硬规则（买进卖出必亏 baseCost）。
+        /// 卖出一本的返还额：每本回收获得价 30%；卖出最后一本时额外返还累计升级消耗 80%
+        /// （与覆盖换装同口径；购买价是沉没成本，买进卖出必亏）。
+        /// </summary>
+        public BigNumber GetSellValue(SkillRow row)
+        {
+            if (row == null) return BigNumber.Zero;
+            BigNumber value = GetCopySellValue(row);
+            if (GetCopies(row.id) <= 1) value += GetRefundAmount(row);
+            return value.Rounded();
+        }
+
+        /// <summary>
+        /// 卖出一本功法（坊市背包，2026-12-06 改为按本持有）：
+        /// 每次卖 1 本；卖最后一本时自动下槽、等级清零、失去拥有。
+        /// 返还 = 单本获得价 30% +（最后一本）累计升级消耗 80%，买进卖出必亏。
         /// </summary>
         public bool TrySell(string skillId)
         {
             if (string.IsNullOrEmpty(skillId) || !IsOwned(skillId)) return false;
             if (!_configs.Skills.TryGet(skillId, out SkillRow row)) return false;
 
-            // 装备中先下槽：所在槽位清空（卖掉后该槽空着，玩家再去功法阁装备）
-            for (int slot = 1; slot <= SlotCount; slot++)
+            BigNumber refund = GetSellValue(row);
+            if (GetCopies(skillId) <= 1)
             {
-                if (GetEquipped(slot) == skillId) SetEquipped(slot, string.Empty);
+                // 最后一本：自动下槽（该槽空着，玩家再去功法阁装备）
+                for (int slot = 1; slot <= SlotCount; slot++)
+                {
+                    if (GetEquipped(slot) == skillId) SetEquipped(slot, string.Empty);
+                }
+                _upgrades.SetLevel(skillId, 0);
             }
 
-            BigNumber refund = GetRefundAmount(row);
+            RemoveOneCopy(skillId);
             if (!refund.IsZero) _currencies.Add(CurrencyIds.SpiritStone, refund);
-
-            _run.skillOwned.Remove(skillId);
-            _upgrades.SetLevel(skillId, 0);
             Changed?.Invoke();
             return true;
         }
@@ -272,19 +349,41 @@ namespace Game.Core
             return same ? a.setId : null;
         }
 
-        /// <summary>当前生效的套装效果系数（0 = 未成套）。</summary>
-        public double GetActiveSetBonus()
+        /// <summary>当前生效的套装行（三槽同 setId 且该套装在表里；否则 null）。</summary>
+        public SkillSetRow GetActiveSet()
         {
             string setId = GetActiveSetId();
-            if (setId == null) return 0;
-            return _configs.Skills.TryGet(_run.skillSlotAuto, out var row) && row.quality >= 1 && row.quality < SetBonusByQuality.Length
-                ? SetBonusByQuality[row.quality]
-                : 0;
+            return !string.IsNullOrEmpty(setId) && _configs.SkillSets.TryGet(setId, out var row) ? row : null;
         }
 
-        /// <summary>指定品级套装的成套加成系数（面板展示套装关联用，0 表示无效品级）。</summary>
-        public static double GetSetBonusForQuality(int quality)
-            => quality >= 1 && quality < SetBonusByQuality.Length ? SetBonusByQuality[quality] : 0;
+        /// <summary>当前套装对指定成长线的放大百分比（0 = 未成套或该线不放大）。</summary>
+        public double GetActiveBonus(string statId)
+        {
+            SkillSetRow set = GetActiveSet();
+            if (set == null) return 0;
+            switch (statId)
+            {
+                case StatIds.CultivationPerSec: return set.autoBonus;
+                case StatIds.CultivationPerTap: return set.tapBonus;
+                case StatIds.CultivationCritChance: return set.critBonus;
+                default: return 0;
+            }
+        }
+
+        /// <summary>指定 setId 的套装行（面板展示用，找不到返回 null）。</summary>
+        public SkillSetRow GetSet(string setId)
+            => !string.IsNullOrEmpty(setId) && _configs.SkillSets.TryGet(setId, out var row) ? row : null;
+
+        /// <summary>套装三档加成的可读描述（如「自动 +10% / 点击 +10% / 暴击 +10%」）。</summary>
+        public static string DescribeSetBonus(SkillSetRow set)
+        {
+            if (set == null) return "无";
+            var parts = new List<string>(3);
+            if (set.autoBonus > 0) parts.Add($"自动 +{set.autoBonus * 100:0.#}%");
+            if (set.tapBonus > 0) parts.Add($"点击 +{set.tapBonus * 100:0.#}%");
+            if (set.critBonus > 0) parts.Add($"暴击 +{set.critBonus * 100:0.#}%");
+            return parts.Count > 0 ? string.Join(" / ", parts) : "无";
+        }
 
         // ---------------- 存档迁移 / 飞升 ----------------
 
@@ -316,7 +415,7 @@ namespace Game.Core
 
                 if (!_configs.Skills.TryGet(mappedIds[i], out var row)) continue;
 
-                _run.skillOwned.Add(row.id);
+                AddCopies(row.id, 1);
                 _upgrades.SetLevel(row.id, Math.Min(legacyLevel, row.maxLevel));
                 SetEquipped(i + 1, row.id); // v1 三功法按自动/点击/暴击顺序固定进 1~3 槽
                 Changed?.Invoke();
@@ -326,6 +425,7 @@ namespace Game.Core
         /// <summary>飞升重置：功法本体、等级（由 Ascend 统一清零）、槽位全部清空。</summary>
         public void ResetForAscension()
         {
+            _run.skillCopies.Clear();
             _run.skillOwned.Clear();
             for (int slot = 1; slot <= SlotCount; slot++) SetEquipped(slot, string.Empty);
         }

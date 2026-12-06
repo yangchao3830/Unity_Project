@@ -240,14 +240,14 @@ namespace Game.Framework.Tests
             Assert.That(midRealm.GetAscensionHint(), Does.Contain("修满"));
 
             // 化神满层：可以
-            save.run.subLevel = 3;
+            save.run.subLevel = 4;
             var ready = GameSession.Create(TestConfigs.Load(), save);
             Assert.That(ready.CanAscend, Is.True);
 
             // 元婴满层（第 4 境）：修为够也不行
             var belowSave = new GameSaveData();
             belowSave.run.realmId = "realm_04";
-            belowSave.run.subLevel = 3;
+            belowSave.run.subLevel = 4;
             belowSave.run.peakCultivation = BigNumberSave.From(new BigNumber(2e9));
             var below = GameSession.Create(TestConfigs.Load(), belowSave);
             Assert.That(below.CanAscend, Is.False);
@@ -259,7 +259,7 @@ namespace Game.Framework.Tests
         {
             var save = new GameSaveData();
             save.run.realmId = "realm_05";
-            save.run.subLevel = 3;
+            save.run.subLevel = 4;
             save.run.peakCultivation = BigNumberSave.From(new BigNumber(2e9));
             var session = GameSession.Create(TestConfigs.Load(), save);
 
@@ -338,7 +338,7 @@ namespace Game.Framework.Tests
             var session = NewSession();
             session.Realms.SetRealm("realm_02");
 
-            Assert.That(session.Realms.SubLevelCount, Is.EqualTo(3), "筑基起细分为初/中/后期");
+            Assert.That(session.Realms.SubLevelCount, Is.EqualTo(4), "筑基起细分为初/中/后期/大圆满");
             Assert.That(session.Realms.DisplayName, Is.EqualTo("筑基初期"));
 
             session.Realms.SetSubLevel(2);
@@ -346,6 +346,10 @@ namespace Game.Framework.Tests
 
             session.Realms.SetSubLevel(3);
             Assert.That(session.Realms.DisplayName, Is.EqualTo("筑基后期"));
+            Assert.That(session.Realms.IsMaxSubLevel, Is.False, "后期之后还有大圆满");
+
+            session.Realms.SetSubLevel(4);
+            Assert.That(session.Realms.DisplayName, Is.EqualTo("筑基大圆满"));
             Assert.That(session.Realms.IsMaxSubLevel, Is.True);
         }
 
@@ -374,7 +378,7 @@ namespace Game.Framework.Tests
             Assert.That(session.Realms.NextDisplayName, Is.EqualTo("筑基初期"));
 
             session.Realms.SetRealm("realm_02");
-            session.Realms.SetSubLevel(3); // 筑基后期
+            session.Realms.SetSubLevel(4); // 筑基大圆满
             Assert.That(session.Realms.NextDisplayName, Is.EqualTo("结丹初期"));
         }
 
@@ -435,16 +439,16 @@ namespace Game.Framework.Tests
             var session = NewSession();
             long now = 1_800_000_000;
 
-            // 离线 6 小时 = 21600 修为，够爬满炼气并跨进筑基
+            // 离线效率 50%：6 小时 = 10800 修为，够爬满炼气并跨进筑基
             session.ApplyOffline(now - 21_600, now);
 
-            Assert.That(session.Realms.CurrentRealmId, Is.EqualTo("realm_03"),
-                "首境压缩后（层耗 50…1100），离线一次连跨炼气、筑基两境进结丹");
-            Assert.That(session.Realms.SubLevel, Is.EqualTo(1), "剩余修为不够结丹第一层(10000)，停在一层");
+            Assert.That(session.Realms.CurrentRealmId, Is.EqualTo("realm_02"),
+                "首境压缩后（层耗 50…1100），10800 修为爬满炼气并跨进筑基");
+            Assert.That(session.Realms.SubLevel, Is.EqualTo(1), "剩余修为不够筑基第一段(1600)，停在一层");
             Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(),
-                Is.EqualTo(21_600 - 6_650 - 3_000 - 1_600 - 2_400 - 4_000).Within(0.1),
-                "剩余修为 = 21600 − 炼气十二层(6650) − 炼气门槛(3000) − 筑基两层(1600+2400) − 筑基门槛(4000)");
-            Assert.That(session.CanAttemptSubBreakthrough, Is.False, "剩余修为不够结丹第一层");
+                Is.EqualTo(10_800 - 6_650 - 3_000).Within(0.1),
+                "剩余修为 = 10800 − 炼气十二层(6650) − 炼气门槛(3000)");
+            Assert.That(session.CanAttemptSubBreakthrough, Is.False, "剩余修为不够筑基第一段");
             Assert.That(session.CanChallengeBreakthrough, Is.False, "不够结丹门槛 11700，自动进阶停在这里");
         }
 
@@ -460,8 +464,8 @@ namespace Game.Framework.Tests
             Assert.That(session.Realms.CurrentRealmId, Is.EqualTo("realm_03"), "筑基满层 + 修为够 → 自动进结丹");
             Assert.That(session.Realms.SubLevel, Is.EqualTo(3), "剩余修为把结丹两层也爬完，停结丹后期");
             Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(),
-                Is.EqualTo(24_000 - 1_600 - 2_400 - 4_000 - 4_700 - 7_000).Within(0.1),
-                "剩余修为 = 24000 − 筑基两层(1600+2400) − 筑基门槛(4000) − 结丹两层(4700+7000)");
+                Is.EqualTo(24_000 - 1_600 - 2_400 - 3_600 - 4_000 - 4_700 - 7_000).Within(0.1),
+                "剩余修为 = 24000 − 筑基三层(1600+2400+3600) − 筑基门槛(4000) − 结丹两层(4700+7000)");
         }
 
         [Test]
@@ -487,7 +491,7 @@ namespace Game.Framework.Tests
             var save = new GameSaveData();
             save.run.realmId = "realm_01";
             save.run.subLevel = 1;
-            save.run.cultivation = BigNumberSave.From(new BigNumber(20_000));
+            save.run.cultivation = BigNumberSave.From(new BigNumber(22_000));
 
             var session = GameSession.Create(TestConfigs.Load(), save);
 
@@ -495,7 +499,7 @@ namespace Game.Framework.Tests
             Assert.That(session.Realms.SubLevel, Is.EqualTo(1), "剩余修为爬不动结丹第一层");
             Assert.That(session.CanAttemptSubBreakthrough, Is.False, "剩余修为不够结丹第二层消耗");
             Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(),
-                Is.EqualTo(20_000 - 6_650 - 3_000 - 1_600 - 2_400 - 4_000).Within(0.1));
+                Is.EqualTo(22_000 - 6_650 - 3_000 - 1_600 - 2_400 - 3_600 - 4_000).Within(0.1));
         }
     }
 }

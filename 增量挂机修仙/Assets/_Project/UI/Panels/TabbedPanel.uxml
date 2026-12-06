@@ -26,5 +26,8 @@
         <ui:ScrollView name="panel-list" class="upgrade-list" />
 
         <ui:Label name="panel-summary" text="" class="panel-summary" />
+
+        <!-- 常驻批量操作（任务「全部领取」）：默认隐藏，由代码决定是否显示 -->
+        <ui:Button name="panel-bulk" text="" class="panel-primary" />
     </ui:VisualElement>
 </ui:UXML>

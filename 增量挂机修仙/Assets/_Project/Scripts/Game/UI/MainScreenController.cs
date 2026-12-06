@@ -686,7 +686,8 @@ namespace Game.UI
 
         void CreateQuestPanel()
             => CreateTabbedPanel("quest", "任务",
-                new[] { "日常", "周常", "成就" }, BuildQuestRows, BuildQuestStatus, BuildQuestSummary);
+                new[] { "日常", "周常", "成就" }, BuildQuestRows, BuildQuestStatus, BuildQuestSummary,
+                BuildQuestBulkAction);
 
         void CreateCodexPanel()
             => CreateTabbedPanel("codex", "图鉴",
@@ -695,7 +696,8 @@ namespace Game.UI
         void CreateTabbedPanel(string panelId, string title, string[] tabTitles,
             System.Func<int, List<ActionListPanel.RowModel>> buildRows,
             System.Func<int, string> buildStatus,
-            System.Func<int, string> buildSummary)
+            System.Func<int, string> buildSummary,
+            System.Func<int, TabbedListPanel.BulkAction> buildBulk = null)
         {
             if (tabbedPanelTemplate == null || actionRowTemplate == null || _overlay == null) return;
 
@@ -706,7 +708,7 @@ namespace Game.UI
             _overlay.Add(element);
 
             var panel = new TabbedListPanel(panelId, title, element, actionRowTemplate,
-                tabTitles, buildRows, buildStatus, buildSummary);
+                tabTitles, buildRows, buildStatus, buildSummary, buildBulk);
             panel.CloseRequested += () => ClosePanelRequested(panelId);
 
             _ui.Register(panel);
@@ -727,7 +729,6 @@ namespace Game.UI
         {
             var rows = new List<ActionListPanel.RowModel>();
             int category = QuestCategoryOf(tab);
-            int claimable = 0;
 
             foreach (QuestRow quest in _session.Quests.GetRows(category))
             {
@@ -736,7 +737,6 @@ namespace Game.UI
                 bool claimed = _session.Quests.IsClaimed(target);
                 bool canClaim = _session.Quests.CanClaim(target);
                 int progress = _session.Quests.GetProgress(target);
-                if (canClaim) claimable++;
 
                 string desc = unlocked
                     ? target.desc
@@ -755,21 +755,6 @@ namespace Game.UI
                 });
             }
 
-            // 一键领取：本页有 2 条以上可领时才出现，避免单条任务多一个多余按钮
-            if (claimable >= 2)
-            {
-                rows.Add(new ActionListPanel.RowModel
-                {
-                    Name = "全部领取",
-                    Extra = $"可领 {claimable}",
-                    Desc = "一键领取本页所有已完成任务的奖励",
-                    Cost = string.Empty,
-                    PrimaryText = "全部领取",
-                    PrimaryEnabled = true,
-                    OnPrimary = () => ClaimAllInTab(tab)
-                });
-            }
-
             if (rows.Count == 0)
             {
                 rows.Add(new ActionListPanel.RowModel
@@ -780,6 +765,24 @@ namespace Game.UI
             }
 
             return rows;
+        }
+
+        /// <summary>底部常驻「全部领取」：无奖励可领时置灰，入口始终可见。</summary>
+        TabbedListPanel.BulkAction BuildQuestBulkAction(int tab)
+        {
+            int category = QuestCategoryOf(tab);
+            int claimable = 0;
+            foreach (QuestRow quest in _session.Quests.GetRows(category))
+            {
+                if (_session.Quests.CanClaim(quest)) claimable++;
+            }
+
+            return new TabbedListPanel.BulkAction
+            {
+                Text = claimable > 0 ? $"全部领取 ({claimable})" : "全部领取",
+                Enabled = claimable > 0,
+                OnClick = () => ClaimAllInTab(tab)
+            };
         }
 
         void ClaimAllInTab(int tab)

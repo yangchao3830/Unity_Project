@@ -11,7 +11,7 @@ namespace Game.Core
     ///
     /// 细分规则（见 Realm.csv 的 subLevelCount / subLevelNames）：
     /// - 炼气：十三层（一层…十三层）；
-    /// - 筑基~合体：初期 / 中期 / 后期；
+    /// - 筑基~合体：初期 / 中期 / 后期 / 大圆满；
     /// - 大乘：不再细分（subLevelCount = -1）。
     ///
     /// 设计稿把突破拆成两级：
@@ -80,7 +80,7 @@ namespace Game.Core
 
         /// <summary>
         /// 界面文案：炼气七层 / 筑基中期 / 大乘境。
-        /// 段名来自 Realm.csv 的 subLevelNames（初/中/后期），留空则用「一层…十三层」。
+        /// 段名来自 Realm.csv 的 subLevelNames（初/中/后期/大圆满），留空则用「一层…十三层」。
         /// </summary>
         public string DisplayName => FormatRealm(Current, SubLevel);
 
@@ -378,7 +378,7 @@ namespace Game.Core
             return realm.name + SubLabel(realm, subLevel);
         }
 
-        /// <summary>段名：配了 subLevelNames 用配置（初期/中期/后期），否则用中文层数。</summary>
+        /// <summary>段名：配了 subLevelNames 用配置（初期/中期/后期/大圆满），否则用中文层数。</summary>
         static string SubLabel(RealmRow realm, int level)
         {
             if (!string.IsNullOrEmpty(realm.subLevelNames))

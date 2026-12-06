@@ -43,6 +43,28 @@ namespace Game.Data
                     run.equippedArtifactIds.Count - ArtifactInstanceSave.EquippedSlotCount);
         }
 
+        /// <summary>功法副本数兜底/迁移：老档只有 skillOwned 时按每本 1 本写入 skillCopies，迁移后清空旧字段。</summary>
+        public void EnsureSkillCopies()
+        {
+            if (run.skillOwned == null) run.skillOwned = new List<string>();
+            if (run.skillCopies == null) run.skillCopies = new List<CounterEntry>();
+
+            foreach (string id in run.skillOwned)
+            {
+                if (string.IsNullOrEmpty(id)) continue;
+
+                bool exists = false;
+                foreach (CounterEntry entry in run.skillCopies)
+                {
+                    if (entry != null && entry.id == id) { exists = true; break; }
+                }
+                if (!exists) run.skillCopies.Add(new CounterEntry { id = id, value = 1 });
+            }
+
+            run.skillOwned.Clear();
+            run.skillCopies.RemoveAll(entry => entry == null || string.IsNullOrEmpty(entry.id) || entry.value <= 0);
+        }
+
         /// <summary>坊市状态兜底：老档缺字段时补默认值（空货架 + 全部冷却就绪）。</summary>
         public void EnsureMarketState()
         {
@@ -74,8 +96,12 @@ namespace Game.Data
         /// <summary>功法/法宝/建筑的等级。只存等级，属性全部运行时重算，公式调整不会破坏旧档。</summary>
         public List<UpgradeLevel> upgrades = new List<UpgradeLevel>();
 
-        /// <summary>功法 v2：已获得的功法 ID（获得价已花，永久拥有直到飞升）。等级仍在 upgrades（0 级=未升级）。</summary>
+        /// <summary>[遗留迁移字段] 旧版「已获得功法 ID」列表；运行时唯一真相是 skillCopies，
+        /// EnsureSkillCopies 会把这里的每本迁移为 1 本副本并清空。</summary>
         public List<string> skillOwned = new List<string>();
+
+        /// <summary>功法副本数（id → 本数）：≥1 即拥有本体；重复购买只增加本数，不影响等级与装备。飞升清空。</summary>
+        public List<CounterEntry> skillCopies = new List<CounterEntry>();
 
         /// <summary>三功法槽当前装备的功法 ID（三槽通用，不绑定属性；字段名为旧档兼容保留）。</summary>
         public string skillSlotAuto = string.Empty;

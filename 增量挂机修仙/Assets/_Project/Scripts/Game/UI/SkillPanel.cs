@@ -184,11 +184,11 @@ namespace Game.UI
 
         VisualElement BuildSetStatusLine()
         {
-            double bonus = _session.SkillLoadout.GetActiveSetBonus();
-            var line = new Label(bonus > 0
-                ? $"套装生效：套内效果 +{bonus * 100:0}%"
+            SkillSetRow set = _session.SkillLoadout.GetActiveSet();
+            var line = new Label(set != null
+                ? $"套装生效：{SkillLoadoutSystem.DescribeSetBonus(set)}"
                 : "三槽佩戴同套功法可激活套装加成");
-            line.AddToClassList(bonus > 0 ? "skill-set-active" : "skill-set-hint");
+            line.AddToClassList(set != null ? "skill-set-active" : "skill-set-hint");
             return line;
         }
 
@@ -379,6 +379,11 @@ namespace Game.UI
             icon.AddToClassList("skill-icon-" + row.id);
             cell.Add(icon);
 
+            // 底部显示功法名字：图标在上、名字在下；等级 / 佩戴角标作为绝对定位叠在图标两角，不占名字位置
+            var name = new Label(row.name);
+            name.AddToClassList("skill-bag-name");
+            cell.Add(name);
+
             if (state == StateEquipped)
             {
                 var mark = new Label("装");
@@ -386,7 +391,10 @@ namespace Game.UI
                 cell.Add(mark);
             }
 
-            var level = new Label($"Lv.{_session.Upgrades.GetLevel(row.id)}");
+            int copies = _session.SkillLoadout.GetCopies(row.id);
+            var level = new Label(copies > 1
+                ? $"Lv.{_session.Upgrades.GetLevel(row.id)} ×{copies}"
+                : $"Lv.{_session.Upgrades.GetLevel(row.id)}");
             level.AddToClassList("skill-bag-level");
             cell.Add(level);
             _cellLevelLabels[row.id] = level;
@@ -408,7 +416,10 @@ namespace Game.UI
             foreach (var pair in _cellLevelLabels)
             {
                 if (!_session.Configs.Skills.TryGet(pair.Key, out var row) || pair.Value == null) continue;
-                pair.Value.text = $"Lv.{_session.Upgrades.GetLevel(row.id)}";
+                int copies = _session.SkillLoadout.GetCopies(row.id);
+                pair.Value.text = copies > 1
+                    ? $"Lv.{_session.Upgrades.GetLevel(row.id)} ×{copies}"
+                    : $"Lv.{_session.Upgrades.GetLevel(row.id)}";
             }
 
             for (int slot = 1; slot <= SkillLoadoutSystem.SlotCount; slot++)
@@ -453,7 +464,7 @@ namespace Game.UI
 
             // Polled every frame: keep the existing overlay instance while the signature is unchanged;
             // removing and rebuilding each frame makes mouse down/up land on different instances, so Clickable never fires.
-            string signature = $"{row.id}|{_session.Upgrades.GetLevel(row.id)}|{ComputeCellState(row)}|{_replaceSlot}";
+            string signature = $"{row.id}|{_session.Upgrades.GetLevel(row.id)}|{_session.SkillLoadout.GetCopies(row.id)}|{ComputeCellState(row)}|{_replaceSlot}";
             if (_detailOverlay != null && signature == _detailSignature) return;
             _detailSignature = signature;
 
@@ -497,8 +508,10 @@ namespace Game.UI
             title.AddToClassList("skill-name-q" + row.quality);
             title.AddToClassList("skill-detail-title");
             int equippedSlot = loadout.GetEquippedSlot(row.id);
+            int copies = loadout.GetCopies(row.id);
             string slotText = equippedSlot != 0 ? $" · {SkillLoadoutSystem.SlotName(equippedSlot)}" : " · 库中";
-            var subtitle = new Label($"Lv.{level}/{row.maxLevel}{slotText}"
+            string copiesText = copies > 1 ? $" · ×{copies} 本" : string.Empty;
+            var subtitle = new Label($"Lv.{level}/{row.maxLevel}{copiesText}{slotText}"
                 + (state == StateEquipped ? " · 装备中" : string.Empty));
             subtitle.AddToClassList("skill-detail-subtitle");
             titleBox.Add(title);
@@ -512,7 +525,7 @@ namespace Game.UI
             string per = row.effectStatId == StatIds.CultivationCritChance
                 ? $"+{row.effectValuePerLevel * 100:0.#}%"
                 : $"+{row.effectValuePerLevel:0.##}";
-            double perWithSet = row.effectValuePerLevel * (1.0 + loadout.GetActiveSetBonus());
+            double perWithSet = row.effectValuePerLevel * (1.0 + loadout.GetActiveBonus(row.effectStatId));
             string perNow = row.effectStatId == StatIds.CultivationCritChance
                 ? $"+{perWithSet * 100:0.#}%"
                 : $"+{perWithSet:0.##}";
@@ -531,10 +544,10 @@ namespace Game.UI
                 setMates.Add(mate.name);
                 if (loadout.IsEquipped(mate.id)) wornCount++;
             }
-            double setBonusOfQuality = SkillLoadoutSystem.GetSetBonusForQuality(row.quality);
+            SkillSetRow setRow = loadout.GetSet(row.setId);
             var setLine = new Label(
                 $"套装：{setName}（{string.Join("/", setMates)}）\n" +
-                $"三件佩戴成套：套内效果 +{setBonusOfQuality * 100:0}%（当前佩戴 {wornCount}/3，{(wornCount >= 3 ? "已激活" : "未激活")}）");
+                $"三件佩戴成套：{SkillLoadoutSystem.DescribeSetBonus(setRow)}（当前佩戴 {wornCount}/3，{(wornCount >= 3 ? "已激活" : "未激活")}）");
             setLine.AddToClassList("skill-detail-line");
             body.Add(setLine);
 
@@ -566,7 +579,7 @@ namespace Game.UI
         /// <summary>Total effect text at the current level (crit chance shown as a percentage, other stats as raw values).</summary>
         string DescribeTotal(SkillRow row, int level)
         {
-            double value = row.effectValuePerLevel * level * (1.0 + _session.SkillLoadout.GetActiveSetBonus());
+            double value = row.effectValuePerLevel * level * (1.0 + _session.SkillLoadout.GetActiveBonus(row.effectStatId));
             return row.effectStatId == StatIds.CultivationCritChance
                 ? $"+{value * 100:0.#}%"
                 : $"+{value:0.##}";

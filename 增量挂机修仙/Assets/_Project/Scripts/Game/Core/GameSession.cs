@@ -278,6 +278,9 @@ namespace Game.Core
                 }
             }
 
+            // 功法副本数迁移：旧档 skillOwned 按每本 1 本补进 skillCopies（必须在 MigrateLegacySave 之前，迁移按副本判断拥有态）。
+            Save.EnsureSkillCopies();
+
             // Legacy migration: v1 skill levels map to v2 skills and auto-equip (migration raises Changed, triggering RebuildStats).
             SkillLoadout.MigrateLegacySave();
 
@@ -314,7 +317,7 @@ namespace Game.Core
             Stats.Rebuild(
                 Configs, Realms.CurrentRealmId, Upgrades, Talents, Save.meta.seenArtifacts,
                 CaveSpiritStoneBonusPercent, AscensionCodex.GetOwnedRows(),
-                equippedSkills, SkillLoadout.GetActiveSetBonus(), equippedArtifacts);
+                equippedSkills, SkillLoadout.GetActiveSet(), equippedArtifacts);
 
             // Dynamic bonuses: timed pill buffs + tower milestones must be re-applied after every recompute
             // (includePillBuffs=false lets offline settlement exclude pill buffs, 2026-12-01).
@@ -434,37 +437,28 @@ namespace Game.Core
         public BigNumber LastTapStoneGain { get; private set; }
 
         /// <summary>
-        /// Crit roll: with a crit-chance skill, roll first (crit early and reset the counter);
-        /// otherwise use the guaranteed every-10-taps crit (cultivate and mine share one counter).
-        /// When the chance is 0 no random number is consumed, keeping breakthrough test sequences undisturbed.
+        /// 暴击判定：每次点击独立按当前暴击概率判定（2026-12-06 起移除「每 10 次必暴」保底）。
+        /// 概率为 0 时不消耗随机数，保持突破/秘境等测试的随机序列稳定。
         /// </summary>
-        bool AdvanceTapCounter()
+        bool RollTapCrit()
         {
             double chance = Stats.CultivationCritChance;
-            if (chance > 0 && RandomSource() < chance)
-            {
-                Save.run.tapCounter = 0;
-                return true;
-            }
-
-            Save.run.tapCounter++;
-            if (Save.run.tapCounter < 10) return false;
-            Save.run.tapCounter = 0;
-            return true;
+            if (chance <= 0) return false;
+            return RandomSource() < chance;
         }
 
         /// <summary>
-        /// One cultivate tap: cultivation = per-second rate x (1 + tap bonus), with a crit every 10th tap x(2 + crit multiplier).
-        /// The crit is decided in the session (shared counter); the UI only displays it and never rolls.
-        /// Also grants spirit stones (the old cave "mine" is merged here): rate + tap bonus, sharing the same crit roll.
+        /// One cultivate tap: cultivation = flat tap bonus (base 1 + skill per-level), crit multiplies x(2 + crit multiplier).
+        /// 2026-12-06 改版：点击从「秒产 × (1 + 百分比)」改为纯加值，与自动产出一致（数值约自动的 60%）。
+        /// The crit is decided in the session; the UI only displays it and never rolls.
+        /// Also grants spirit stones (the old cave "mine" is merged here), sharing the same crit roll.
         /// </summary>
         public BigNumber TapCultivate(double extraMultiplier = 1)
         {
-            LastTapCritical = AdvanceTapCounter();
+            LastTapCritical = RollTapCrit();
             if (LastTapCritical) Quests.Advance(QuestMetrics.Crit);
 
-            BigNumber gain = Stats.CultivationPerSec;
-            gain = gain * (1.0 + Stats.CultivationPerTap);
+            BigNumber gain = Stats.CultivationPerTapTotal;
             if (LastTapCritical) gain = gain * (2.0 + Stats.CultivationCritMultiplier);
             if (extraMultiplier > 1) gain = gain * extraMultiplier;
             if (gain.IsZero) return gain;
@@ -487,13 +481,12 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// One mine tap: spirit stones = rate + tap bonus, crit every 10th tap x(2 + crit multiplier).
-        /// Shares RunData.tapCounter with cultivate. The cave mine button is hidden (production merged into TapCultivate);
-        /// this method is kept as a manual / rollback path.
+        /// One mine tap: spirit stones = rate + tap bonus, crit x(2 + crit multiplier) rolled per tap (no every-10 guarantee).
+        /// The cave mine button is hidden (production merged into TapCultivate); this method is kept as a manual / rollback path.
         /// </summary>
         public BigNumber TapMine()
         {
-            LastTapCritical = AdvanceTapCounter();
+            LastTapCritical = RollTapCrit();
             if (LastTapCritical) Quests.Advance(QuestMetrics.Crit);
             // 挖矿与打坐共用同一指标：都是"点击"行为，主循环里挖矿已并入 TapCultivate，这里保证手动路径一致。
             Quests.Advance(QuestMetrics.Tap);
@@ -1505,14 +1498,26 @@ namespace Game.Core
         {
             double capSeconds = Configs.Settings.offlineCapHours * 3600.0;
 
+            // 离线效率：按在线自动秒产的百分比结算（2026-12-06 由 100% 下调为 50%，修为与灵石同比例）。
+            // <= 0 视为关闭离线收益；提前返回前必须恢复属性，否则丹药 buff 会一直缺失。
+            double efficiency = Configs.Settings.offlineEfficiencyPercent;
+            if (efficiency <= 0)
+            {
+                RebuildStats();
+                return OfflineResult.Empty;
+            }
+
+            if (efficiency > 1) efficiency = 1;
+            BigNumber efficiencyFactor = new BigNumber(efficiency);
+
             // First take the base rate (no pills, no ad), then the boosted rate (no pills, ad active), finally restore normal stats.
             RebuildStats(includePillBuffs: false, includeAdBonus: false);
-            BigNumber cultivationBaseRate = Stats.CultivationPerSec;
-            BigNumber stoneBaseRate = Stats.SpiritStonePerSec;
+            BigNumber cultivationBaseRate = Stats.CultivationPerSec * efficiencyFactor;
+            BigNumber stoneBaseRate = Stats.SpiritStonePerSec * efficiencyFactor;
 
             RebuildStats(includePillBuffs: false, includeAdBonus: true);
-            BigNumber cultivationAdRate = Stats.CultivationPerSec;
-            BigNumber stoneAdRate = Stats.SpiritStonePerSec;
+            BigNumber cultivationAdRate = Stats.CultivationPerSec * efficiencyFactor;
+            BigNumber stoneAdRate = Stats.SpiritStonePerSec * efficiencyFactor;
 
             RebuildStats();
 

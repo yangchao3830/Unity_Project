@@ -612,8 +612,11 @@ namespace Game.Framework.Tests
             Assert.That(session.TryExpandCave(), Is.True);
             Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_cave3")), Is.EqualTo(1));
 
-            // 第 10 下打坐必暴击 → crit
-            for (int i = 0; i < 10; i++) session.TapCultivate();
+            // 暴击必定计数（无保底，用 100% 概率强制）
+            session.Stats.All.GetOrCreate(StatIds.CultivationCritChance)
+                .AddModifier(StatModifier.Add(1.0, "test:crit"));
+            session.RandomSource = () => 0.0;
+            session.TapCultivate();
             Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_crit1000")), Is.EqualTo(1));
 
             // 服用丹药 → pill_use

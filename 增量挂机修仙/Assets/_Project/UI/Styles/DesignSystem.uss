@@ -2082,13 +2082,28 @@
 .skill-bag-cell {
     width: 110px;
     height: 110px;
+    flex-direction: column;
+    align-items: center;
+    /* 图标贴上、名字贴底，等级 / 佩戴角标绝对定位叠在图标两角，不挤占名字 */
+    justify-content: space-between;
+    padding: 5px 0 4px 0;
     background-color: rgba(24, 30, 48, 0.92);
     border-width: 2px;
     border-radius: 14px;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
     margin: 5px;
+}
+
+/* 背包格底部物品名：单行居中，超宽省略，避免长名字撑破格子 */
+.skill-bag-name {
+    width: 100%;
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: rgb(232, 224, 205);
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
 }
 
 /* 品级描边（背包格）：白/蓝/紫/金 */
@@ -2149,8 +2164,9 @@
 
 .skill-bag-level {
     position: absolute;
-    bottom: 4px;
-    right: 8px;
+    /* 等级改到图片左上角：底部留给物品名字 */
+    top: 3px;
+    left: 6px;
     color: rgb(240, 204, 136);
     font-size: 16px;
     -unity-font-style: bold;
@@ -2520,13 +2536,28 @@
     width: 104px;
     height: 104px;
     margin: 4px;
-    padding: 0;
+    padding: 4px 0 3px 0;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /* 图标贴上、名字贴底，徽章 / 上阵角标绝对定位叠在图标两角 */
+    justify-content: space-between;
     background-color: rgba(36, 43, 64, 0.95);
     border-color: rgb(120, 110, 85);
     border-width: 1px;
     border-radius: 12px;
+}
+
+/* 背包格底部物品名：单行居中，超宽省略 */
+.market-tile-name {
+    width: 100%;
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: rgb(232, 224, 205);
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
 }
 
 .market-tile-q2 { border-color: rgb(110, 170, 255); }
@@ -2539,6 +2570,18 @@
 }
 
 .market-tile-count {
+    position: absolute;
+    /* 等级 / 数量 / 词条数改到图片左上角：底部留给物品名字 */
+    top: 2px;
+    left: 4px;
+    font-size: 17px;
+    -unity-font-style: bold;
+    color: rgb(255, 224, 150);
+    text-shadow: 0 1px 2px rgba(6, 8, 14, 0.9);
+}
+
+/* 上阵角标：保留在图片右上角，与左上徽章区分 */
+.market-tile-mark {
     position: absolute;
     top: 2px;
     right: 4px;
@@ -2645,13 +2688,28 @@
 .artifact-bag-cell {
     width: 110px;
     height: 110px;
+    flex-direction: column;
+    align-items: center;
+    /* 图标贴上、名字贴底，上阵 / 词条数角标绝对定位叠在图标两角 */
+    justify-content: space-between;
+    padding: 5px 0 4px 0;
     background-color: rgba(24, 30, 48, 0.92);
     border-width: 2px;
     border-radius: 14px;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
     margin: 5px;
+}
+
+/* 背包格底部法宝名：单行居中，超宽省略 */
+.artifact-bag-name {
+    width: 100%;
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: rgb(232, 224, 205);
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
 }
 
 .artifact-quality-border-1 { border-color: rgb(214, 214, 214); }
@@ -2676,8 +2734,9 @@
 
 .artifact-bag-count {
     position: absolute;
-    bottom: 3px;
-    right: 6px;
+    /* 词条数改到图片左上角：底部留给物品名字 */
+    top: 3px;
+    left: 6px;
     color: rgb(180, 210, 255);
     font-size: 15px;
     -unity-font-style: bold;
@@ -2805,8 +2864,40 @@
 /* 槽满换属性：来源 / 目标配对 */
 .artifact-swap-title { font-size: 18px; color: rgb(224, 216, 196); margin: 10px 0 4px 0; }
 .artifact-swap-chips { flex-direction: row; flex-wrap: wrap; }
-.artifact-swap-chip { height: 44px; min-width: 120px; margin: 4px 8px 4px 0; font-size: 17px; }
-.artifact-swap-chip.selected { border-color: rgb(255, 200, 70); color: rgb(255, 224, 150); }
+
+/* 可选项按钮：原来只给了尺寸，没写配色，会套用 Unity 默认浅灰按钮（白底黑字），
+   与融合子菜单的深色石板风格不符。这里补成深蓝夜底 + 暗金边，选中转金边金字。 */
+.artifact-swap-chip {
+    height: 44px;
+    min-width: 120px;
+    margin: 4px 8px 4px 0;
+    padding: 0 16px;
+    font-size: 17px;
+    color: rgb(232, 214, 176);
+    text-shadow: 0 2px 5px rgba(6, 8, 14, 0.85);
+    background-color: rgba(28, 34, 52, 0.92);
+    border-width: 1px;
+    border-color: rgb(120, 110, 85);
+    border-radius: 10px;
+}
+
+.artifact-swap-chip:hover {
+    background-color: rgba(40, 48, 70, 0.95);
+    border-color: rgb(168, 140, 90);
+}
+
+.artifact-swap-chip:active {
+    background-color: rgba(18, 24, 38, 0.95);
+    border-color: rgb(206, 172, 110);
+}
+
+.artifact-swap-chip.selected {
+    color: rgb(255, 224, 150);
+    background-color: rgba(64, 50, 20, 0.92);
+    border-color: rgb(255, 200, 70);
+}
+
+.artifact-swap-chip.selected:hover { background-color: rgba(80, 62, 24, 0.95); }
 
 /* 法宝图标基类：尺寸由各处的容器类覆盖 */
 .artifact-icon {

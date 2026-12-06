@@ -18,6 +18,7 @@ namespace Game.Data
     {
         public TextAsset realm;
         public TextAsset skill;
+        public TextAsset skillSet;
         public TextAsset artifact;
         public TextAsset boss;
         public TextAsset building;

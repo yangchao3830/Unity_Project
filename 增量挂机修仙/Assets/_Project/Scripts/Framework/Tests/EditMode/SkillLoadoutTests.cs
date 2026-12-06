@@ -113,8 +113,9 @@ namespace Game.Framework.Tests
             Assert.That(session.SkillLoadout.GetEquipped(2), Is.EqualTo("skill_tuna_auto"));
             Assert.That(session.SkillLoadout.GetEquipped(3), Is.EqualTo("skill_tuna_tap"));
             Assert.That(session.SkillLoadout.GetEquippedSlot("skill_tuna_tap"), Is.EqualTo(3));
-            Assert.That(session.SkillLoadout.GetActiveSetBonus(), Is.EqualTo(0.10).Within(1e-9),
-                "同一套三件任意槽位都成套");
+            Assert.That(session.SkillLoadout.GetActiveSet(), Is.Not.Null, "同一套三件任意槽位都成套");
+            Assert.That(session.SkillLoadout.GetActiveBonus(StatIds.CultivationPerSec), Is.EqualTo(0.05).Within(1e-9),
+                "吐纳套自动线 +5%");
         }
 
         [Test]
@@ -126,20 +127,20 @@ namespace Game.Framework.Tests
             // 两件不成套
             AcquireAndUpgrade(session, "skill_tuna_auto");
             AcquireAndUpgrade(session, "skill_tuna_tap");
-            Assert.That(session.SkillLoadout.GetActiveSetBonus(), Is.EqualTo(0).Within(1e-9));
+            Assert.That(session.SkillLoadout.GetActiveSet(), Is.Null);
 
-            // 第三件补齐 → 凡品套装 +10%
+            // 第三件补齐 → 吐纳套（三属性各 +5%）
             AcquireAndUpgrade(session, "skill_tuna_crit");
-            Assert.That(session.SkillLoadout.GetActiveSetBonus(), Is.EqualTo(0.10).Within(1e-9));
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(1.0 + 2 * 1.1).Within(1e-6),
-                "套内效果 ×1.1：秒产 = 1 + 2.2");
+            Assert.That(session.SkillLoadout.GetActiveBonus(StatIds.CultivationPerSec), Is.EqualTo(0.05).Within(1e-9));
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(1.0 + 2 * 1.05).Within(1e-6),
+                "套内自动效果 ×1.05：秒产 = 1 + 2.1");
 
             // 混搭另一套点击功法 → 套装失效（三槽已满，需指定槽位替换）
             AcquireAndUpgrade(session, "skill_ningqi_tap");
             Assert.That(session.SkillLoadout.IsEquipped("skill_ningqi_tap"), Is.False, "三槽已满时新功法不自动装备");
             Assert.That(session.SkillLoadout.TryEquip(Row(session, "skill_ningqi_tap")), Is.False, "无空槽不能直接装备");
             Assert.That(session.SkillLoadout.TryEquip(Row(session, "skill_ningqi_tap"), 2), Is.True);
-            Assert.That(session.SkillLoadout.GetActiveSetBonus(), Is.EqualTo(0).Within(1e-9), "混套不触发套装");
+            Assert.That(session.SkillLoadout.GetActiveSet(), Is.Null, "混套不触发套装");
         }
 
         [Test]
@@ -172,21 +173,21 @@ namespace Game.Framework.Tests
             Assert.That(session.SkillLoadout.IsOwned("skill_tuna_tap"), Is.True, "旧吐纳术 → 导引术（点击线）");
             Assert.That(session.Upgrades.GetLevel("skill_tuna_tap"), Is.EqualTo(3));
             Assert.That(session.SkillLoadout.GetEquipped(2), Is.EqualTo("skill_tuna_tap"));
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(1.0 + 2 * 5 * 1.1).Within(1e-6),
-                "迁移后三槽 tuna 成套：吐纳术 5 级 +2/级，套内效果 ×1.1");
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(1.0 + 2 * 5 * 1.05).Within(1e-6),
+                "迁移后三槽 tuna 成套：吐纳术 5 级 +2/级，套内效果 ×1.05");
         }
 
         [Test]
         public void Ascend_ClearsLoadout()
         {
-            // 飞升境界条件：化神后期修满（与 AscensionTests.SessionWithPeak 同口径）；
+            // 飞升境界条件：化神大圆满（与 AscensionTests.SessionWithPeak 同口径）；
             // 峰值修为 1e8 远超门槛（ascensionRequirement=1e7）。
             var session = NewSession(new GameSaveData
             {
                 run = new RunData
                 {
                     realmId = "realm_05",
-                    subLevel = 3,
+                    subLevel = 4,
                     peakCultivation = BigNumberSave.From(new BigNumber(1e8))
                 }
             });

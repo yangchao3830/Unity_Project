@@ -17,6 +17,14 @@ namespace Game.UI
     {
         const int MaxTabs = 4;
 
+        /// <summary>底部常驻批量操作（如任务「全部领取」）。Text 为空则隐藏按钮。</summary>
+        public struct BulkAction
+        {
+            public string Text;
+            public bool Enabled;
+            public Action OnClick;
+        }
+
         readonly VisualElement _root;
         readonly ScrollView _list;
         readonly Label _statusLabel;
@@ -25,11 +33,14 @@ namespace Game.UI
         readonly Func<int, List<ActionListPanel.RowModel>> _buildRows;
         readonly Func<int, string> _buildStatus;
         readonly Func<int, string> _buildSummary;
+        readonly Func<int, BulkAction> _buildBulk;
+        readonly Button _bulkButton;
         readonly Button[] _tabs = new Button[MaxTabs];
         readonly string[] _tabTitles;
         readonly List<ActionRowView> _views = new List<ActionRowView>();
 
         List<ActionListPanel.RowModel> _models = new List<ActionListPanel.RowModel>();
+        Action _bulkClick;
         int _active;
 
         public TabbedListPanel(
@@ -40,7 +51,8 @@ namespace Game.UI
             string[] tabTitles,
             Func<int, List<ActionListPanel.RowModel>> buildRows,
             Func<int, string> buildStatus = null,
-            Func<int, string> buildSummary = null)
+            Func<int, string> buildSummary = null,
+            Func<int, BulkAction> buildBulk = null)
             : base(id)
         {
             _root = root ?? throw new ArgumentNullException(nameof(root));
@@ -49,14 +61,18 @@ namespace Game.UI
             _buildRows = buildRows;
             _buildStatus = buildStatus;
             _buildSummary = buildSummary;
+            _buildBulk = buildBulk;
 
             _root.style.display = DisplayStyle.None;
 
             _list = root.Q<ScrollView>("panel-list");
             _statusLabel = root.Q<Label>("panel-status");
             _summaryLabel = root.Q<Label>("panel-summary");
+            _bulkButton = root.Q<Button>("panel-bulk");
             // 徽章样式有底色：没有 buildStatus 时留空会渲染成空胶囊，直接隐藏
             if (_statusLabel != null && _buildStatus == null) _statusLabel.style.display = DisplayStyle.None;
+            // 没有批量操作的页签（图鉴）整颗按钮隐藏，不留空位
+            if (_bulkButton != null && _buildBulk == null) _bulkButton.style.display = DisplayStyle.None;
 
             var titleLabel = root.Q<Label>("panel-title");
             if (titleLabel != null) titleLabel.text = title;
@@ -127,7 +143,31 @@ namespace Game.UI
             }
             if (_summaryLabel != null && _buildSummary != null) _summaryLabel.text = _buildSummary(_active) ?? string.Empty;
 
+            RefreshBulkAction();
+
             PanelListFitter.Update(_list);
+        }
+
+        /// <summary>底部批量操作：文本/可用状态每帧刷新，回调只在闭包换新时重绑。</summary>
+        void RefreshBulkAction()
+        {
+            if (_bulkButton == null || _buildBulk == null) return;
+
+            BulkAction bulk = _buildBulk(_active);
+            bool visible = !string.IsNullOrEmpty(bulk.Text);
+            _bulkButton.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!visible) return;
+
+            _bulkButton.text = bulk.Text;
+            _bulkButton.SetEnabled(bulk.Enabled);
+
+            // 每次 build 产出新闭包：先解掉旧回调，否则一次点击会触发多份
+            if (_bulkClick != bulk.OnClick)
+            {
+                if (_bulkClick != null) _bulkButton.clicked -= _bulkClick;
+                _bulkClick = bulk.OnClick;
+                if (_bulkClick != null) _bulkButton.clicked += _bulkClick;
+            }
         }
 
         void BindTabs(VisualElement root)

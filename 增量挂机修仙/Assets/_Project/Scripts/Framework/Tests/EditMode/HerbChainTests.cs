@@ -83,7 +83,7 @@ namespace Game.Framework.Tests
                 run = new RunData
                 {
                     realmId = "realm_05",
-                    subLevel = 3,
+                    subLevel = 4,
                     peakCultivation = BigNumberSave.From(new BigNumber(1e9))
                 }
             });

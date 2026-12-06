@@ -244,6 +244,11 @@ namespace Game.UI
 
             cell.Add(BuildIcon(row, "artifact-bag-icon"));
 
+            // 底部显示法宝名字：图标在上、名字在下；上阵 / 词条数角标绝对定位叠在图标两角
+            var name = new Label(row.name);
+            name.AddToClassList("artifact-bag-name");
+            cell.Add(name);
+
             if (_session.IsArtifactEquipped(inst.uid))
             {
                 var mark = new Label("阵");

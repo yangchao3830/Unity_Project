@@ -51,6 +51,10 @@ namespace Game.UI
         // 丹药详情专用：使用按钮，由 Refresh 每帧驱动冷却倒计时。
         Button _detailUseButton;
 
+        // 坊市货架商品详情：非空表示当前详情来自货架（操作行显示购买而非出售）。
+        MarketSystem.StockItem _detailShelfItem;
+        Button _detailBuyButton;
+
         readonly struct DynBinding
         {
             public readonly TextElement Target;
@@ -132,6 +136,10 @@ namespace Game.UI
             if (_stoneValue != null)
                 _stoneValue.text = NumberFormatter.Format(_session.Currencies.Get(CurrencyIds.SpiritStone), 0);
 
+            // 免费刷新到期：主动补货并重置倒计时（EnsureStockReady 内部完成），否则界面只显示「免费刷新已就绪」但货架不会自动更新。
+            if (_session.Market.FreeRefreshDue)
+                _session.Market.EnsureStockReady();
+
             if (_session.Market.Version != _seenVersion || _seenTab != _activeTab)
             {
                 RebuildAll();
@@ -139,6 +147,7 @@ namespace Game.UI
             }
 
             UpdateDetailUseButton();
+            UpdateDetailBuyButton();
 
             foreach (DynBinding binding in _dynamic)
             {
@@ -228,7 +237,17 @@ namespace Game.UI
             AddRefreshBar();
             AddTitle(_activeTab == MarketSystem.TabPills ? "坊市 · 丹药"
                 : _activeTab == MarketSystem.TabArtifacts ? "坊市 · 法宝" : "坊市 · 功法");
-            foreach (MarketSystem.StockItem item in _session.Market.GetStock(_activeTab))
+
+            List<MarketSystem.StockItem> stock = _session.Market.GetStock(_activeTab);
+
+            // 功法货架全空只可能是当前境界没有任何已解锁功法；已拥有的功法会重复上架，不再出现「全收集」死路。
+            if (_activeTab == MarketSystem.TabSkills && stock.TrueForAll(i => i.Kind == MarketEntryKind.Empty))
+            {
+                AddHint("当前境界暂无已解锁功法，提升境界可解锁更多功法。");
+                return;
+            }
+
+            foreach (MarketSystem.StockItem item in stock)
                 AddStockRow(item);
         }
 
@@ -308,6 +327,14 @@ namespace Game.UI
 
             if (item.Kind != MarketEntryKind.Empty)
             {
+                // 整行可点击：与背包格子一致，点击打开详情浮层；购买按钮自身不触发。
+                row.AddToClassList("market-row-clickable");
+                row.RegisterCallback<ClickEvent>(evt =>
+                {
+                    if (IsInsideButton(evt.target as VisualElement)) return;
+                    OpenShelfDetail(item);
+                });
+
                 var price = new Label($"◇{NumberFormatter.Format(item.Price, 0)}{(item.Amount > 1 ? $" ×{item.Amount}" : string.Empty)}");
                 price.AddToClassList("market-row-price");
                 row.Add(price);
@@ -416,7 +443,7 @@ namespace Game.UI
             }
         }
 
-        void AddTile(VisualElement grid, string iconClass, string badge, int tier, Action onClick)
+        void AddTile(VisualElement grid, string iconClass, string name, string badge, bool equipped, int tier, Action onClick)
         {
             var tile = new Button(onClick);
             tile.AddToClassList("market-tile");
@@ -426,11 +453,23 @@ namespace Game.UI
             if (!string.IsNullOrEmpty(iconClass)) icon.AddToClassList(iconClass);
             tile.Add(icon);
 
+            // 底部显示物品名字；等级 / 数量 / 词条数作为徽章叠在图标左上，上阵角标在右上
+            var nameLabel = new Label(name ?? string.Empty);
+            nameLabel.AddToClassList("market-tile-name");
+            tile.Add(nameLabel);
+
             if (!string.IsNullOrEmpty(badge))
             {
                 var count = new Label(badge);
                 count.AddToClassList("market-tile-count");
                 tile.Add(count);
+            }
+
+            if (equipped)
+            {
+                var mark = new Label("阵");
+                mark.AddToClassList("market-tile-mark");
+                tile.Add(mark);
             }
 
             if (tier >= 1 && tier <= 4) tile.AddToClassList("market-tile-q" + tier);
@@ -445,7 +484,7 @@ namespace Game.UI
                 int count = _session.Inventory.Get(pill.id);
                 if (count <= 0) continue;
                 any = true;
-                AddTile(grid, "market-icon-" + pill.id, "×" + count, 0, () => OpenItemDetail(MarketEntryKind.Pill, pill.id));
+                AddTile(grid, "market-icon-" + pill.id, pill.name, "×" + count, false, 0, () => OpenItemDetail(MarketEntryKind.Pill, pill.id));
             }
             if (!any) _invScroll.Add(MakeHint("背包里还没有丹药。"));
         }
@@ -463,12 +502,11 @@ namespace Game.UI
 
                 any = true;
                 int affixCount = inst.affixes != null ? inst.affixes.Count : 0;
-                string badge = _session.IsArtifactEquipped(inst.uid)
-                    ? "阵"
-                    : affixCount > 0 ? "词" + affixCount : null;
+                bool equipped = _session.IsArtifactEquipped(inst.uid);
+                string badge = affixCount > 0 ? "词" + affixCount : null;
 
                 long uid = inst.uid;
-                AddTile(grid, "market-icon-" + artifact.id, badge, Math.Clamp(artifact.qualityTier, 1, 4),
+                AddTile(grid, "market-icon-" + artifact.id, artifact.name, badge, equipped, Math.Clamp(artifact.qualityTier, 1, 4),
                     () => OpenItemDetail(MarketEntryKind.Artifact, artifact.id, uid));
             }
             if (!any) _invScroll.Add(MakeHint("尚未收集法宝：去秘境挑战 Boss，或在货架购买成品。"));
@@ -482,7 +520,9 @@ namespace Game.UI
                 if (!_session.SkillLoadout.IsOwned(skill.id)) continue;
                 any = true;
                 int level = _session.Upgrades.GetLevel(skill.id);
-                AddTile(grid, "skill-icon-" + skill.id, "Lv." + level, Math.Clamp(skill.quality, 1, 4),
+                int copies = _session.SkillLoadout.GetCopies(skill.id);
+                AddTile(grid, "skill-icon-" + skill.id, skill.name,
+                    copies > 1 ? $"Lv.{level} ×{copies}" : "Lv." + level, false, Math.Clamp(skill.quality, 1, 4),
                     () => OpenItemDetail(MarketEntryKind.Skill, skill.id));
             }
             if (!any) _invScroll.Add(MakeHint("尚未拥有功法，可在上方货架购买。"));
@@ -503,6 +543,20 @@ namespace Game.UI
             _detailKind = kind;
             _detailId = itemId;
             _detailArtifactUid = artifactUid;
+            _detailShelfItem = null;
+            _sellArmed = false;
+            RefreshDetail();
+        }
+
+        /// <summary>货架商品详情：复用背包详情浮层，只是把出售操作换成购买。</summary>
+        void OpenShelfDetail(MarketSystem.StockItem item)
+        {
+            if (item == null || item.Kind == MarketEntryKind.Empty) return;
+
+            _detailKind = item.Kind;
+            _detailId = item.ItemId;
+            _detailArtifactUid = 0;
+            _detailShelfItem = item;
             _sellArmed = false;
             RefreshDetail();
         }
@@ -511,10 +565,12 @@ namespace Game.UI
         {
             _detailId = null;
             _detailArtifactUid = 0;
+            _detailShelfItem = null;
             _sellArmed = false;
             _sellArmReset?.Pause();
             _sellArmReset = null;
             _detailUseButton = null;
+            _detailBuyButton = null;
             _detailOverlay?.RemoveFromHierarchy();
             _detailOverlay = null;
         }
@@ -526,6 +582,7 @@ namespace Game.UI
             _detailOverlay?.RemoveFromHierarchy();
             _detailOverlay = null;
             _detailUseButton = null;
+            _detailBuyButton = null;
             _sellArmed = false;
 
             if (_detailId == null || !IsVisible) return;
@@ -541,12 +598,167 @@ namespace Game.UI
 
         VisualElement BuildItemDetailOverlay()
         {
+            if (_detailShelfItem != null) return BuildShelfDetail();
+
             switch (_detailKind)
             {
                 case MarketEntryKind.Pill: return BuildPillDetail();
                 case MarketEntryKind.Artifact: return BuildArtifactDetail();
                 default: return BuildSkillDetail();
             }
+        }
+
+        // ---------------- Shelf (shop) info overlay ----------------
+
+        /// <summary>货架详情：标题/图标/正文取自商品模板，底部是购买 + 关闭（与背包详情同一套样式）。</summary>
+        VisualElement BuildShelfDetail()
+        {
+            switch (_detailKind)
+            {
+                case MarketEntryKind.Pill: return BuildShelfPillDetail();
+                case MarketEntryKind.Artifact: return BuildShelfArtifactDetail();
+                case MarketEntryKind.Skill: return BuildShelfSkillDetail();
+                default: return null;
+            }
+        }
+
+        VisualElement BuildShelfPillDetail()
+        {
+            MarketSystem.StockItem item = _detailShelfItem;
+            if (item == null || !_session.Configs.Pills.TryGet(item.ItemId, out PillRow pill)) return null;
+
+            int tier = Math.Clamp(item.Tier, 1, 4);
+            int owned = _session.Inventory.Get(pill.id);
+            VisualElement body, actions;
+            var overlay = BuildDetailShell("market-icon-" + pill.id, tier,
+                $"{pill.name} · {SkillLoadoutSystem.QualityNames[tier]}",
+                $"坊市在售 · 售价 ◇{NumberFormatter.Format(item.Price, 0)}{(item.Amount > 1 ? $" ×{item.Amount}" : string.Empty)}",
+                out body, out actions);
+
+            var effectLine = new Label($"加成：{PillEffectText(pill)}\n服用冷却 {pill.cooldownSeconds:0} 秒");
+            effectLine.AddToClassList("skill-detail-line");
+            body.Add(effectLine);
+
+            var note = new Label($"说明：购买后进入背包（当前 {owned}/{pill.maxCarry}），可在背包中使用或出售。");
+            note.AddToClassList("skill-detail-note");
+            body.Add(note);
+
+            AddShelfBuyAction(actions, item);
+            return overlay;
+        }
+
+        VisualElement BuildShelfArtifactDetail()
+        {
+            MarketSystem.StockItem item = _detailShelfItem;
+            if (item == null || !_session.Configs.Artifacts.TryGet(item.ItemId, out ArtifactRow artifact)) return null;
+
+            int tier = Math.Clamp(item.Tier, 1, 4);
+            VisualElement body, actions;
+            var overlay = BuildDetailShell("market-icon-" + artifact.id, tier,
+                $"{artifact.name} · {SkillLoadoutSystem.QualityNames[tier]}",
+                $"坊市在售 · 售价 ◇{NumberFormatter.Format(item.Price, 0)}",
+                out body, out actions);
+
+            var statLine = new Label($"加成：主属性 {StatIds.DisplayName(artifact.mainStatId)} {ArtifactMainValueText(artifact)}");
+            statLine.AddToClassList("skill-detail-line");
+            body.Add(statLine);
+
+            var note = new Label("说明：购买后生成一件独立法宝并随机词条；同名法宝按件独立存放、词条不叠加；上阵中的法宝不可卖出。");
+            note.AddToClassList("skill-detail-note");
+            body.Add(note);
+
+            AddShelfBuyAction(actions, item);
+            return overlay;
+        }
+
+        VisualElement BuildShelfSkillDetail()
+        {
+            MarketSystem.StockItem item = _detailShelfItem;
+            if (item == null || !_session.Configs.Skills.TryGet(item.ItemId, out SkillRow row)) return null;
+
+            int tier = Math.Clamp(item.Tier, 1, 4);
+            int copies = _session.SkillLoadout.GetCopies(row.id);
+            bool owned = copies > 0;
+            bool unlocked = _session.SkillLoadout.IsRealmUnlocked(row);
+            VisualElement body, actions;
+            var overlay = BuildDetailShell("skill-icon-" + row.id, tier,
+                $"{row.name} · {SkillLoadoutSystem.QualityNames[tier]}",
+                $"坊市在售 · 售价 ◇{NumberFormatter.Format(item.Price, 0)}",
+                out body, out actions);
+
+            string per = row.effectKind == 2 ? $"+{row.effectValuePerLevel * 100:0.#}%" : $"+{row.effectValuePerLevel:0.##}";
+            var effectLine = new Label($"加成：{StatIds.DisplayName(row.effectStatId)} 每级 {per}（上限 Lv.{row.maxLevel}）");
+            effectLine.AddToClassList("skill-detail-line");
+            body.Add(effectLine);
+
+            var mates = new List<string>();
+            foreach (SkillRow mate in _session.Configs.Skills.Rows)
+            {
+                if (mate.setId == row.setId) mates.Add(mate.name);
+            }
+            SkillSetRow setRow = _session.SkillLoadout.GetSet(row.setId);
+            string setName = SkillPanel.SetDisplayNames.TryGetValue(row.setId, out string sn) ? sn : row.setId;
+            var setLine = new Label(
+                $"套装：{setName}（{string.Join("/", mates)}）\n" +
+                $"三件佩戴成套：{SkillLoadoutSystem.DescribeSetBonus(setRow)}");
+            setLine.AddToClassList("skill-detail-line");
+            body.Add(setLine);
+
+            string noteText = owned
+                ? $"说明：已拥有该功法（{copies} 本），仍可继续购买副本囤积；副本不影响等级与装备。"
+                : unlocked
+                    ? "说明：购买后自动装备到功法栏（若有空槽），可继续用灵石升级；已拥有的功法同样会重复上架。"
+                    : "说明：当前境界尚未解锁该功法，提升境界后可购买。";
+            var note = new Label(noteText);
+            note.AddToClassList("skill-detail-note");
+            body.Add(note);
+
+            AddShelfBuyAction(actions, item);
+            return overlay;
+        }
+
+        /// <summary>货架详情的操作行：购买（受灵石/可购状态限制）+ 关闭。</summary>
+        void AddShelfBuyAction(VisualElement actions, MarketSystem.StockItem item)
+        {
+            var buy = new Button(() =>
+            {
+                if (!_session.Market.TryBuy(_activeTab, item.Slot))
+                {
+                    ShowInfo("无法购买", "灵石不足、背包已满或商品已售出。");
+                    UpdateDetailBuyButton();
+                    return;
+                }
+                CloseDetail();
+                RebuildAll();
+            });
+            buy.AddToClassList("skill-action-button");
+            _detailBuyButton = buy;
+            actions.Add(buy);
+            UpdateDetailBuyButton();
+
+            var close = new Button { text = "关闭" };
+            close.AddToClassList("skill-action-button");
+            close.clicked += CloseDetail;
+            actions.Add(close);
+        }
+
+        /// <summary>购买按钮文案/可点状态（灵石每秒变化，由 Refresh 驱动）。</summary>
+        void UpdateDetailBuyButton()
+        {
+            if (_detailBuyButton == null || _detailShelfItem == null) return;
+            _detailBuyButton.text = $"购买 ◇{NumberFormatter.Format(_detailShelfItem.Price, 0)}";
+            _detailBuyButton.SetEnabled(_detailShelfItem.CanBuy
+                && _detailShelfItem.Price <= _session.Currencies.Get(CurrencyIds.SpiritStone));
+        }
+
+        /// <summary>点击是否落在按钮（含内部文本）上：用于让行点击在购买按钮上不重复触发。</summary>
+        static bool IsInsideButton(VisualElement target)
+        {
+            for (VisualElement element = target; element != null; element = element.parent)
+            {
+                if (element is Button) return true;
+            }
+            return false;
         }
 
         /// <summary>Detail card skeleton: reuses SkillPanel's skill-detail layout (icon box + title / subtitle + body + action row).</summary>
@@ -779,17 +991,19 @@ namespace Game.UI
             var loadout = _session.SkillLoadout;
             int tier = Math.Clamp(row.quality, 1, 4);
             int level = _session.Upgrades.GetLevel(row.id);
+            int copies = loadout.GetCopies(row.id);
             int equippedSlot = loadout.GetEquippedSlot(row.id);
             string slotText = equippedSlot != 0 ? $" · {SkillLoadoutSystem.SlotName(equippedSlot)}" : " · 库中";
+            string copiesText = copies > 1 ? $" · ×{copies} 本" : string.Empty;
 
             VisualElement body, actions;
             var overlay = BuildDetailShell("skill-icon-" + row.id, tier,
                 $"{row.name} · {SkillLoadoutSystem.QualityNames[tier]}",
-                $"Lv.{level}/{row.maxLevel}{slotText}" + (loadout.IsEquipped(row.id) ? " · 装备中" : string.Empty),
+                $"Lv.{level}/{row.maxLevel}{copiesText}{slotText}" + (loadout.IsEquipped(row.id) ? " · 装备中" : string.Empty),
                 out body, out actions);
 
             string per = row.effectKind == 2 ? $"+{row.effectValuePerLevel * 100:0.#}%" : $"+{row.effectValuePerLevel:0.##}";
-            double setBonus = loadout.GetActiveSetBonus();
+            double setBonus = loadout.GetActiveBonus(row.effectStatId);
             double withSet = row.effectValuePerLevel * (1.0 + setBonus);
             string perWithSet = row.effectKind == 2 ? $"+{withSet * 100:0.#}%" : $"+{withSet:0.##}";
             double total = row.effectValuePerLevel * level * (1.0 + setBonus);
@@ -811,21 +1025,23 @@ namespace Game.UI
                 mates.Add(mate.name);
                 if (loadout.IsEquipped(mate.id)) worn++;
             }
-            double setBonusOfQuality = SkillLoadoutSystem.GetSetBonusForQuality(row.quality);
+            SkillSetRow setRow = loadout.GetSet(row.setId);
             string setName = SkillPanel.SetDisplayNames.TryGetValue(row.setId, out string sn) ? sn : row.setId;
             var setLine = new Label(
                 $"套装：{setName}（{string.Join("/", mates)}）\n" +
-                $"三件佩戴成套：套内效果 +{setBonusOfQuality * 100:0}%（当前佩戴 {worn}/3，{(worn >= 3 ? "已激活" : "未激活")}）");
+                $"三件佩戴成套：{SkillLoadoutSystem.DescribeSetBonus(setRow)}（当前佩戴 {worn}/3，{(worn >= 3 ? "已激活" : "未激活")}）");
             setLine.AddToClassList("skill-detail-line");
             body.Add(setLine);
 
             var note = new Label(
-                $"说明：卖出自动下槽并清零等级，返还累计升级消耗的 {SkillLoadoutSystem.RefundRatio * 100:0}%（购买价不退）；本体获得价不返还，买进卖出必亏。");
+                $"说明：功法按「本」持有，重复购买只增加副本、不影响等级与装备；每次卖出 1 本，" +
+                $"回收获得价的 {ShopSystem.SellRatio * 100:0}%，卖最后一本时额外返还累计升级消耗的 " +
+                $"{SkillLoadoutSystem.RefundRatio * 100:0}% 并自动下槽清级。");
             note.AddToClassList("skill-detail-note");
             body.Add(note);
 
             BuildDetailActions(actions,
-                $"出售 ◇{NumberFormatter.Format(loadout.GetRefundAmount(row), 0)}",
+                $"出售 ◇{NumberFormatter.Format(loadout.GetSellValue(row), 0)}",
                 () => loadout.IsOwned(row.id),
                 () => loadout.TrySell(row.id));
             return overlay;

@@ -125,6 +125,8 @@ namespace Game.Framework.Tests
 
             Assert.That(config.Contains("default"), Is.True);
             Assert.That(config.Get("default").offlineCapHours, Is.EqualTo(8.0).Within(1e-9));
+            Assert.That(config.Get("default").offlineEfficiencyPercent, Is.EqualTo(0.5).Within(1e-9),
+                "离线效率 50%（2026-12-06 下调）");
             Assert.That(config.Get("default").autoSaveIntervalSeconds, Is.GreaterThan(0));
         }
     }

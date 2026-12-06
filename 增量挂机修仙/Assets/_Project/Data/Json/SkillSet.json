@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"tuna","name":"吐纳套","quality":1,"autoBonus":0.05,"tapBonus":0.05,"critBonus":0.02},
+    {"id":"ningqi","name":"凝气套","quality":1,"autoBonus":0.1,"tapBonus":0,"critBonus":0},
+    {"id":"changchun","name":"长春套","quality":1,"autoBonus":0,"tapBonus":0,"critBonus":0.05},
+    {"id":"zhuangong","name":"站桩套","quality":1,"autoBonus":0,"tapBonus":0.1,"critBonus":0},
+    {"id":"wuxing","name":"五行套","quality":2,"autoBonus":0,"tapBonus":0.15,"critBonus":0},
+    {"id":"xuanyang","name":"玄阳套","quality":2,"autoBonus":0,"tapBonus":0,"critBonus":0.08},
+    {"id":"qingxin","name":"清心套","quality":2,"autoBonus":0.15,"tapBonus":0,"critBonus":0},
+    {"id":"zifu","name":"紫府套","quality":3,"autoBonus":0,"tapBonus":0.2,"critBonus":0.05},
+    {"id":"zhoutian","name":"周天套","quality":3,"autoBonus":0.2,"tapBonus":0,"critBonus":0},
+    {"id":"taishang","name":"太上套","quality":4,"autoBonus":0.3,"tapBonus":0.25,"critBonus":0.1}
+  ]
+}

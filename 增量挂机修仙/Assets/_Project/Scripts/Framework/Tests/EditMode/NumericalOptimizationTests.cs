@@ -38,14 +38,14 @@ namespace Game.Framework.Tests
 
             Assert.That(Acquire(session, "skill_tuna_tap"), Is.True);
             Assert.That(session.Upgrades.TryUpgrade("skill_tuna_tap"), Is.True);
-            Assert.That(session.Stats.CultivationPerTap, Is.EqualTo(4.0).Within(1e-9),
-                "点击线：单次打坐 +4 修为（个数平加，未成套）");
+            Assert.That(session.Stats.CultivationPerTap, Is.EqualTo(1.2).Within(1e-9),
+                "点击线：单次打坐 +1.2 修为（= 自动 2 × 0.6，未成套）");
 
             Assert.That(Acquire(session, "skill_tuna_crit"), Is.True);
             Assert.That(session.Upgrades.TryUpgrade("skill_tuna_crit"), Is.True);
-            // 三槽此时都是 tuna 套 → 凡品套装 +10% 生效：0.01 × 1.1 = 0.011
-            Assert.That(session.Stats.CultivationCritChance, Is.EqualTo(0.011).Within(1e-9),
-                "暴击线：暴击概率 +1%/级，三件成套后套内效果 +10%");
+            // 三槽此时都是 tuna 套 → 凡品套装暴击 +2%：0.01 × 1.02 = 0.0102
+            Assert.That(session.Stats.CultivationCritChance, Is.EqualTo(0.0102).Within(1e-9),
+                "暴击线：暴击概率 +1%/级，三件成套后套内暴击 +2%");
             Assert.That(session.Stats.CultivationCritMultiplier, Is.EqualTo(0).Within(1e-9),
                 "概率功法不动暴击倍率（倍率由其他系统成长）");
         }
@@ -77,26 +77,17 @@ namespace Game.Framework.Tests
         // ---------------- 点击 / 暴击 ----------------
 
         [Test]
-        public void Tap_EveryTenthTapCrits_AndResetsCounter()
+        public void Tap_NoCritWithoutChance_EveryTapIndependent()
         {
             var session = NewSession();
 
-            for (int i = 1; i <= 9; i++)
+            // 2026-12-06 改版：移除每 10 次保底，无暴击概率时永不暴击。
+            for (int i = 0; i < 20; i++)
             {
                 BigNumber gain = session.TapCultivate();
-                Assert.That(gain.ToDouble(), Is.EqualTo(1.0).Within(1e-6), $"第 {i} 下不暴击");
-                Assert.That(session.LastTapCritical, Is.False);
+                Assert.That(gain.ToDouble(), Is.EqualTo(1.0).Within(1e-6), "无概率时点击 = 基础 1 修为");
+                Assert.That(session.LastTapCritical, Is.False, $"第 {i + 1} 下不暴击");
             }
-
-            BigNumber critGain = session.TapCultivate();
-            Assert.That(session.LastTapCritical, Is.True, "第 10 下必暴击");
-            Assert.That(critGain.ToDouble(), Is.EqualTo(2.0).Within(1e-6), "基础暴击 = ×2");
-            Assert.That(session.Save.run.tapCounter, Is.Zero, "暴击后计数归零");
-
-            // 第 11 下重新从 0 开始，不暴击
-            session.TapCultivate();
-            Assert.That(session.LastTapCritical, Is.False);
-            Assert.That(session.Save.run.tapCounter, Is.EqualTo(1));
         }
 
         [Test]
@@ -107,11 +98,11 @@ namespace Game.Framework.Tests
             Acquire(session, "skill_tuna_crit"); // 获得本体（0 级无效果）
             session.Upgrades.TryUpgrade("skill_tuna_crit"); // +1% 暴击概率，倍率保持基础 ×2
 
-            session.Save.run.tapCounter = 9;
+            session.RandomSource = () => 0.0; // 必定暴击
             BigNumber gain = session.TapCultivate();
 
-            Assert.That(session.LastTapCritical, Is.True, "第 10 下概率或保底必暴击");
-            Assert.That(gain.ToDouble(), Is.EqualTo(2.0).Within(1e-6), "暴击倍率 = 2，四舍五入取整发放 2");
+            Assert.That(session.LastTapCritical, Is.True, "每次点击按概率独立判定，命中即暴击");
+            Assert.That(gain.ToDouble(), Is.EqualTo(2.0).Within(1e-6), "基础暴击 = 1 × 2 = 2");
         }
 
         [Test]
@@ -127,7 +118,9 @@ namespace Game.Framework.Tests
             Assert.That(normal, Is.EqualTo(3.0).Within(1e-6), "挖矿 = 秒产 + 点击加值 = 2.5，四舍五入取整发放 3");
             Assert.That(session.LastTapCritical, Is.False);
 
-            session.Save.run.tapCounter = 9;
+            session.Stats.All.GetOrCreate(StatIds.CultivationCritChance)
+                .AddModifier(StatModifier.Add(1.0, "test:crit")); // 100% 暴击
+            session.RandomSource = () => 0.0; // 必定暴击
             before = session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble();
             session.TapMine();
             double crit = session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble() - before;
@@ -136,23 +129,21 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void TapAndMine_ShareCounter()
+        public void TapAndMine_BothRollIndependently()
         {
             var session = NewSession();
 
-            for (int i = 0; i < 5; i++) session.TapCultivate();
-            Assert.That(session.Save.run.tapCounter, Is.EqualTo(5));
-
-            // 挖矿 5 次：第 5 次正好是第 10 下 → 暴击
-            for (int i = 0; i < 4; i++)
+            // 无暴击概率时，打坐与挖矿各自独立判定，都不暴击（不再共享 10 次计数器）
+            for (int i = 0; i < 5; i++)
+            {
+                session.TapCultivate();
+                Assert.That(session.LastTapCritical, Is.False);
+            }
+            for (int i = 0; i < 5; i++)
             {
                 session.TapMine();
                 Assert.That(session.LastTapCritical, Is.False);
             }
-
-            session.TapMine();
-            Assert.That(session.LastTapCritical, Is.True, "打坐 5 + 挖矿 5 应触发一次暴击");
-            Assert.That(session.Save.run.tapCounter, Is.Zero);
         }
 
         // ---------------- 秘境 7 阶 ----------------
@@ -278,7 +269,6 @@ namespace Game.Framework.Tests
             Assert.That(session.GetArtifactDropKills("boss_secret_03"), Is.Zero);
             BigNumber gain = session.TapCultivate();
             Assert.That(gain.IsZero, Is.False);
-            Assert.That(session.Save.run.tapCounter, Is.EqualTo(1));
         }
     }
 }

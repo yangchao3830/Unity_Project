@@ -23,7 +23,8 @@ namespace Game.Core
     ///   pill slot 1 always stocks the current realm's main pill at exactly 4x craft price (legacy emergency channel);
     /// - Global refresh: free timer (30 min) + manual escalating price (breakthrough cost x1% x1.6^streak, capped at x8);
     ///   manual refresh keeps the streak, only a free refresh resets it;
-    /// - Buying a finished item: artifacts create an inventory instance and light up the codex (affixes wired via T3); skills go through SkillLoadout.TryAcquire;
+    /// - Buying a finished item: artifacts create an inventory instance and light up the codex (affixes wired via T3);
+    ///   skills go through SkillLoadout.TryBuyCopy — owned skills stay on the shelf and only add a copy (2026-12-06);
     /// - Exchange: one-way spirit stones -> cultivation, three tiers granting current per-second rate x tier seconds, priced off breakthrough cost, independent cooldown;
     /// - Gacha: single-pull price by realm, four pools + double pity (rare at 10 / finished artifact at 50).
     /// All numbers live in GameConfig.csv (Settings) with fallbacks; state lives in RunData (cleared on ascension).
@@ -256,6 +257,7 @@ namespace Game.Core
         public void EnsureStockReady()
         {
             HealEmptyArtifactShelfOnce();
+            HealEmptySkillShelfOnce();
             if (_run.marketStock == null || _run.marketStock.Count == 0 || FreeRefreshDue)
                 GenerateStock(resetStreak: true);
         }
@@ -285,6 +287,35 @@ namespace Game.Core
             var list = new List<MarketStockEntry>(StockSlots);
             AddArtifactStock(list);
             _run.marketStock.RemoveAll(e => e != null && e.tab == TabArtifacts);
+            _run.marketStock.AddRange(list);
+            Touch();
+        }
+
+        bool _skillShelfHealed;
+
+        /// <summary>
+        /// Legacy-save backstop (2026-12-06): the skill page used to stock unowned skills only, so owning the whole
+        /// table left it stuck on "已收集全部可购功法". 功法 is now a repeat-purchase commodity; when a loaded save has an
+        /// entirely empty skill page, re-roll it for free once (other pages and the refresh streak stay untouched).
+        /// </summary>
+        void HealEmptySkillShelfOnce()
+        {
+            if (_skillShelfHealed) return;
+            _skillShelfHealed = true;
+            if (_run.marketStock == null || _run.marketStock.Count == 0) return;
+
+            bool hasEntry = false;
+            foreach (MarketStockEntry entry in _run.marketStock)
+            {
+                if (entry == null || entry.tab != TabSkills) continue;
+                hasEntry = true;
+                if ((MarketEntryKind)entry.kind == MarketEntryKind.Skill) return; // 还有货，不动
+            }
+            if (!hasEntry) return;
+
+            var list = new List<MarketStockEntry>(StockSlots);
+            AddSkillStock(list);
+            _run.marketStock.RemoveAll(e => e != null && e.tab == TabSkills);
             _run.marketStock.AddRange(list);
             Touch();
         }
@@ -359,10 +390,11 @@ namespace Game.Core
 
         void AddSkillStock(List<MarketStockEntry> list)
         {
+            // 功法按「本」重复上架（2026-12-06）：境界已解锁即可进池，已拥有的也会再次出现（购买只加副本）。
             var candidates = new List<SkillRow>();
             foreach (SkillRow row in _configs.Skills.Rows)
             {
-                if (_skillLoadout.IsOwned(row.id) || !_skillLoadout.IsRealmUnlocked(row)) continue;
+                if (!_skillLoadout.IsRealmUnlocked(row)) continue;
                 candidates.Add(row);
             }
 
@@ -516,7 +548,7 @@ namespace Game.Core
                         view.Tier = Math.Clamp(skill.quality, 1, TierCount);
                         view.Price = new BigNumber(skill.baseCost);
                         view.Note = SkillLoadoutSystem.QualityNames[view.Tier];
-                        view.CanBuy = !_skillLoadout.IsOwned(entry.itemId) && _skillLoadout.IsRealmUnlocked(skill);
+                        view.CanBuy = _skillLoadout.IsRealmUnlocked(skill);
                     }
                     else
                     {
@@ -637,8 +669,8 @@ namespace Game.Core
         bool TryBuySkill(MarketStockEntry entry)
         {
             if (!_configs.Skills.TryGet(entry.itemId, out SkillRow row)) return false;
-            if (_skillLoadout.IsOwned(row.id) || !_skillLoadout.IsRealmUnlocked(row)) return false;
-            return _skillLoadout.TryAcquire(row);
+            // 已拥有的功法同样可购买：只增加副本数，等级与装备保持不变。
+            return _skillLoadout.TryBuyCopy(row);
         }
 
         /// <summary>Grant a finished artifact for free (gacha / grand prize): create the inventory instance and light up the codex.</summary>

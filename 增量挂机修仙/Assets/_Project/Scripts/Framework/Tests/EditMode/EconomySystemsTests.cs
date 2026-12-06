@@ -114,8 +114,8 @@ namespace Game.Framework.Tests
             long now = 1_800_000_000;
             var result = session.ApplyOffline(now - 3600, now);
 
-            // 离线结算不吃丹药加成：按无 buff 的基础秒产（炼气 1/秒）结算
-            Assert.That(result.Gain.ToDouble(), Is.EqualTo(3600).Within(1e-3));
+            // 离线结算不吃丹药加成：按无 buff 的基础秒产（炼气 1/秒）× 离线效率 50% 结算
+            Assert.That(result.Gain.ToDouble(), Is.EqualTo(1_800).Within(1e-3));
             Assert.That(session.Buffs.Active, Has.Count.EqualTo(1), "结算后在线 buff 状态应恢复");
         }
 

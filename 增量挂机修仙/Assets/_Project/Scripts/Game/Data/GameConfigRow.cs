@@ -15,6 +15,12 @@ namespace Game.Data
         /// <summary>离线收益上限（小时）。默认 8 小时，可被道具/境界放大。</summary>
         public double offlineCapHours;
 
+        /// <summary>
+        /// 离线收益效率（1 = 100%）。离线按「在线自动秒产 × 该值」结算，修为与灵石同比例；
+        /// 2026-12-06 起由 100% 下调为 50%，避免离线收益过高；&lt;= 0 视为关闭离线收益。
+        /// </summary>
+        public double offlineEfficiencyPercent;
+
         /// <summary>自动存档间隔（秒）。WebGL 上太频繁会影响性能。</summary>
         public double autoSaveIntervalSeconds;
 
@@ -46,7 +52,7 @@ namespace Game.Data
 
         /// <summary>
         /// 小境界段数的全局默认值（仅当 Realm.csv 的 subLevelCount 填 0 时生效）。
-        /// 现在按境界单独配：炼气 13 层、其余初/中/后期、大乘不细分。
+        /// 现在按境界单独配：炼气 13 层、其余初/中/后期/大圆满、大乘不细分。
         /// </summary>
         public int subLevelCount;
 

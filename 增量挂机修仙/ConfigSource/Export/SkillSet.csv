@@ -1,0 +1,11 @@
+id,name,quality,autoBonus,tapBonus,critBonus
+tuna,吐纳套,1,0.05,0.05,0.02
+ningqi,凝气套,1,0.10,0,0
+changchun,长春套,1,0,0,0.05
+zhuangong,站桩套,1,0,0.10,0
+wuxing,五行套,2,0,0.15,0
+xuanyang,玄阳套,2,0,0,0.08
+qingxin,清心套,2,0.15,0,0
+zifu,紫府套,3,0,0.20,0.05
+zhoutian,周天套,3,0.20,0,0
+taishang,太上套,4,0.30,0.25,0.10

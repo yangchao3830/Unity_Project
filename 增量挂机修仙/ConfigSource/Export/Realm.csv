@@ -1,9 +1,9 @@
 id,name,order,baseCultivationPerSec,breakthroughCostBase,breakthroughCostGrowth,bossId,unlockFeatures,subLevelCount,subLevelNames,subCosts
 realm_01,炼气,1,1,3000,1,boss_lianqi,gongfa;dongfu;artifact;secret,13,,50;100;200;300;400;500;600;700;800;900;1000;1100
-realm_02,筑基,2,4,4000,1,boss_zhuji,tower,3,初期;中期;后期,1600;2400
-realm_03,结丹,3,14,11700,1,boss_jindan,,3,初期;中期;后期,4700;7000
-realm_04,元婴,4,50,62500,1,boss_yuanying,,3,初期;中期;后期,25000;37500
-realm_05,化神,5,170,283000,1,boss_huashen,,3,初期;中期;后期,113000;170000
-realm_06,炼虚,6,550,1145000,1,boss_lianxu,,3,初期;中期;后期,458000;687000
-realm_07,合体,7,1700,4250000,1,boss_heti,,3,初期;中期;后期,1700000;2550000
+realm_02,筑基,2,4,4000,1,boss_zhuji,tower,4,初期;中期;后期;大圆满,1600;2400;3600
+realm_03,结丹,3,14,11700,1,boss_jindan,,4,初期;中期;后期;大圆满,4700;7000;10500
+realm_04,元婴,4,50,62500,1,boss_yuanying,,4,初期;中期;后期;大圆满,25000;37500;56250
+realm_05,化神,5,170,283000,1,boss_huashen,,4,初期;中期;后期;大圆满,113000;170000;255000
+realm_06,炼虚,6,550,1145000,1,boss_lianxu,,4,初期;中期;后期;大圆满,458000;687000;1030500
+realm_07,合体,7,1700,4250000,1,boss_heti,,4,初期;中期;后期;大圆满,1700000;2550000;3825000
 realm_08,大乘,8,5200,0,0,,,-1,,

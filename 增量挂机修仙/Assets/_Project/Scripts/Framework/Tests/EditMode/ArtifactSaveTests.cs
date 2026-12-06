@@ -123,9 +123,9 @@ namespace Game.Framework.Tests
             {
                 run = new RunData
                 {
-                    // 飞升要「化神后期」——与 AscensionTests.SessionWithPeak 同口径
+                    // 飞升要「化神大圆满」——与 AscensionTests.SessionWithPeak 同口径
                     realmId = "realm_05",
-                    subLevel = 3,
+                    subLevel = 4,
                     peakCultivation = BigNumberSave.From(new BigNumber(1e7))
                 }
             });

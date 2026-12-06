@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   realm: {fileID: 4900000, guid: 4e2e99237a05bbd42a02af3fab5cdc25, type: 3}
   skill: {fileID: 4900000, guid: b2fee537b11c2b44d8d34fdcc199dfc9, type: 3}
+  skillSet: {fileID: 4900000, guid: 2e10161d4b93f8341988e25fe2152d44, type: 3}
   artifact: {fileID: 4900000, guid: e064650ff2a9b3548917f9d0cdea9e0a, type: 3}
   boss: {fileID: 4900000, guid: af5e415c2c8bd1b45accf4287c8637c6, type: 3}
   building: {fileID: 4900000, guid: d5459d6116e84544fbc9b9de7f7b8165, type: 3}

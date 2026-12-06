@@ -102,13 +102,13 @@ namespace Game.Framework.Tests
             var result = session.ApplyOffline(now - 3600, now);
 
             Assert.That(result.EffectiveSeconds, Is.EqualTo(3600).Within(1e-6));
-            Assert.That(result.Gain.ToDouble(), Is.EqualTo(3600).Within(1e-3));
-            // 全程自动进阶：3600 修为按新层耗(50…1100)推 8 步到炼气九层(−2850)，下一层 800 不够
+            Assert.That(result.Gain.ToDouble(), Is.EqualTo(1_800).Within(1e-3), "离线效率 50%：1/秒 × 3600 秒 × 0.5");
+            // 全程自动进阶：1800 修为推 6 步到炼气七层(−1550)，下一层 600 不够
             Assert.That(session.Realms.CurrentRealmId, Is.EqualTo("realm_01"), "新数值下 1 小时离线推不出炼气");
-            Assert.That(session.Realms.SubLevel, Is.EqualTo(9), "剩余修为停在炼气九层");
+            Assert.That(session.Realms.SubLevel, Is.EqualTo(7), "剩余修为停在炼气七层");
             Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(),
-                Is.EqualTo(3600 - 2_850).Within(0.1),
-                "剩余修为 = 收益 − 炼气前八层(50+100+200+300+400+500+600+700)");
+                Is.EqualTo(1_800 - 1_550).Within(0.1),
+                "剩余修为 = 收益 − 炼气前六层(50+100+200+300+400+500)");
         }
 
         [Test]
@@ -122,10 +122,10 @@ namespace Game.Framework.Tests
 
             Assert.That(result.WasCapped, Is.True);
             Assert.That(result.EffectiveSeconds, Is.EqualTo(8 * 3600).Within(1e-6));
-            // 全程自动进阶：28800 爬满炼气(−6650)、进筑基(−3000)、爬满筑基(−1600−2400)、再进结丹(−4000)、爬一层(−4700) = 剩 6450
-            Assert.That(session.Realms.CurrentRealmId, Is.EqualTo("realm_03"));
-            Assert.That(session.Realms.SubLevel, Is.EqualTo(2), "结丹剩余修为不够第二层(7000)，停在二层");
-            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(), Is.EqualTo(6_450).Within(0.1));
+            // 离线效率 50% → 14400 修为：爬满炼气(−6650)、进筑基(−3000)、筑基两段(−1600−2400) = 剩 750；第三段 3600 不够
+            Assert.That(session.Realms.CurrentRealmId, Is.EqualTo("realm_02"));
+            Assert.That(session.Realms.SubLevel, Is.EqualTo(3), "筑基剩余修为不够第三段(3600)，停在第三层");
+            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(), Is.EqualTo(750).Within(0.1));
         }
 
         [Test]
@@ -136,7 +136,8 @@ namespace Game.Framework.Tests
 
             session.ApplyOffline(now - 3600, now);
 
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(1800).Within(1e-3));
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(900).Within(1e-3),
+                "离线效率 50%：0.5/秒 × 3600 秒 × 0.5");
         }
 
         [Test]
@@ -148,8 +149,8 @@ namespace Game.Framework.Tests
 
             session.ApplyOffline(now - 2 * 3600, now);
 
-            Assert.That(session.LastOfflineResult.Gain.ToDouble(), Is.EqualTo(7200).Within(1e-3));
-            Assert.That(session.LastOfflineStoneResult.Gain.ToDouble(), Is.EqualTo(3600).Within(1e-3));
+            Assert.That(session.LastOfflineResult.Gain.ToDouble(), Is.EqualTo(3_600).Within(1e-3));
+            Assert.That(session.LastOfflineStoneResult.Gain.ToDouble(), Is.EqualTo(1_800).Within(1e-3));
             Assert.That(session.LastOfflineStoneResult.EffectiveSeconds,
                 Is.EqualTo(session.LastOfflineResult.EffectiveSeconds).Within(1e-6));
         }

@@ -27,9 +27,9 @@ namespace Game.Framework.Tests
             {
                 run = new RunData
                 {
-                    // 飞升要「化神后期」——第 5 大境界修满（化神分初/中/后期）
+                    // 飞升要「化神大圆满」——第 5 大境界修满（化神分初/中/后期/大圆满）
                     realmId = "realm_05",
-                    subLevel = 3,
+                    subLevel = 4,
                     peakCultivation = BigNumberSave.From(new BigNumber(peak))
                 }
             });
@@ -185,7 +185,7 @@ namespace Game.Framework.Tests
             // 再攒够一次飞升
             var save = session.ExportSave();
             save.run.realmId = "realm_05";
-            save.run.subLevel = 3;
+            save.run.subLevel = 4;
             save.run.                    peakCultivation = BigNumberSave.From(new BigNumber(1e7));
             var second = GameSession.Create(LoadConfigs(), save);
             second.Ascend();

@@ -12,6 +12,7 @@ namespace Game.Data
         public GameConfigs(
             ConfigTable<RealmRow> realms,
             ConfigTable<SkillRow> skills,
+            ConfigTable<SkillSetRow> skillSets,
             ConfigTable<ArtifactRow> artifacts,
             ConfigTable<BossRow> bosses,
             ConfigTable<BuildingRow> buildings,
@@ -32,6 +33,7 @@ namespace Game.Data
         {
             Realms = realms ?? throw new ArgumentNullException(nameof(realms));
             Skills = skills ?? throw new ArgumentNullException(nameof(skills));
+            SkillSets = skillSets ?? throw new ArgumentNullException(nameof(skillSets));
             Artifacts = artifacts ?? throw new ArgumentNullException(nameof(artifacts));
             Bosses = bosses ?? throw new ArgumentNullException(nameof(bosses));
             Buildings = buildings ?? throw new ArgumentNullException(nameof(buildings));
@@ -53,6 +55,9 @@ namespace Game.Data
 
         public ConfigTable<RealmRow> Realms { get; }
         public ConfigTable<SkillRow> Skills { get; }
+
+        /// <summary>功法套装表：三槽同 setId 时按本表百分比放大套内效果。</summary>
+        public ConfigTable<SkillSetRow> SkillSets { get; }
         public ConfigTable<ArtifactRow> Artifacts { get; }
         public ConfigTable<BossRow> Bosses { get; }
         public ConfigTable<BuildingRow> Buildings { get; }
@@ -92,6 +97,7 @@ namespace Game.Data
             return new GameConfigs(
                 ConfigLoader.LoadFromTextAsset<RealmRow>(manifest.realm, r => r.id, "Realm"),
                 ConfigLoader.LoadFromTextAsset<SkillRow>(manifest.skill, r => r.id, "Skill"),
+                ConfigLoader.LoadFromTextAsset<SkillSetRow>(manifest.skillSet, r => r.id, "SkillSet"),
                 ConfigLoader.LoadFromTextAsset<ArtifactRow>(manifest.artifact, r => r.id, "Artifact"),
                 ConfigLoader.LoadFromTextAsset<BossRow>(manifest.boss, r => r.id, "Boss"),
                 ConfigLoader.LoadFromTextAsset<BuildingRow>(manifest.building, r => r.id, "Building"),
