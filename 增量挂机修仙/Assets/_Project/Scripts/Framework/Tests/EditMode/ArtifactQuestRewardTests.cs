@@ -44,15 +44,14 @@ namespace Game.Framework.Tests
             save.EnsureArtifactSlots();
             var session = GameSession.Create(LoadConfigs(), save);
 
-            session.Quests.RefreshDaily("2026-12-04"); // 先对齐日期，再累计当日进度
             for (int i = 0; i < 200; i++) session.Quests.Advance(QuestMetrics.Tap);
 
+            QuestRow row = session.Configs.Quests.Get("quest_ach_tap200");
             double stonesBefore = session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble();
-            Assert.That(session.Quests.Claim("quest_daily_tap"), Is.True);
-            // 每日任务奖励是动态定价（rewardTimeSeconds=300 → 灵石秒产 × 300）
-            double expected = session.Stats.SpiritStonePerSec.ToDouble() * 300;
+            Assert.That(session.Quests.Claim(row.id), Is.True);
+            // 成就奖励为固定数值（rewardTimeSeconds=0 → 直接发 rewardCount）
             Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
-                Is.EqualTo(stonesBefore + expected).Within(expected * 1e-6), "货币奖励路径不受影响");
+                Is.EqualTo(stonesBefore + row.rewardCount).Within(1e-6), "货币奖励路径不受影响");
         }
     }
 }

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"realm_01","name":"炼气","order":1,"baseCultivationPerSec":1,"breakthroughCostBase":3000,"breakthroughCostGrowth":1,"bossId":"boss_lianqi","unlockFeatures":"gongfa;dongfu;artifact;secret","subLevelCount":13,"subLevelNames":"","subCosts":"50;100;200;300;400;500;600;700;800;900;1000;1100"},
     {"id":"realm_02","name":"筑基","order":2,"baseCultivationPerSec":4,"breakthroughCostBase":4000,"breakthroughCostGrowth":1,"bossId":"boss_zhuji","unlockFeatures":"tower","subLevelCount":4,"subLevelNames":"初期;中期;后期;大圆满","subCosts":"1600;2400;3600"},

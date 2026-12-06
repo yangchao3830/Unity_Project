@@ -7,10 +7,10 @@ boss_huashen,化神劫,1,2830000,1,60,spirit_stone,30000,realm_05,45,,,0
 boss_lianxu,炼虚劫,1,12600000,1,60,spirit_stone,100000,realm_06,45,,,0
 boss_heti,合体劫,1,40000000,1,60,spirit_stone,400000,realm_07,45,,,0
 boss_tower_01,镇妖塔一层,3,50000,1.8,45,spirit_stone,10,realm_06,0,,,0
-boss_secret_01,青毛山魈,2,2500,1,30,spirit_stone,150,realm_01,25,herb_juqi,1,1200
-boss_secret_02,铁背狼王,2,14000,1,30,spirit_stone,500,realm_02,25,herb_xueshen,1,1800
-boss_secret_03,赤焰虎妖,2,55000,1,30,spirit_stone,2000,realm_03,25,herb_chiyanhua,1,2700
-boss_secret_04,玄冰蛟龙,2,258750,1,35,spirit_stone,7000,realm_04,25,herb_xuanbingzhi,2,3600
-boss_secret_05,九幽鬼将,2,1270000,1,35,spirit_stone,25000,realm_05,25,herb_youminglian,2,4500
-boss_secret_06,裂空鹏王,2,5090000,1,40,spirit_stone,90000,realm_06,25,herb_liekongguo,2,5400
-boss_secret_07,混沌饕餮,2,21600000,1,45,spirit_stone,320000,realm_07,25,herb_hundunlinggen,2,7200
+boss_secret_01,青毛山魈,2,2500,1,30,spirit_stone,100,realm_01,25,herb_juqi,1,0
+boss_secret_02,铁背狼王,2,14000,1,30,spirit_stone,400,realm_02,25,herb_xueshen,1,0
+boss_secret_03,赤焰虎妖,2,55000,1,30,spirit_stone,1400,realm_03,25,herb_chiyanhua,1,0
+boss_secret_04,玄冰蛟龙,2,258750,1,35,spirit_stone,5000,realm_04,25,herb_xuanbingzhi,2,0
+boss_secret_05,九幽鬼将,2,1270000,1,35,spirit_stone,17000,realm_05,25,herb_youminglian,2,0
+boss_secret_06,裂空鹏王,2,5090000,1,40,spirit_stone,55000,realm_06,25,herb_liekongguo,2,0
+boss_secret_07,混沌饕餮,2,21600000,1,45,spirit_stone,170000,realm_07,25,herb_hundunlinggen,2,0

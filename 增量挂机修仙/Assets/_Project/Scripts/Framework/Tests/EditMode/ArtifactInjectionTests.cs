@@ -8,7 +8,8 @@ namespace Game.Framework.Tests
 {
     /// <summary>
     /// 法宝属性注入（T4）：上阵生效、未上阵不生效、主属性品级数值、词条档位数值、战力乘法区。
-    /// 数值口径（设计 §3 占位）：凡 5/0.2、上 12/0.4、珍 25/0.7、仙 45/1.2；词条 3/8/15 与 0.15/0.4/0.8。
+    /// 数值口径（设计 §3 占位）：产出/战力 凡 5/上 12/珍 25/仙 45；点击暴击概率 凡 5/上 10/珍 15/仙 20（百分点）；
+    /// 词条产出 3/8/15，点击暴击概率 3/8/10（百分点）。
     /// </summary>
     public class ArtifactInjectionTests
     {
@@ -47,10 +48,17 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void Main_Crit_Tier4_AddsNetMultiplier()
+        public void Main_CultCritChance_Tier4_AddsChance()
         {
             var session = SessionWith(new ArtifactInstanceSave { uid = 1, id = "artifact_4_cult_crit" });
-            Assert.That(session.Stats.CultivationCritMultiplier, Is.EqualTo(1.2).Within(1e-9), "仙品暴击类净加成 1.2");
+            Assert.That(session.Stats.CultivationCritChance, Is.EqualTo(0.20).Within(1e-9), "仙品修为暴击概率 +20%");
+        }
+
+        [Test]
+        public void Main_StoneCritChance_Tier4_AddsChance()
+        {
+            var session = SessionWith(new ArtifactInstanceSave { uid = 1, id = "artifact_4_stone_crit" });
+            Assert.That(session.Stats.SpiritStoneCritChance, Is.EqualTo(0.20).Within(1e-9), "仙品灵石暴击概率 +20%");
         }
 
         [Test]
@@ -72,12 +80,21 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void Affix_Crit_Tier1_AddsNet()
+        public void Affix_CritChance_Tier1_AddsChance()
         {
             var inst = new ArtifactInstanceSave { uid = 1, id = "artifact_1_power" };
-            inst.affixes.Add(new ArtifactAffixSave { statId = StatIds.CultivationCritMultiplier, tier = 1 }); // 普通 +0.15
+            inst.affixes.Add(new ArtifactAffixSave { statId = StatIds.CultivationCritChance, tier = 1 }); // 普通 +3%
             var session = SessionWith(inst);
-            Assert.That(session.Stats.CultivationCritMultiplier, Is.EqualTo(0.15).Within(1e-9));
+            Assert.That(session.Stats.CultivationCritChance, Is.EqualTo(0.03).Within(1e-9));
+        }
+
+        [Test]
+        public void Affix_StoneCritChance_Tier3_AddsChance()
+        {
+            var inst = new ArtifactInstanceSave { uid = 1, id = "artifact_1_power" };
+            inst.affixes.Add(new ArtifactAffixSave { statId = StatIds.SpiritStoneCritChance, tier = 3 }); // 完美 +10%
+            var session = SessionWith(inst);
+            Assert.That(session.Stats.SpiritStoneCritChance, Is.EqualTo(0.10).Within(1e-9));
         }
 
         [Test]

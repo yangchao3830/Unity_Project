@@ -17,10 +17,10 @@ namespace Game.Core
         {
             StatIds.CultivationPerSec,
             StatIds.CultivationPerTap,
-            StatIds.CultivationCritMultiplier,
+            StatIds.CultivationCritChance,
             StatIds.SpiritStonePerSec,
             StatIds.SpiritStonePerTap,
-            StatIds.SpiritStoneCritMultiplier,
+            StatIds.SpiritStoneCritChance,
             StatIds.CombatPower
         };
 

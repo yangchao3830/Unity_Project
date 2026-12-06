@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Game.Framework.Tests
 {
     /// <summary>
-    /// 批次③（08 清单 §7.4）：秘境奖励动态定价 + 塔扫荡每日限次。
+    /// 批次③（08 清单 §7.4）：秘境固定奖励 + 塔扫荡每日限次。
     /// </summary>
     public class Batch3Tests
     {
@@ -18,38 +18,40 @@ namespace Game.Framework.Tests
             => session.Stats.All.GetOrCreate(StatIds.CombatPower)
                 .AddModifier(StatModifier.FinalMultiply(1000, "test:boost"));
 
-        // ---------------- 秘境奖励动态定价（批次③-2） ----------------
+        // ---------------- 秘境固定奖励（2026-12-06 改版：去掉动态定价） ----------------
 
         [Test]
-        public void SecretReward_ScalesWithStoneRate()
+        public void SecretReward_IsFixedPerRealmCurve()
+        {
+            var session = NewSession();
+
+            // 固定奖励 = 境界基础秒产 × 100：100 / 400 / 1400 / 5000 / 17000 / 55000 / 170000
+            double[] expected = { 100, 400, 1400, 5000, 17000, 55000, 170000 };
+            for (int i = 0; i < expected.Length; i++)
+            {
+                BossRow boss = session.Configs.Bosses.Get("boss_secret_0" + (i + 1));
+                Assert.That(boss.rewardTimeSeconds, Is.Zero, $"{boss.id} 应为固定奖励");
+                Assert.That(session.Secrets.GetReward(boss).ToDouble(), Is.EqualTo(expected[i]).Within(1e-6),
+                    $"{boss.id} 奖励应贴合境界曲线");
+            }
+        }
+
+        [Test]
+        public void SecretReward_DoesNotScaleWithStoneRate()
         {
             var session = NewSession();
             BossRow boss = session.Configs.Bosses.Get("boss_secret_01");
-            Assert.That(boss.rewardTimeSeconds, Is.GreaterThan(0), "秘境 Boss 应为动态定价");
-
-            // 炼气基础灵石秒产 0.5 → 奖励 = 0.5 × 1200 = 600
-            Assert.That(session.Secrets.GetReward(boss).ToDouble(), Is.EqualTo(600).Within(1e-6));
+            double before = session.Secrets.GetReward(boss).ToDouble();
 
             session.Stats.All.GetOrCreate(StatIds.SpiritStonePerSec)
                 .AddModifier(StatModifier.Multiply(10, "test:rate"));
 
-            Assert.That(session.Secrets.GetReward(boss).ToDouble(), Is.EqualTo(6000).Within(1e-6),
-                "奖励 = 当前灵石秒产 × rewardTimeSeconds");
+            Assert.That(session.Secrets.GetReward(boss).ToDouble(), Is.EqualTo(before).Within(1e-6),
+                "固定奖励不随灵石秒产变化");
         }
 
         [Test]
-        public void SecretReward_FallsBackToFixedCount_WithoutResolver()
-        {
-            var session = NewSession();
-            session.Secrets.RewardResolver = null;
-            BossRow boss = session.Configs.Bosses.Get("boss_secret_01");
-
-            Assert.That(session.Secrets.GetReward(boss).ToDouble(), Is.EqualTo(boss.rewardCount).Within(1e-6),
-                "未注入 resolver 时回退固定 rewardCount");
-        }
-
-        [Test]
-        public void SecretVictory_PaysDynamicReward()
+        public void SecretVictory_PaysFixedReward()
         {
             var session = NewSession();
             BoostCombatPower(session);
@@ -59,9 +61,8 @@ namespace Game.Framework.Tests
             Assert.That(outcome, Is.Not.Null);
             Assert.That(outcome.Value.Victory, Is.True);
 
-            double expected = session.Stats.SpiritStonePerSec.ToDouble() * boss.rewardTimeSeconds;
             Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
-                Is.EqualTo(expected).Within(1e-6), "胜利发放动态奖励");
+                Is.EqualTo(boss.rewardCount).Within(1e-6), "胜利发放固定奖励");
         }
 
         // ---------------- 塔扫荡每日限次（批次③-3） ----------------

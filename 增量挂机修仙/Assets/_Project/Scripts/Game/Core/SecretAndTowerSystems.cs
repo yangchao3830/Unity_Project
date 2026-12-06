@@ -10,18 +10,6 @@ using Game.Framework.Systems;
 namespace Game.Core
 {
     /// <summary>
-    /// 秘境三门（批次⑥ P1-3）：
-    /// Normal = 原始规则；Safe = 稳妥门（必胜、奖励 80%）；Greedy = 贪婪门（奖励 150%、垫刀进度双倍）。
-    /// 谜之门不单独建模：UI 在按下瞬间 50/50 解析成 Safe/Greedy。
-    /// </summary>
-    public enum SecretDoor
-    {
-        Normal,
-        Safe,
-        Greedy
-    }
-
-    /// <summary>
     /// 秘境：7 阶资源向 Boss，炼气即可挑战；次数按时间恢复（每 1 分钟 1 次，上限 3）。
     /// 每只怪另有独立刷新冷却：挑战后只冷却该怪，不同怪物刷新时间单独计算。
     /// 复用 BattleSystem 的纯计算结算，胜负与奖励都在这里落账。
@@ -166,30 +154,21 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// 秘境奖励动态定价来源（GameSession 注入 GetPerSecRate，批次③-2）：
-        /// rewardTimeSeconds &gt; 0 的 Boss 按「当前 rewardId 秒产 × 秒数」发奖；未注入或秒产为 0 回退固定 rewardCount。
+        /// 该 Boss 一次胜利的固定灵石奖励（UI 显示与实际发放同一口径）。
+        /// 2026-12-06 起秘境不再按「当前秒产 × 时间当量」动态定价：次数每分钟恢复，
+        /// 动态定价会把产出放大到远超洞府收益，故改为按境界曲线配置的固定值。
         /// </summary>
-        public Func<string, BigNumber> RewardResolver { get; set; }
-
-        /// <summary>该 Boss 一次胜利的奖励（UI 显示与实际发放同一口径）。四舍五入取整。</summary>
         public BigNumber GetReward(BossRow boss)
         {
             if (boss == null) return BigNumber.Zero;
-
-            if (boss.rewardTimeSeconds > 0 && RewardResolver != null)
-            {
-                BigNumber rate = RewardResolver(boss.rewardId);
-                if (!rate.IsZero) return (rate * new BigNumber(boss.rewardTimeSeconds)).Rounded();
-            }
-
             return new BigNumber(boss.rewardCount).Rounded();
         }
 
-        /// <summary>最近一次挑战的实发奖励（含门加成，UI 结算弹窗用）。</summary>
+        /// <summary>最近一次挑战的实发奖励（UI 结算弹窗用）。</summary>
         public BigNumber LastReward { get; private set; }
 
-        /// <summary>挑战：消耗一次次数，按门结算胜负与奖励。次数用完返回 null。</summary>
-        public BattleOutcome? Challenge(BossRow boss, SecretDoor door = SecretDoor.Normal)
+        /// <summary>挑战：消耗一次次数，正常结算胜负与奖励。次数用完返回 null。</summary>
+        public BattleOutcome? Challenge(BossRow boss)
         {
             if (boss == null) return null;
 
@@ -204,24 +183,10 @@ namespace Game.Core
 
             BattleOutcome outcome = BattleSystem.Resolve(_stats.CombatPower, boss);
 
-            if (door == SecretDoor.Safe && !outcome.Victory)
-            {
-                // 稳妥之门必胜：只翻胜利旗，TTK 等结算数据保持真实
-                outcome = new BattleOutcome(outcome.BossId, outcome.BossName, outcome.BossHp, outcome.PlayerDps,
-                    outcome.TimeToKill, outcome.TimeLimit, true);
-            }
-
             LastReward = BigNumber.Zero;
             if (outcome.Victory)
             {
-                double multiplier = door == SecretDoor.Safe ? 0.8
-                    : door == SecretDoor.Greedy ? 1.5
-                    : 1.0;
-
                 BigNumber reward = GetReward(boss);
-                if (multiplier != 1.0) reward = reward * new BigNumber(multiplier);
-                reward = reward.Rounded(); // 门加成可能产生小数，取整后入账/展示同口径
-
                 LastReward = reward;
                 if (!reward.IsZero && !string.IsNullOrEmpty(boss.rewardId))
                     _currencies.Add(boss.rewardId, reward);

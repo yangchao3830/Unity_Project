@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"fuse_gap_m3","gap":-3,"ratePercent":30},
     {"id":"fuse_gap_m2","gap":-2,"ratePercent":30},

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"tuna","name":"吐纳套","quality":1,"autoBonus":0.05,"tapBonus":0.05,"critBonus":0.02},
     {"id":"ningqi","name":"凝气套","quality":1,"autoBonus":0.1,"tapBonus":0,"critBonus":0},

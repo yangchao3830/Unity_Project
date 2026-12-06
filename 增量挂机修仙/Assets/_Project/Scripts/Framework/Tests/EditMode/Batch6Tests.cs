@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Game.Framework.Tests
 {
     /// <summary>
-    /// 批次⑥：P1-2 塔快照血量/奖励/里程碑宝箱；P1-3 秘境三门（稳妥/贪婪/谜随机二选一）；P1-4 天劫疗伤。
+    /// 批次⑥：P1-2 塔快照血量/奖励/里程碑宝箱；秘境固定奖励正常结算；P1-4 天劫疗伤。
     /// </summary>
     public class Batch6Tests
     {
@@ -70,48 +70,36 @@ namespace Game.Framework.Tests
             Assert.That(wins, Is.EqualTo(20), "每日 20 次胜利上限（快照奖励防洪闸）");
         }
 
-        // ---------------- P1-3 秘境三门 ----------------
+        // ---------------- 秘境正常结算（2026-12-06 移除三门） ----------------
 
         [Test]
-        public void SecretDoor_Safe_ForcesVictoryWith80Reward()
+        public void Secret_ZeroInvestment_LosesHighTierBoss_AndPaysNothing()
         {
             var session = NewSession(); // 零投资战力，正常打不过高阶
             BossRow boss = session.Configs.Bosses.Get("boss_secret_04");
+            double before = session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble();
 
-            BattleOutcome? outcome = session.ChallengeSecret(boss, SecretDoor.Safe);
+            BattleOutcome? outcome = session.ChallengeSecret(boss);
             Assert.That(outcome, Is.Not.Null);
-            Assert.That(outcome.Value.Victory, Is.True, "稳妥门必胜");
-
-            double expected = session.Secrets.GetReward(boss).ToDouble() * 0.8;
-            Assert.That(session.LastSecretReward.ToDouble(), Is.EqualTo(expected).Within(1e-6), "稳妥门奖励 80%");
+            Assert.That(outcome.Value.Victory, Is.False, "没有稳妥门，战力不足就是失败");
+            Assert.That(session.LastSecretReward.IsZero, Is.True);
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(before).Within(1e-6),
+                "失败不发灵石");
         }
 
         [Test]
-        public void SecretDoor_Greedy_Pays150AndDoublesPity()
+        public void Secret_Win_PaysFixedReward_Once()
         {
             var session = NewSession();
             Boost(session);
-            session.RandomSource = () => 0.999; // 法宝掉落必 miss
-            BossRow boss = session.Configs.Bosses.Get("boss_secret_03"); // 青莲剑掉落 Boss
+            session.RandomSource = () => 0.999; // 落在「只掉灵石」区间，避免掉落干扰断言
+            BossRow boss = session.Configs.Bosses.Get("boss_secret_03");
 
-            BattleOutcome? outcome = session.ChallengeSecret(boss, SecretDoor.Greedy);
+            BattleOutcome? outcome = session.ChallengeSecret(boss);
             Assert.That(outcome, Is.Not.Null);
             Assert.That(outcome.Value.Victory, Is.True);
-
-            double expected = session.Secrets.GetReward(boss).ToDouble() * 1.5;
-            Assert.That(session.LastSecretReward.ToDouble(), Is.EqualTo(expected).Within(1e-6), "贪婪门奖励 150%");
-            Assert.That(session.GetArtifactDropKills(boss.id), Is.EqualTo(2), "贪婪门垫刀进度双倍");
-        }
-
-        [Test]
-        public void SecretDoor_Mystery_RollsRandomly()
-        {
-            var session = NewSession();
-            session.RandomSource = () => 0.0;
-            Assert.That(session.RollSecretDoor(), Is.EqualTo(SecretDoor.Safe), "骰子 < 0.5 开稳妥门");
-
-            session.RandomSource = () => 0.9;
-            Assert.That(session.RollSecretDoor(), Is.EqualTo(SecretDoor.Greedy), "骰子 ≥ 0.5 开贪婪门");
+            Assert.That(session.LastSecretReward.ToDouble(), Is.EqualTo(boss.rewardCount).Within(1e-6),
+                "固定奖励按表发放");
         }
 
         // ---------------- P1-4 天劫疗伤 ----------------

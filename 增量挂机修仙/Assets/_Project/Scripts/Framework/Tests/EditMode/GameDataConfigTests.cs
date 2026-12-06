@@ -103,8 +103,8 @@ namespace Game.Framework.Tests
 
             string[] validStats =
             {
-                "CultivationPerSec", "CultivationPerTap", "CultivationCritMultiplier",
-                "SpiritStonePerSec", "SpiritStonePerTap", "SpiritStoneCritMultiplier", "CombatPower"
+                "CultivationPerSec", "CultivationPerTap", "CultivationCritChance",
+                "SpiritStonePerSec", "SpiritStonePerTap", "SpiritStoneCritChance", "CombatPower"
             };
 
             foreach (var artifact in artifacts)

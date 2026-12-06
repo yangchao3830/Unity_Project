@@ -1,8 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"building_juling","name":"聚灵阵","buildingType":1,"statId":"SpiritStonePerSec","valuePerLevel":2,"effectKind":1,"baseCost":10,"costGrowth":1.22,"maxLevel":50,"unlockRealm":""},
     {"id":"building_kuangmai","name":"灵石矿脉","buildingType":2,"statId":"SpiritStonePerTap","valuePerLevel":2,"effectKind":1,"baseCost":10,"costGrowth":1.22,"maxLevel":50,"unlockRealm":""},
-    {"id":"building_lingmai","name":"灵脉","buildingType":3,"statId":"SpiritStoneCritMultiplier","valuePerLevel":0.1,"effectKind":2,"baseCost":20,"costGrowth":1.22,"maxLevel":50,"unlockRealm":""}
+    {"id":"building_lingmai","name":"挖矿助手","buildingType":3,"statId":"SpiritStoneCritChance","valuePerLevel":0.01,"effectKind":2,"baseCost":20,"costGrowth":1.22,"maxLevel":50,"unlockRealm":""}
   ]
 }

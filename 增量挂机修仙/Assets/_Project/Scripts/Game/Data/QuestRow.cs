@@ -15,7 +15,7 @@ namespace Game.Data
         public string name;
         public string desc;
 
-        /// <summary>1=日常（每日重置） 3=周常（每周重置） 2=成就（永久，飞升不清空）。</summary>
+        /// <summary>分类。当前只有 2=成就（永久，飞升不清空）；日常/周常已下线。</summary>
         public int category;
 
         /// <summary>统计指标 ID，见 QuestMetrics。填了表里没有的指标时进度恒为 0。</summary>
@@ -40,14 +40,8 @@ namespace Game.Data
     /// <summary>任务分类常量。与 Quest.csv 的 category 列一一对应。</summary>
     public static class QuestCategories
     {
-        /// <summary>日常：每日 0 点（UTC 跨天）重置进度与领取记录。</summary>
-        public const int Daily = 1;
-
-        /// <summary>成就：累计统计，飞升不清空。</summary>
+        /// <summary>成就：累计统计，飞升不清空。当前任务表只使用该分类。</summary>
         public const int Achievement = 2;
-
-        /// <summary>周常：每周一 0 点（UTC 周界）重置进度与领取记录。</summary>
-        public const int Weekly = 3;
     }
 
     /// <summary>

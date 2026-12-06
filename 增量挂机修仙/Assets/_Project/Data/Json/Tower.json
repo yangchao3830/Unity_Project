@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"tower_main","name":"镇妖塔","baseHp":50000,"hpGrowth":1.35,"timeLimitSeconds":45,"rewardBase":800,"rewardGrowth":1.25,"milestoneStep":5,"milestoneBonusPercent":0.02}
   ]

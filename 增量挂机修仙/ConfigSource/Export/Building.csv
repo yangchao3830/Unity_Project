@@ -1,4 +1,4 @@
 id,name,buildingType,statId,valuePerLevel,effectKind,baseCost,costGrowth,maxLevel,unlockRealm
 building_juling,聚灵阵,1,SpiritStonePerSec,2,1,10,1.22,50,
 building_kuangmai,灵石矿脉,2,SpiritStonePerTap,2,1,10,1.22,50,
-building_lingmai,灵脉,3,SpiritStoneCritMultiplier,0.1,2,20,1.22,50,
+building_lingmai,挖矿助手,3,SpiritStoneCritChance,0.01,2,20,1.22,50,

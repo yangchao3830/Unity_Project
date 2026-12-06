@@ -30,7 +30,7 @@ namespace Game.Data
         /// <summary>开局基础灵石产出（每秒）。</summary>
         public double startSpiritStonePerSec;
 
-        /// <summary>飞升所需最低最高修为；0 表示按公式计算。</summary>
+        /// <summary>飞升所需最低累计获得修为（本轮）；0 表示按公式计算。</summary>
         public double ascensionRequirement;
 
         /// <summary>秘境次数上限（恢复制，不再按天重置）。</summary>
@@ -91,7 +91,7 @@ namespace Game.Data
         /// <summary>战力 = 实际修为秒产 × 该系数。战力接在经济线上，功法/天赋对秒产的投资直接转化为战力。</summary>
         public double combatPowerPerCultivation;
 
-        /// <summary>多少峰值修为换 1 点天赋点（飞升奖励 = floor(峰值修为 / 该值)）。</summary>
+        /// <summary>多少累计获得修为换 1 点天赋点（飞升奖励 = floor(累计获得修为 / 该值)）。</summary>
         public double ascensionPeakPerPoint;
 
         /// <summary>灵石飞升后保留的比例（0.1 = 保留 10%）。</summary>
@@ -199,5 +199,21 @@ namespace Game.Data
 
         /// <summary>法宝融合幸运值：每条附生判定失败为该主法宝累积的百分点（0 = 关闭保底）。</summary>
         public int artifactFusePityPercent;
+
+        // ---------------- 秘境掉落（2026-12-06 改版） ----------------
+
+        /// <summary>秘境胜利后掉草药的权重（0.4 = 40%）；未配置或 ≤0 按 0.4。</summary>
+        public double secretHerbDropChance;
+
+        /// <summary>秘境胜利后掉功法的权重（0.25 = 25%）；未配置或 ≤0 按 0.25。</summary>
+        public double secretSkillDropChance;
+
+        /// <summary>秘境胜利后掉法宝的权重（0.25 = 25%）；未配置或 ≤0 按 0.25。
+        /// 三项之和不足 1 的部分为「只掉灵石」。</summary>
+        public double secretArtifactDropChance;
+
+        /// <summary>秘境功法/法宝品质权重按 Boss 境界阶序：境界组用 | 分隔，组内 4 档用 ; 分隔（凡;上;珍;仙）；
+        /// 未配置按代码内置的 8 行表。</summary>
+        public string secretDropQualityWeightsByRealm;
     }
 }

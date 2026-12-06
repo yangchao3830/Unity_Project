@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"cave_exp_1","name":"开垦灵田","cost":100000},
     {"id":"cave_exp_2","name":"开凿洞室","cost":250000},

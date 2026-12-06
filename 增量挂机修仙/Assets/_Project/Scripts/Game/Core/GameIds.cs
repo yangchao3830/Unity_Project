@@ -22,6 +22,9 @@ namespace Game.Core
         /// <summary>挖矿暴击的额外倍率（洞府·暴击产出，最终倍率 = 2 + 该值）。</summary>
         public const string SpiritStoneCritMultiplier = "SpiritStoneCritMultiplier";
 
+        /// <summary>挖矿暴击触发概率（法宝·灵石暴击，加值容器：读数 - 1.0 = 净概率，读取侧封顶 75%）。</summary>
+        public const string SpiritStoneCritChance = "SpiritStoneCritChance";
+
         /// <summary>属性 ID → 中文名。界面上一律走这里，不直接暴露英文常量。</summary>
         public static string DisplayName(string statId)
         {
@@ -35,6 +38,7 @@ namespace Game.Core
                 case CultivationCritChance: return "打坐暴击概率";
                 case SpiritStonePerTap: return "点击灵石";
                 case SpiritStoneCritMultiplier: return "挖矿暴击倍率";
+                case SpiritStoneCritChance: return "挖矿暴击概率";
                 default: return statId;
             }
         }

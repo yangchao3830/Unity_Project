@@ -12,7 +12,7 @@ namespace Game.Data
         public string id;
         public string name;
 
-        /// <summary>成长线：1=自动产出 / 2=点击产出 / 3=暴击产出（面板按它分三组）。</summary>
+        /// <summary>成长线：1=自动产出 / 2=点击产出 / 3=暴击概率（面板按它分三组）。</summary>
         public int buildingType;
 
         /// <summary>作用属性 ID，如 SpiritStonePerSec / SpiritStonePerTap。</summary>

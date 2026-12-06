@@ -9,7 +9,7 @@ namespace Game.Framework.Tests
 {
     /// <summary>
     /// 飞升与天赋测试。核心守住：
-    /// 1. 奖励公式 = floor(峰值修为 / ascensionPeakPerPoint)（表值 5e5，门槛 1e7 → 20 点）；
+    /// 1. 奖励公式 = floor(累计获得修为 / ascensionPeakPerPoint)（表值 5e5，门槛 1e7 → 20 点）；
     /// 2. 飞升清 run 与任务（日常+成就）；任务/奇遇/秘境/镇妖塔进度全部清零，只留天赋与飞升次数；
     /// 3. 天赋加成真实生效（且飞升后不清空）。
     /// </summary>
@@ -30,20 +30,83 @@ namespace Game.Framework.Tests
                     // 飞升要「化神大圆满」——第 5 大境界修满（化神分初/中/后期/大圆满）
                     realmId = "realm_05",
                     subLevel = 4,
+                    // 老档只有峰值字段：读档时累计修为按峰值兜底，因此这些用例等价于「累计 = 峰值」
                     peakCultivation = BigNumberSave.From(new BigNumber(peak))
                 }
             });
 
         [Test]
-        public void Reward_IsLinearInPeak()
+        public void Reward_IsLinearInCumulativeGain()
         {
-            // 峰值 1e6 → 1e6 / 5e5 = 2 点
+            // 累计 1e6 → 1e6 / 5e5 = 2 点
             var session = SessionWithPeak(1e6);
             Assert.That(session.ComputeAscensionReward().ToDouble(), Is.EqualTo(2).Within(1e-6));
 
-            // 峰值 1e7（飞升门槛）→ 20 点
+            // 累计 1e7（飞升门槛）→ 20 点
             var bigger = SessionWithPeak(1e7);
             Assert.That(bigger.ComputeAscensionReward().ToDouble(), Is.EqualTo(20).Within(1e-6));
+        }
+
+        [Test]
+        public void CanAscend_RequiresCumulativeGainAboveRequirement()
+        {
+            // 配置门槛 1e7
+            Assert.That(SessionWithPeak(1e6).CanAscend, Is.False);
+            Assert.That(SessionWithPeak(1e7).CanAscend, Is.True);
+        }
+
+        [Test]
+        public void CanAscend_UsesCumulativeGain_NotHeldPeak()
+        {
+            var session = SessionWithPeak(1e6);
+
+            // 直接把累计补到门槛（不经过 Tick，持有峰值仍是 1e6）
+            session.Currencies.Add(CurrencyIds.Cultivation, new BigNumber(9e6));
+
+            Assert.That(session.PeakCultivation.ToDouble(), Is.EqualTo(1e6).Within(1e-6), "峰值不涨");
+            Assert.That(session.TotalCultivationGained.ToDouble(), Is.EqualTo(1e7).Within(1e-6), "累计达到门槛");
+            Assert.That(session.CanAscend, Is.True, "飞升按累计获得修为判定");
+            Assert.That(session.ComputeAscensionReward().ToDouble(), Is.EqualTo(20).Within(1e-6));
+        }
+
+        [Test]
+        public void SubBreakthroughRefund_DoesNotInflateCumulativeGain()
+        {
+            var session = GameSession.Create(LoadConfigs(), new GameSaveData
+            {
+                run = new RunData { realmId = "realm_02" }
+            });
+            session.RandomSource = () => 1.0; // 必失败
+
+            BigNumber cost = session.Realms.GetSubBreakthroughRequirement();
+            session.Currencies.Add(CurrencyIds.Cultivation, cost * 2);
+            double before = session.TotalCultivationGained.ToDouble();
+
+            Assert.That(session.TrySubBreakthrough(out bool success), Is.True);
+            Assert.That(success, Is.False);
+            Assert.That(session.TotalCultivationGained.ToDouble(), Is.EqualTo(before).Within(1e-6),
+                "突破失败返还的修为不计入累计获得");
+        }
+
+        [Test]
+        public void CumulativeGain_SurvivesSaveRoundTrip_AndResetsOnAscend()
+        {
+            // 大乘：没有下一境，读档自动进阶不会把修为消耗掉，便于精确断言
+            var session = GameSession.Create(LoadConfigs(), new GameSaveData
+            {
+                run = new RunData { realmId = "realm_08" }
+            });
+            session.Currencies.Add(CurrencyIds.Cultivation, new BigNumber(4e6));
+            Assert.That(session.TotalCultivationGained.ToDouble(), Is.EqualTo(4e6).Within(1e-6));
+
+            var restored = GameSession.Create(LoadConfigs(), session.ExportSave());
+            Assert.That(restored.TotalCultivationGained.ToDouble(), Is.EqualTo(4e6).Within(1e-6),
+                "累计获得修为随存档往返保留");
+
+            restored.Currencies.Add(CurrencyIds.Cultivation, new BigNumber(6e6));
+            Assert.That(restored.CanAscend, Is.True);
+            restored.Ascend();
+            Assert.That(restored.TotalCultivationGained.IsZero, Is.True, "飞升后累计获得修为清零");
         }
 
         [Test]
@@ -57,14 +120,6 @@ namespace Game.Framework.Tests
 
             Assert.That(configs.Talents.Get("talent_fortune").unlockAscension, Is.EqualTo(0),
                 "财运：0 次飞升即可解锁");
-        }
-
-        [Test]
-        public void CanAscend_RequiresPeakAboveRequirement()
-        {
-            // 配置门槛 1e7
-            Assert.That(SessionWithPeak(1e6).CanAscend, Is.False);
-            Assert.That(SessionWithPeak(1e7).CanAscend, Is.True);
         }
 
         [Test]
@@ -111,11 +166,11 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void Ascend_ResetsDailyQuest_ButKeepsAchievements()
+        public void Ascend_KeepsAchievements()
         {
             var session = SessionWithPeak(1e7);
 
-            // 任务：日常 + 成就计数都攒起来；先领一条成就，验证领取记录跨飞升保留
+            // 任务：成就计数攒起来；先领一条成就，验证计数与领取记录跨飞升保留
             session.Quests.Advance(QuestMetrics.Tap, 2000);
             Assert.That(session.Save.meta.questCounters, Is.Not.Empty);
             Assert.That(session.Quests.Claim("quest_ach_tap2000"), Is.True);
@@ -136,9 +191,6 @@ namespace Game.Framework.Tests
 
             session.Ascend();
 
-            // 日常清空（只留飞升后重新登记的飞升次数/当前境界两个峰值指标）
-            Assert.That(session.Save.run.quests.counters, Has.Count.EqualTo(2),
-                "日常计数只留 ascend/realm 两个峰值指标");
             // 成就跨飞升保留：计数与领取记录都不清空，奖励不可重复领取
             Assert.That(session.Save.meta.questCounters.Exists(c => c.id == QuestMetrics.Tap), Is.True,
                 "成就计数跨飞升保留");

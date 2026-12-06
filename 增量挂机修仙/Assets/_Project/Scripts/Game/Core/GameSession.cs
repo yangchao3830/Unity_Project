@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Game.Battle;
 using Game.Data;
 using Game.Framework.Core;
@@ -53,7 +54,7 @@ namespace Game.Core
             Market = new MarketSystem(configs, save.run, save.meta, Currencies, Inventory, Realms, Stats, Pills, SkillLoadout);
             Secrets = new SecretRealmSystem(configs, save.run, Currencies, Stats, Realms);
             Tower = new TowerSystem(configs, save.run, Currencies, Stats);
-            Quests = new QuestSystem(configs, save.run, save.meta, Currencies, Realms);
+            Quests = new QuestSystem(configs, save.meta, Currencies, Realms);
             Quests.ArtifactRewardHandler = id => GrantArtifactInstance(id); // T8：任务奖励发法宝实例（带词条入库存）
 
             // 功法/洞府建筑与天赋共用 UpgradeSystem：按升级 ID 所属表区分任务指标（upgrade / talent）。
@@ -71,8 +72,8 @@ namespace Game.Core
             // Alchemy dynamic pricing (P0-1): pills with costTimeSeconds > 0 cost current spirit-stone rate x seconds.
             Pills.PriceResolver = GetPerSecRate;
 
-            // Secret-realm dynamic pricing: bosses with rewardTimeSeconds > 0 pay current rate x seconds.
-            Secrets.RewardResolver = GetPerSecRate;
+            // 秘境不再动态定价（2026-12-06）：次数每分钟恢复，按秒产×时间当量发奖会把产出放大到失控，
+            // 改为 Boss.csv 里按境界曲线配好的固定灵石奖励。
 
             // Market emergency price: items with priceRatio > 0 cost current craft price x ratio.
             Shop.CostResolver = id => Pills.GetCraftCost(id);
@@ -140,10 +141,15 @@ namespace Game.Core
         /// <summary>Spirit-stone part of the last offline settlement (cultivation part is in LastOfflineResult).</summary>
         public OfflineResult LastOfflineStoneResult { get; private set; }
 
-        /// <summary>Peak cultivation reached this run (basis for ascension rewards).</summary>
+        /// <summary>Peak cultivation reached this run (largest amount held at once). Kept for saves and old-save fallback; ascension uses <see cref="TotalCultivationGained"/>.</summary>
         public BigNumber PeakCultivation => _peakCultivation;
 
         BigNumber _peakCultivation;
+
+        /// <summary>本轮累计获得的修为（所有正收益之和，含升层/渡劫消耗掉的）。飞升台显示、飞升门槛与天赋点结算都用它。</summary>
+        public BigNumber TotalCultivationGained => _totalCultivationGained;
+
+        BigNumber _totalCultivationGained;
 
         /// <summary>Ad-boost active state seen at the previous Tick (triggers a recalculation when the cutoff is crossed).</summary>
         bool _adBonusWasActive;
@@ -163,6 +169,16 @@ namespace Game.Core
             RegisterTalentDefinitions();
             RegisterUnlockConditions();
             ApplySave();
+
+            // 累计获得修为：所有修为正收益（自动产出 / 点击 / 离线结算 / 任务奇遇奖励 / 灵石兑换）都会走
+            // CurrencySystem 的变更事件，这里统一累加，新增产出入口不必再逐个改。
+            // 必须放在 ApplySave 之后订阅：读档用的 Set 会带出一次大幅正向 Delta，不是"获得"。
+            Events.Subscribe<CurrencyChanged>(e =>
+            {
+                if (e.CurrencyId != CurrencyIds.Cultivation) return;
+                if (e.Delta.IsZero || e.Delta.IsNegative) return;
+                _totalCultivationGained = _totalCultivationGained + e.Delta;
+            });
 
             // Upgrades change only the level; GameStats recomputes stats in full to avoid missing an incremental update.
             // Artifact star-up also lights up the codex ("ever owned" is recorded and never revoked after ascension).
@@ -259,6 +275,11 @@ namespace Game.Core
             Currencies.Set(CurrencyIds.SpiritStone, Save.run.spiritStone.ToBigNumber());
             Currencies.Set(CurrencyIds.TalentPoints, Save.meta.talentPoints.ToBigNumber());
             _peakCultivation = Save.run.peakCultivation.ToBigNumber();
+            _totalCultivationGained = Save.run.totalCultivationGained.ToBigNumber();
+
+            // 老档没有累计字段：用本轮峰值兜底，避免面板显示 0、飞升条件被误判为"修为不足"。
+            if (_totalCultivationGained.IsZero && !_peakCultivation.IsZero)
+                _totalCultivationGained = _peakCultivation;
 
             if (Save.run.upgrades != null)
             {
@@ -418,20 +439,16 @@ namespace Game.Core
             return true;
         }
 
-        /// <summary>Reset dailies across a day boundary + restore secret-realm runs over time (called on start and every 60s).</summary>
-        public void RefreshDaily(string todayUtcDate)
-        {
-            Quests.RefreshDaily(todayUtcDate);
-            Secrets.RefreshAttempts(DateTime.UtcNow.Ticks);
-        }
-
-        /// <summary>Reset weeklies across a week boundary (called on start and every 60s).</summary>
-        public void RefreshWeekly(string weekKey) => Quests.RefreshWeekly(weekKey);
+        /// <summary>恢复秘境挑战次数（启动与每 60 秒调用一次）。</summary>
+        public void RefreshSecretAttempts() => Secrets.RefreshAttempts(DateTime.UtcNow.Ticks);
 
         // ---------------- Convenience entry points for the UI (keep stats and state consistent) ----------------
 
-        /// <summary>Whether the last tap (cultivate / mine) crit; the UI uses it to show "Crit!".</summary>
+        /// <summary>Whether the last tap crit on cultivation; the UI uses it to show "Crit!".</summary>
         public bool LastTapCritical { get; private set; }
+
+        /// <summary>Whether the last tap crit on spirit stones（修为/灵石各自独立掷骰）。</summary>
+        public bool LastTapStoneCritical { get; private set; }
 
         /// <summary>Spirit stones from the last cultivate tap (for floating text; 0 means none).</summary>
         public BigNumber LastTapStoneGain { get; private set; }
@@ -440,9 +457,8 @@ namespace Game.Core
         /// 暴击判定：每次点击独立按当前暴击概率判定（2026-12-06 起移除「每 10 次必暴」保底）。
         /// 概率为 0 时不消耗随机数，保持突破/秘境等测试的随机序列稳定。
         /// </summary>
-        bool RollTapCrit()
+        bool RollCrit(double chance)
         {
-            double chance = Stats.CultivationCritChance;
             if (chance <= 0) return false;
             return RandomSource() < chance;
         }
@@ -451,12 +467,14 @@ namespace Game.Core
         /// One cultivate tap: cultivation = flat tap bonus (base 1 + skill per-level), crit multiplies x(2 + crit multiplier).
         /// 2026-12-06 改版：点击从「秒产 × (1 + 百分比)」改为纯加值，与自动产出一致（数值约自动的 60%）。
         /// The crit is decided in the session; the UI only displays it and never rolls.
-        /// Also grants spirit stones (the old cave "mine" is merged here), sharing the same crit roll.
+        /// Also grants spirit stones (the old cave "mine" is merged here); cultivation and spirit stones roll crit independently.
         /// </summary>
         public BigNumber TapCultivate(double extraMultiplier = 1)
         {
-            LastTapCritical = RollTapCrit();
-            if (LastTapCritical) Quests.Advance(QuestMetrics.Crit);
+            LastTapCritical = RollCrit(Stats.CultivationCritChance);
+            LastTapStoneCritical = RollCrit(Stats.SpiritStoneCritChance);
+            // 成就/任务「暴击次数」按点击计一次，双暴不翻倍
+            if (LastTapCritical || LastTapStoneCritical) Quests.Advance(QuestMetrics.Crit);
 
             BigNumber gain = Stats.CultivationPerTapTotal;
             if (LastTapCritical) gain = gain * (2.0 + Stats.CultivationCritMultiplier);
@@ -470,9 +488,9 @@ namespace Game.Core
             // Auto-advance as soon as enough cultivation for the next tier is reached (the realm name updates on the tap).
             AutoAdvanceSubLevels();
 
-            // Mining on tap: spirit stones = rate + tap bonus; a crit shares the same roll as cultivation.
+            // Mining on tap: spirit stones = rate + tap bonus; crit rolled independently from cultivation.
             BigNumber stones = Stats.SpiritStonePerSec + new BigNumber(Stats.SpiritStonePerTap);
-            if (LastTapCritical) stones = stones * (2.0 + Stats.SpiritStoneCritMultiplier);
+            if (LastTapStoneCritical) stones = stones * (2.0 + Stats.SpiritStoneCritMultiplier);
             stones = stones.Rounded();
             LastTapStoneGain = stones;
             if (!stones.IsZero) Currencies.Add(CurrencyIds.SpiritStone, stones);
@@ -486,13 +504,15 @@ namespace Game.Core
         /// </summary>
         public BigNumber TapMine()
         {
-            LastTapCritical = RollTapCrit();
-            if (LastTapCritical) Quests.Advance(QuestMetrics.Crit);
+            // 纯挖矿路径只产灵石：只按灵石暴击概率判定，修为暴击状态清空避免 UI 残留
+            LastTapCritical = false;
+            LastTapStoneCritical = RollCrit(Stats.SpiritStoneCritChance);
+            if (LastTapStoneCritical) Quests.Advance(QuestMetrics.Crit);
             // 挖矿与打坐共用同一指标：都是"点击"行为，主循环里挖矿已并入 TapCultivate，这里保证手动路径一致。
             Quests.Advance(QuestMetrics.Tap);
 
             BigNumber gain = Stats.SpiritStonePerSec + new BigNumber(Stats.SpiritStonePerTap);
-            if (LastTapCritical) gain = gain * (2.0 + Stats.SpiritStoneCritMultiplier);
+            if (LastTapStoneCritical) gain = gain * (2.0 + Stats.SpiritStoneCritMultiplier);
             if (gain.IsZero) return gain;
             gain = gain.Rounded();
 
@@ -919,7 +939,15 @@ namespace Game.Core
 
                 // Failure loses only part of the cultivation, never a tier or realm; a longer streak loses less.
                 double keep = SubBreakthroughFailKeep(Save.run.subFailStreak);
-                if (keep > 0) Currencies.Add(CurrencyIds.Cultivation, (cost * keep).Rounded());
+                if (keep > 0)
+                {
+                    BigNumber refund = (cost * keep).Rounded();
+                    Currencies.Add(CurrencyIds.Cultivation, refund);
+
+                    // 失败返还是"退回已扣的修为"，不是新获得的修为：从累计里扣回去，避免反复失败把累计刷高。
+                    _totalCultivationGained = _totalCultivationGained - refund;
+                    if (_totalCultivationGained.IsNegative) _totalCultivationGained = BigNumber.Zero;
+                }
             }
 
             Events.Publish(new SubBreakthroughFinished(success, chance));
@@ -1011,34 +1039,73 @@ namespace Game.Core
         /// <summary>Herb dropped by the last secret-realm kill (for the UI hint); HasDrop = false when none.</summary>
         public HerbDrop LastHerbDrop { get; private set; }
 
-        /// <summary>Actual rewards from the last secret-realm kill (with door bonus, for the settlement popup).</summary>
+        /// <summary>Skill dropped by the last secret-realm kill (for the UI hint); null when none.</summary>
+        public SkillRow LastSkillDrop { get; private set; }
+
+        /// <summary>Actual reward from the last secret-realm kill (fixed per Boss.csv, for the settlement popup).</summary>
         public BigNumber LastSecretReward => Secrets.LastReward;
 
-        /// <summary>Challenge a secret-realm boss: door = the door chosen before the fight (P1-3). On victory, records quest progress, lights the codex, and settles artifact drops plus guaranteed herbs.</summary>
-        public BattleOutcome? ChallengeSecret(BossRow boss, SecretDoor door = SecretDoor.Normal)
+        // ---------------- 秘境掉落概率（2026-12-06 改版） ----------------
+
+        /// <summary>秘境胜利后掉草药的权重；配置缺失时按 40%。</summary>
+        public double SecretHerbDropChance => NormalizeChance(Configs.Settings.secretHerbDropChance, 0.4);
+
+        /// <summary>秘境胜利后掉功法的权重；配置缺失时按 25%。</summary>
+        public double SecretSkillDropChance => NormalizeChance(Configs.Settings.secretSkillDropChance, 0.25);
+
+        /// <summary>秘境胜利后掉法宝的权重；配置缺失时按 25%。</summary>
+        public double SecretArtifactDropChance => NormalizeChance(Configs.Settings.secretArtifactDropChance, 0.25);
+
+        static double NormalizeChance(double configured, double fallback)
+            => configured > 0 ? Math.Min(1.0, configured) : fallback;
+
+        /// <summary>Challenge a secret-realm boss: on victory, pays the fixed spirit-stone reward from Boss.csv, records quest progress, lights the codex, and rolls one secret loot (herb / skill / artifact / nothing).</summary>
+        public BattleOutcome? ChallengeSecret(BossRow boss)
         {
             LastArtifactDrop = null;
             LastArtifactInstance = null;
             LastHerbDrop = default;
-            BattleOutcome? outcome = Secrets.Challenge(boss, door);
+            LastSkillDrop = null;
+            BattleOutcome? outcome = Secrets.Challenge(boss);
             if (outcome != null && outcome.Value.Victory)
             {
                 Quests.Advance(QuestMetrics.Secret);
                 Codex.ObserveBoss(boss != null ? boss.id : outcome.Value.BossId);
-                LastArtifactDrop = RollArtifactDrop(boss, door);
-                DropHerb(boss);
+                RollSecretLoot(boss);
             }
             return outcome;
         }
 
-        /// <summary>Mystery door: 50/50 between safe and greedy at the moment of pressing (P1-3, user decision).</summary>
-        public SecretDoor RollSecretDoor()
+        /// <summary>
+        /// 一次秘境胜利只做一次三选一：草药 / 功法 / 法宝；三者权重之和不足 100% 的部分为「只掉灵石」。
+        /// 功法与法宝的品级再按 Boss 阶序查境界权重表（凡;上;珍;仙）。
+        /// </summary>
+        void RollSecretLoot(BossRow boss)
         {
-            double roll = RandomSource != null ? RandomSource() : 1.0;
-            return roll < 0.5 ? SecretDoor.Safe : SecretDoor.Greedy;
+            if (boss == null) return;
+
+            double herbChance = SecretHerbDropChance;
+            double skillChance = SecretSkillDropChance;
+            double artifactChance = SecretArtifactDropChance;
+
+            double roll = RandomSource();
+            if (roll < herbChance)
+            {
+                DropHerb(boss);
+                return;
+            }
+
+            if (roll < herbChance + skillChance)
+            {
+                LastSkillDrop = RollSkillDrop(boss);
+                return;
+            }
+
+            if (roll < herbChance + skillChance + artifactChance)
+                RollArtifactDrop(boss);
         }
 
-        /// <summary>On secret-realm victory, add the guaranteed herb from the boss row to the inventory (item ID = herb ID, sharing the pill inventory).</summary>
+        /// <summary>On secret-realm victory, add the boss's herb to the inventory (item ID = herb ID, sharing the pill inventory).</summary>
         void DropHerb(BossRow boss)
         {
             if (boss == null || string.IsNullOrEmpty(boss.herbDropId) || boss.herbDropCount <= 0) return;
@@ -1369,71 +1436,146 @@ namespace Game.Core
             Quests.Raise(QuestMetrics.ArtifactOwn, count);
         }
 
-        /// <summary>Consecutive no-drop kills on a boss (pity progress).</summary>
-        public int GetArtifactDropKills(string bossId)
+        // ---------------- 秘境掉落品级（按 Boss 阶序查表） ----------------
+
+        /// <summary>内置 8 行境界品质权重（凡;上;珍;仙）：炼气 → 大乘。</summary>
+        const string SecretQualityWeightsFallback =
+            "80;19;0.9;0.1|70;28;1.5;0.5|60;30;8;2|50;35;10;5|20;40;33;7|20;30;41;9|10;40;50;10|8;22;55;15";
+
+        double[][] _secretQualityWeights;
+
+        double[][] SecretQualityWeights()
         {
-            if (Save.meta.artifactDropProgress == null) return 0;
-            foreach (var entry in Save.meta.artifactDropProgress)
+            if (_secretQualityWeights != null) return _secretQualityWeights;
+
+            string raw = Configs.Settings.secretDropQualityWeightsByRealm;
+            if (string.IsNullOrEmpty(raw)) raw = SecretQualityWeightsFallback;
+
+            var groups = new List<double[]>();
+            foreach (string part in raw.Split('|'))
             {
-                if (entry != null && entry.id == bossId) return entry.value;
+                double[] weights = ParseSecretQualityWeights(part);
+                if (weights != null) groups.Add(weights);
             }
-            return 0;
-        }
 
-        /// <summary>Drop chance of the next kill: base 10% + 10% per attempt, capped at 100%.</summary>
-        public double GetArtifactDropChance(string bossId)
-        {
-            ArtifactRow row = FindDropArtifact(bossId);
-            if (row == null) return 0;
-            double chance = row.dropBaseChance + row.dropChanceStep * GetArtifactDropKills(bossId);
-            return System.Math.Min(1.0, System.Math.Max(0.0, chance));
-        }
-
-        void SetArtifactDropKills(string bossId, int value)
-        {
-            if (Save.meta.artifactDropProgress == null)
-                Save.meta.artifactDropProgress = new List<CounterEntry>();
-
-            foreach (var entry in Save.meta.artifactDropProgress)
+            if (groups.Count == 0)
             {
-                if (entry != null && entry.id == bossId)
+                foreach (string part in SecretQualityWeightsFallback.Split('|'))
                 {
-                    entry.value = value;
-                    return;
+                    double[] weights = ParseSecretQualityWeights(part);
+                    if (weights != null) groups.Add(weights);
                 }
             }
 
-            Save.meta.artifactDropProgress.Add(new CounterEntry { id = bossId, value = value });
+            _secretQualityWeights = groups.ToArray();
+            return _secretQualityWeights;
         }
 
-        /// <summary>Drop roll after one kill (T6): pick one instance (with affixes) from the boss's tier pool;
-        /// duplicates still drop (kept as fuse material); a miss increments progress (+2 with the greedy door).</summary>
-        ArtifactRow RollArtifactDrop(BossRow boss, SecretDoor door = SecretDoor.Normal)
+        static double[] ParseSecretQualityWeights(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            string[] cells = text.Split(';');
+            if (cells.Length < 4) return null;
+
+            var weights = new double[4];
+            for (int i = 0; i < 4; i++)
+            {
+                if (!double.TryParse(cells[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out weights[i]))
+                    return null;
+                weights[i] = Math.Max(weights[i], 0);
+            }
+            return weights;
+        }
+
+        /// <summary>按 Boss 阶序掷品级（1 凡 / 2 上 / 3 珍 / 4 仙）；阶序超出表行数时取最后一行。</summary>
+        int RollSecretTier(BossRow boss)
+        {
+            double[][] groups = SecretQualityWeights();
+            if (groups.Length == 0) return 1;
+
+            int realmOrder = Secrets.RealmOrder(boss);
+            if (realmOrder <= 0) realmOrder = 1;
+            double[] weights = groups[Math.Clamp(realmOrder - 1, 0, groups.Length - 1)];
+
+            double total = 0;
+            foreach (double weight in weights) total += weight;
+            if (total <= 0) return 1;
+
+            double roll = RandomSource() * total;
+            double acc = 0;
+            for (int i = 0; i < weights.Length; i++)
+            {
+                acc += weights[i];
+                if (roll < acc) return i + 1;
+            }
+            return weights.Length;
+        }
+
+        int PickIndex(int count)
+        {
+            if (count <= 0) return 0;
+            int idx = (int)(RandomSource() * count);
+            if (idx >= count) idx = count - 1;
+            return idx < 0 ? 0 : idx;
+        }
+
+        List<ArtifactRow> ArtifactPoolByTier(int tier)
+        {
+            var pool = new List<ArtifactRow>();
+            foreach (ArtifactRow row in Configs.Artifacts.Rows)
+            {
+                if (row != null && row.qualityTier == tier) pool.Add(row);
+            }
+            return pool;
+        }
+
+        List<SkillRow> SkillPoolByTier(int tier)
+        {
+            var pool = new List<SkillRow>();
+            foreach (SkillRow row in Configs.Skills.Rows)
+            {
+                if (row != null && row.quality == tier) pool.Add(row);
+            }
+            return pool;
+        }
+
+        /// <summary>
+        /// 秘境法宝掉落：按 Boss 阶序掷品级后从该品级全库抽一件（重复件照掉，留作融合素材）。
+        /// 取消旧垫刀：概率固定为三选一里的法宝权重。品级池为空时向下顺延。
+        /// </summary>
+        ArtifactRow RollArtifactDrop(BossRow boss)
         {
             if (boss == null) return null;
 
-            List<ArtifactRow> pool = GetArtifactDropPool(boss.id);
+            int tier = RollSecretTier(boss);
+            List<ArtifactRow> pool = ArtifactPoolByTier(tier);
+            for (int fallback = tier - 1; pool.Count == 0 && fallback >= 1; fallback--)
+                pool = ArtifactPoolByTier(fallback);
             if (pool.Count == 0) return null;
 
-            ArtifactRow chanceRow = pool[0];
-            int kills = GetArtifactDropKills(boss.id);
-            double chance = System.Math.Min(1.0, chanceRow.dropBaseChance + chanceRow.dropChanceStep * kills);
+            ArtifactRow picked = pool[PickIndex(pool.Count)];
+            if (picked == null) return null;
 
-            if (RandomSource() < chance)
-            {
-                int idx = (int)(RandomSource() * pool.Count);
-                if (idx >= pool.Count) idx = pool.Count - 1;
-                ArtifactRow picked = pool[idx];
+            LastArtifactDrop = picked;
+            LastArtifactInstance = GrantArtifactInstance(picked.id);
+            RebuildStats();
+            return picked;
+        }
 
-                LastArtifactInstance = GrantArtifactInstance(picked.id);
-                SetArtifactDropKills(boss.id, 0);
-                RebuildStats();
-                return picked;
-            }
+        /// <summary>秘境功法掉落：按 Boss 阶序掷品级后从该品级全库抽一本；重复掉落只增加副本。</summary>
+        SkillRow RollSkillDrop(BossRow boss)
+        {
+            if (boss == null) return null;
 
-            int pityStep = door == SecretDoor.Greedy ? 2 : 1;
-            SetArtifactDropKills(boss.id, kills + pityStep);
-            return null;
+            int tier = RollSecretTier(boss);
+            List<SkillRow> pool = SkillPoolByTier(tier);
+            for (int fallback = tier - 1; pool.Count == 0 && fallback >= 1; fallback--)
+                pool = SkillPoolByTier(fallback);
+            if (pool.Count == 0) return null;
+
+            SkillRow picked = pool[PickIndex(pool.Count)];
+            if (picked == null || !SkillLoadout.GrantCopy(picked.id)) return null;
+            return picked;
         }
 
         /// <summary>Challenge the current tower floor; milestone bonuses must take effect immediately on victory.</summary>
@@ -1672,11 +1814,11 @@ namespace Game.Core
 
         // ---------------- Ascension ----------------
 
-        /// <summary>Minimum cultivation required to ascend (judged on the run peak); 0 disables ascension.</summary>
+        /// <summary>Minimum cultivation required to ascend (judged on the run's cumulative gain); 0 disables ascension.</summary>
         public BigNumber AscensionRequirement => new BigNumber(Configs.Settings.ascensionRequirement);
 
         public bool CanAscend
-            => !AscensionRequirement.IsZero && IsRealmReadyForAscension && _peakCultivation >= AscensionRequirement;
+            => !AscensionRequirement.IsZero && IsRealmReadyForAscension && _totalCultivationGained >= AscensionRequirement;
 
         /// <summary>
         /// Realm condition for ascension (design: must reach Spirit Transformation perfection).
@@ -1707,21 +1849,21 @@ namespace Game.Core
             if (!Realms.IsRealmComplete)
                 return "需修满本境界（当前 " + Realms.DisplayName + "）";
 
-            if (_peakCultivation < AscensionRequirement)
-                return "本轮最高修为不足（需 " + NumberFormatter.Format(AscensionRequirement, 1) + "）";
+            if (_totalCultivationGained < AscensionRequirement)
+                return "本轮累计获得修为不足（需 " + NumberFormatter.Format(AscensionRequirement, 1) + "）";
 
             return "可以飞升";
         }
 
         /// <summary>
-        /// Talent-point reward = floor(peak cultivation / ascensionPeakPerPoint): by default 1e9 = 20 points, 1e8 = 2 points.
-        /// Linear rather than sqrt, so peak cultivation maps directly to reward and tiers are easy to tune per stage.
+        /// Talent-point reward = floor(累计获得修为 / ascensionPeakPerPoint): by default 1e9 = 20 points, 1e8 = 2 points.
+        /// Linear rather than sqrt, so cumulative cultivation maps directly to reward and tiers are easy to tune per stage.
         /// </summary>
         public BigNumber ComputeAscensionReward()
         {
-            if (_peakCultivation.IsZero) return BigNumber.Zero;
+            if (_totalCultivationGained.IsZero) return BigNumber.Zero;
 
-            double points = (_peakCultivation / AscensionPeakPerPoint).ToDouble();
+            double points = (_totalCultivationGained / AscensionPeakPerPoint).ToDouble();
             if (double.IsNaN(points) || double.IsInfinity(points)) points = 1e12;
 
             return new BigNumber(System.Math.Floor(points));
@@ -1760,6 +1902,7 @@ namespace Game.Core
             Currencies.Set(CurrencyIds.Cultivation, BigNumber.Zero);
             Currencies.Set(CurrencyIds.SpiritStone, keptStone);
             _peakCultivation = BigNumber.Zero;
+            _totalCultivationGained = BigNumber.Zero;
 
             Unlocks.Reset();
             Inventory.Clear();
@@ -1780,7 +1923,6 @@ namespace Game.Core
             Secrets.ResetForAscension(DateTime.UtcNow.Ticks);
             Tower.ResetForAscension();
             Encounters.ResetForAscension();
-            Quests.ResetForAscension();
             Market.ResetForAscension();
             Save.EnsureMarketState();
             Save.run.tapCounter = 0;
@@ -1788,8 +1930,7 @@ namespace Game.Core
             RebuildStats();
             Unlocks.Refresh();
 
-            // Daily quest counters are cleared; re-register the peak metrics (ascension count / current realm).
-            // Achievement and weekly scopes live in meta and survive ascension.
+            // 成就计数在 meta 上，飞升不清空；只需把飞升次数/境界这类峰值指标抬到当前值。
             Quests.Raise(QuestMetrics.Ascend, ascensionCount);
             Quests.Raise(QuestMetrics.Realm, Realms.Order);
 
@@ -1843,6 +1984,7 @@ namespace Game.Core
             Inventory.ExportToSave();
 
             Save.run.peakCultivation = BigNumberSave.From(_peakCultivation);
+            Save.run.totalCultivationGained = BigNumberSave.From(_totalCultivationGained);
 
             // Permanent layer (not cleared by ascension).
             Save.meta.talentPoints = BigNumberSave.From(Currencies.Get(CurrencyIds.TalentPoints));

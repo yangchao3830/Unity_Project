@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"pill_juqi","name":"聚气丹","desc":"修为产出 +10% / 60秒","cost":80,"effectStatId":"CultivationPerSec","effectValue":0.1,"effectKind":2,"durationSeconds":60,"maxCarry":20,"useKind":1,"herbId":"herb_juqi","herbCount":2,"costTimeSeconds":120,"cooldownSeconds":90},
     {"id":"pill_jizhu","name":"气血丹","desc":"修为产出 +20% / 60秒","cost":300,"effectStatId":"CultivationPerSec","effectValue":0.2,"effectKind":2,"durationSeconds":60,"maxCarry":10,"useKind":1,"herbId":"herb_xueshen","herbCount":2,"costTimeSeconds":0,"cooldownSeconds":90},

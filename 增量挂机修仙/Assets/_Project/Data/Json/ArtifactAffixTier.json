@@ -1,8 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
-    {"id":"affix_tier_1","tier":1,"name":"普通","weight":70,"percentBonus":3,"critBonus":0.15},
-    {"id":"affix_tier_2","tier":2,"name":"优秀","weight":25,"percentBonus":8,"critBonus":0.4},
-    {"id":"affix_tier_3","tier":3,"name":"完美","weight":5,"percentBonus":15,"critBonus":0.8}
+    {"id":"affix_tier_1","tier":1,"name":"普通","weight":70,"percentBonus":3,"critChancePercent":3},
+    {"id":"affix_tier_2","tier":2,"name":"优秀","weight":25,"percentBonus":8,"critChancePercent":8},
+    {"id":"affix_tier_3","tier":3,"name":"完美","weight":5,"percentBonus":15,"critChancePercent":10}
   ]
 }

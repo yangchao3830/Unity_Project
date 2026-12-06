@@ -146,7 +146,6 @@ namespace Game.UI
         bool _pendingOutcomeIsTower;
         bool _towerLastFightWasAuto;
         BossRow _pendingSecretBoss;
-        string _pendingSecretReveal;
 
         /// <summary>Encounter received but not yet shown (queued while a popup is occupied; never overwrite critical ones such as breakthrough confirmation).</summary>
         EncounterRow _queuedEncounter;
@@ -686,7 +685,7 @@ namespace Game.UI
 
         void CreateQuestPanel()
             => CreateTabbedPanel("quest", "任务",
-                new[] { "日常", "周常", "成就" }, BuildQuestRows, BuildQuestStatus, BuildQuestSummary,
+                new[] { "成就" }, BuildQuestRows, BuildQuestStatus, BuildQuestSummary,
                 BuildQuestBulkAction);
 
         void CreateCodexPanel()
@@ -715,15 +714,7 @@ namespace Game.UI
             _tabbedPanels.Add(panel);
         }
 
-        static int QuestCategoryOf(int tab)
-        {
-            switch (tab)
-            {
-                case 0: return QuestCategories.Daily;
-                case 1: return QuestCategories.Weekly;
-                default: return QuestCategories.Achievement;
-            }
-        }
+        static int QuestCategoryOf(int tab) => QuestCategories.Achievement;
 
         List<ActionListPanel.RowModel> BuildQuestRows(int tab)
         {
@@ -759,8 +750,8 @@ namespace Game.UI
             {
                 rows.Add(new ActionListPanel.RowModel
                 {
-                    Name = "暂无任务",
-                    Desc = "在 ConfigSource/Export/Quest.csv 里配置日常/周常/成就条目"
+                    Name = "暂无成就",
+                    Desc = "在 ConfigSource/Export/Quest.csv 里配置成就条目"
                 });
             }
 
@@ -810,15 +801,7 @@ namespace Game.UI
             int total = _session.Quests.GetRows(category).Count;
             int claimed = _session.Quests.ClaimedCount(category);
 
-            switch (category)
-            {
-                case QuestCategories.Daily:
-                    return $"日常每日 08:00 重置（UTC 0 点） · 今日已领 {claimed}/{total}";
-                case QuestCategories.Weekly:
-                    return $"周常每周一 08:00 重置（UTC 周界） · 本周已领 {claimed}/{total}";
-                default:
-                    return $"成就永久累积（飞升不清空） · 已领 {claimed}/{total}";
-            }
+            return $"成就永久累积（飞升不清空） · 已领 {claimed}/{total}";
         }
 
         static int CodexCategoryOf(int tab)
@@ -983,7 +966,7 @@ namespace Game.UI
 
             rows.Add(new ActionListPanel.RowModel
             {
-                Name = "灵脉建筑",
+                Name = "洞府建筑",
                 Extra = "一键升级",
                 Desc = "升级所有可负担的建筑等级",
                 PrimaryText = anyAffordable ? "一键升级" : null,
@@ -1051,7 +1034,6 @@ namespace Game.UI
 
                 double estimate = _session.Secrets.EstimateSeconds(target);
                 bool win = estimate <= target.timeLimitSeconds;
-                ArtifactRow drop = _session.FindDropArtifact(target.id);
                 BigNumber reward = _session.Secrets.GetReward(target);
 
                 // Each monster refreshes independently: disable the challenge button while cooling down and show its own countdown in the description.
@@ -1061,13 +1043,7 @@ namespace Game.UI
                     : $" · 刷新中 {System.TimeSpan.FromSeconds(_session.Secrets.SecondsToBossRefresh(target)).ToString(@"mm\:ss")}";
                 bool canChallenge = left > 0 && bossReady;
 
-                string dropLine = string.Empty;
-                if (drop != null && !_session.IsArtifactCollected(drop.id))
-                {
-                    double chance = _session.GetArtifactDropChance(target.id);
-                    int killsToGo = GuaranteedKillsToGo(drop, chance);
-                    dropLine = $" · 掉落：{drop.name}（{(int)(chance * 100)}%，{(killsToGo <= 0 ? "下次必出" : $"再杀 {killsToGo} 次必出")}）";
-                }
+                string dropLine = BuildSecretDropLine(target);
 
                 rows.Add(new ActionListPanel.RowModel
                 {
@@ -1078,7 +1054,7 @@ namespace Game.UI
                     RowClass = SecretRowClass(target.id),
                     PrimaryText = "挑战",
                     PrimaryEnabled = canChallenge,
-                    OnPrimary = () => ChallengeSecret(target),
+                    OnPrimary = () => EnterSecretBattle(target),
                     SecondaryText = "自动战斗",
                     SecondaryEnabled = canChallenge,
                     OnSecondary = () => AutoBattleSecret(target)
@@ -1097,12 +1073,18 @@ namespace Game.UI
                 : null;
         }
 
-        /// <summary>Estimate how many more kills reach 100% based on current chance and step (pity progress, P0-4).</summary>
-        int GuaranteedKillsToGo(ArtifactRow drop, double chance)
+        /// <summary>秘境行掉落说明：草药 / 功法 / 法宝三选一权重（功法与法宝品级按 Boss 阶序的权重表出货）。</summary>
+        string BuildSecretDropLine(BossRow boss)
         {
-            if (drop == null || drop.dropChanceStep <= 0 || chance >= 1.0) return 0;
-            return (int)System.Math.Ceiling((1.0 - chance) / drop.dropChanceStep - 1e-9);
+            string herbName = "草药";
+            if (boss != null && !string.IsNullOrEmpty(boss.herbDropId)
+                && _session.Configs.Herbs.TryGet(boss.herbDropId, out HerbRow herb))
+                herbName = herb.name;
+
+            return $" · 掉落：{herbName} {PercentText(_session.SecretHerbDropChance)} · 功法 {PercentText(_session.SecretSkillDropChance)} · 法宝 {PercentText(_session.SecretArtifactDropChance)}";
         }
+
+        static string PercentText(double chance) => (int)System.Math.Round(chance * 100.0) + "%";
 
         string BuildSecretFooter()
         {
@@ -1571,38 +1553,13 @@ namespace Game.UI
             bootstrap.WipeSaveAndRestart();
         }
 
-        /// <summary>Challenge the secret realm: show three doors first (P1-3); a run is consumed only after choosing a door.</summary>
-        void ChallengeSecret(BossRow boss)
+        /// <summary>Challenge the secret realm: a run is consumed once the challenge starts; no door choice any more (2026-12-06).</summary>
+        void EnterSecretBattle(BossRow boss)
         {
-            ShowDialog(
-                "秘境三门 · " + boss.name,
-                "稳妥 · 必胜，奖励 80%\n贪婪 · 奖励 150%，垫刀进度双倍\n谜 · 50/50 随机开成前两扇",
-                "稳妥之门", () => EnterSecretBattle(boss, SecretDoor.Safe, false),
-                "贪婪之门", () => EnterSecretBattle(boss, SecretDoor.Greedy, false),
-                "谜之门", () => EnterSecretBattle(boss, RollMysteryDoor(), true));
-        }
-
-        SecretDoor RollMysteryDoor()
-            => _session.RandomSource != null && _session.RandomSource() < 0.5 ? SecretDoor.Safe : SecretDoor.Greedy;
-
-        void EnterSecretBattle(BossRow boss, SecretDoor door, bool isMystery)
-        {
-            BattleOutcome? outcome = _session.ChallengeSecret(boss, door);
+            BattleOutcome? outcome = _session.ChallengeSecret(boss);
             if (outcome == null)
             {
                 ShowSecretAttemptsExhausted();
-                return;
-            }
-
-            _pendingSecretReveal = isMystery
-                ? (door == SecretDoor.Safe ? "谜之门开成了稳妥之门！" : "谜之门开成了贪婪之门！")
-                : null;
-
-            // The safe door always wins; skip the cutscene and settle directly. Other doors go through the battle cutscene pipeline.
-            if (door == SecretDoor.Safe)
-            {
-                ShowSecretResult(outcome.Value, boss);
-                _pendingSecretReveal = null;
                 return;
             }
 
@@ -1641,17 +1598,18 @@ namespace Game.UI
                 ? $"击败 {boss.name}，获得 ◆{NumberFormatter.Format(_session.LastSecretReward, 0)}"
                 : $"DPS 不足，{boss.name} 逃走了";
 
-            if (!string.IsNullOrEmpty(_pendingSecretReveal))
-            {
-                message = _pendingSecretReveal + "\n" + message;
-                _pendingSecretReveal = null;
-            }
-
             if (outcome.Victory && _session.LastArtifactDrop != null)
             {
                 ArtifactRow drop = _session.LastArtifactDrop;
                 message += $"\n获得法宝：{drop.name}";
                 message += DescribeArtifactInstance(_session.LastArtifactInstance, drop);
+            }
+
+            if (outcome.Victory && _session.LastSkillDrop != null)
+            {
+                SkillRow skill = _session.LastSkillDrop;
+                int tier = System.Math.Clamp(skill.quality, 1, 4);
+                message += $"\n获得功法：{skill.name}（{SkillLoadoutSystem.QualityNames[tier]}）";
             }
 
             if (outcome.Victory && _session.LastHerbDrop.HasDrop)
@@ -1670,7 +1628,7 @@ namespace Game.UI
 
             int tier = System.Math.Clamp(row.qualityTier, 1, 4);
             string mainValue = IsArtifactCritStat(row.mainStatId)
-                ? "+" + row.mainCrit.ToString("0.##")
+                ? "+" + row.mainCritChance.ToString("0.#") + "%"
                 : "+" + row.mainPercent.ToString("0.#") + "%";
             string text = $"\n品级：{SkillLoadoutSystem.QualityNames[tier]} · 主属性 {StatIds.DisplayName(row.mainStatId)} {mainValue}";
 
@@ -1688,7 +1646,7 @@ namespace Game.UI
                 string value = tierRow == null
                     ? "?"
                     : (IsArtifactCritStat(affix.statId)
-                        ? "+" + tierRow.critBonus.ToString("0.##")
+                        ? "+" + tierRow.critChancePercent.ToString("0.#") + "%"
                         : "+" + tierRow.percentBonus.ToString("0.#") + "%");
                 if (i > 0) text += " / ";
                 text += $"{StatIds.DisplayName(affix.statId)} {value}（{tierName}）";
@@ -1698,7 +1656,7 @@ namespace Game.UI
         }
 
         static bool IsArtifactCritStat(string statId)
-            => statId == StatIds.CultivationCritMultiplier || statId == StatIds.SpiritStoneCritMultiplier;
+            => statId == StatIds.CultivationCritChance || statId == StatIds.SpiritStoneCritChance;
 
         AffixTierRow FindArtifactAffixTier(int tier)
         {
@@ -1823,7 +1781,7 @@ namespace Game.UI
         }
 
         /// <summary>Three-tier growth title (the index is the 1/2/3 type in config).</summary>
-        static readonly string[] GrowthGroupTitles = { string.Empty, "自动产出", "点击产出", "暴击产出" };
+        static readonly string[] GrowthGroupTitles = { string.Empty, "自动产出", "点击产出", "暴击概率" };
 
         void CreateUpgradePanel(string panelId, string title, List<string> upgradeIds,
             string primaryText = null, string secondaryText = null, Action onSecondary = null,
@@ -1876,7 +1834,8 @@ namespace Game.UI
 
             _artifactPanel = new ArtifactPanel("artifact", "本命法宝", _session, element);
             _artifactPanel.CloseRequested += () => ClosePanelRequested("artifact");
-            // Fuse / salvage confirmation goes through the global dialog (same as the market).
+            // Only salvage (decompose) still uses the global dialog; fuse confirm / result are rendered inside
+            // the artifact drawer with the same artifact-detail shell as the info card.
             _artifactPanel.DialogRequested += (title, message, buttonText, onButton) =>
                 ShowDialog(title, message, string.IsNullOrEmpty(buttonText) ? "确定" : buttonText, onButton);
 
@@ -2312,7 +2271,7 @@ namespace Game.UI
                 _moteVfx.NotifyTap(gold, blue);
             }
 
-            UpdateTapFeedback(gain, stoneGain, _session.LastTapCritical);
+            UpdateTapFeedback(gain, stoneGain, _session.LastTapCritical, _session.LastTapStoneCritical);
             CompleteGuideStep(GuideStepTap);
             Refresh();
         }
@@ -2327,7 +2286,7 @@ namespace Game.UI
             RefreshAll();
         }
 
-        void UpdateTapFeedback(BigNumber gain, BigNumber stoneGain, bool crit)
+        void UpdateTapFeedback(BigNumber gain, BigNumber stoneGain, bool crit, bool stoneCrit)
         {
             if (_tapGainLabel != null)
             {
@@ -2347,7 +2306,8 @@ namespace Game.UI
 
             if (_comboLabel != null)
             {
-                if (crit) _comboLabel.text = $"暴击！ 连击 x{_comboCount}";
+                if (crit && stoneCrit) _comboLabel.text = $"双暴！ 连击 x{_comboCount}";
+                else if (crit || stoneCrit) _comboLabel.text = $"暴击！ 连击 x{_comboCount}";
                 else if (_comboCount > 1) _comboLabel.text = $"连击 x{_comboCount}";
                 else _comboLabel.text = string.Empty;
             }

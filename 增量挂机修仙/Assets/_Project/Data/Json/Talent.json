@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"talent_insight","name":"悟性","maxLevel":10,"baseCost":1,"costGrowth":1.45,"effectStatId":"CultivationPerSec","effectValuePerLevel":0.15,"effectKind":2,"unlockAscension":0},
     {"id":"talent_power","name":"战意","maxLevel":10,"baseCost":1,"costGrowth":1.45,"effectStatId":"CombatPower","effectValuePerLevel":0.15,"effectKind":2,"unlockAscension":0},

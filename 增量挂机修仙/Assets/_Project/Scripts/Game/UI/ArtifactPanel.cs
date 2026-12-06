@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Game.Core;
 using Game.Data;
 using Game.Framework.Numbers;
@@ -41,6 +40,23 @@ namespace Game.UI
         /// <summary>Selected swap source / target statIds; null = not selected.</summary>
         string _swapSourceStatId;
         string _swapTargetStatId;
+
+        /// <summary>Pending fuse confirmation rendered in-panel (artifact-detail shell); null = none.</summary>
+        FuseRequest _fuseConfirm;
+
+        /// <summary>Last fuse result rendered in-panel; null = none.</summary>
+        ArtifactFuseResult _fuseResult;
+
+        /// <summary>Captured fuse parameters so the in-panel confirm overlay can execute without re-resolving.</summary>
+        sealed class FuseRequest
+        {
+            public long mainUid;
+            public long materialUid;
+            public ArtifactRow materialRow;
+            public ArtifactFusePlan plan;
+            public string swapSource;
+            public string swapTarget;
+        }
 
         VisualElement _fixedZone;
         VisualElement _detailOverlay;
@@ -90,6 +106,8 @@ namespace Game.UI
             _detailUid = 0;
             _fusePicking = false;
             ResetSwapState();
+            _fuseConfirm = null;
+            _fuseResult = null;
             _inventorySignature = null;
             RebuildAll();
         }
@@ -100,6 +118,8 @@ namespace Game.UI
             _detailUid = 0;
             _fusePicking = false;
             ResetSwapState();
+            _fuseConfirm = null;
+            _fuseResult = null;
             _detailSignature = null;
             RemoveDetail();
         }
@@ -285,6 +305,8 @@ namespace Game.UI
             _detailUid = uid;
             _fusePicking = false;
             ResetSwapState();
+            _fuseConfirm = null;
+            _fuseResult = null;
             _detailSignature = null;
             RefreshDetail();
         }
@@ -321,7 +343,8 @@ namespace Game.UI
             int equipSlot = _session.GetArtifactEquipSlot(_detailUid);
             string signature =
                 $"{_detailUid}|{equipSlot}|{affixCount}|{slots}|{inst.fuseLuck}|" +
-                $"{(_fusePicking ? 1 : 0)}|{(_swapPicking ? 1 : 0)}|{_swapMaterialUid}|{_swapSourceStatId}|{_swapTargetStatId}";
+                $"{(_fusePicking ? 1 : 0)}|{(_swapPicking ? 1 : 0)}|{_swapMaterialUid}|{_swapSourceStatId}|{_swapTargetStatId}|" +
+                $"{(_fuseConfirm != null ? 1 : 0)}|{(_fuseResult != null ? 1 : 0)}";
 
             if (_detailOverlay != null && signature == _detailSignature) return;
 
@@ -331,7 +354,15 @@ namespace Game.UI
             _detailSignature = signature;
             if (!IsVisible) return;
 
-            if (_swapPicking)
+            if (_fuseResult != null)
+            {
+                _detailOverlay = BuildFuseResultOverlay(row, _fuseResult);
+            }
+            else if (_fuseConfirm != null)
+            {
+                _detailOverlay = BuildFuseConfirmOverlay(row, _fuseConfirm);
+            }
+            else if (_swapPicking)
             {
                 ArtifactInstanceSave material = _swapMaterialUid != 0 ? _session.GetArtifactInstance(_swapMaterialUid) : null;
                 ArtifactRow materialRow = ResolveRow(material);
@@ -617,6 +648,13 @@ namespace Game.UI
             summary.AddToClassList("artifact-fuse-sub");
             textBox.Add(summary);
 
+            if (!canAct)
+            {
+                var blocked = new Label(BuildFuseBlockedReason(plan, material));
+                blocked.AddToClassList("artifact-fuse-warn");
+                textBox.Add(blocked);
+            }
+
             button.Add(textBox);
 
             if (canAct)
@@ -852,104 +890,222 @@ namespace Game.UI
             }
         }
 
+        /// <summary>Open the in-panel confirm overlay (same artifact-detail shell as the info card).</summary>
         void ConfirmFuse(ArtifactInstanceSave main, ArtifactInstanceSave material, ArtifactRow materialRow,
             ArtifactFusePlan plan, string swapSource, string swapTarget)
         {
-            ArtifactRow mainRow = ResolveRow(main);
-            string mainName = mainRow != null ? mainRow.name : main.id;
-            string mainQuality = mainRow != null ? QualityName(mainRow.qualityTier) : string.Empty;
-
-            var sb = new StringBuilder();
-            sb.AppendLine($"主法宝：{mainName}（{mainQuality}）" + (plan.luckAtStart > 0 ? $" · 幸运 +{plan.luckAtStart}%" : string.Empty));
-            sb.AppendLine($"素材：{materialRow.name}（{QualityName(materialRow.qualityTier)}）");
-
-            if (plan.gap > 0) sb.AppendLine($"越级：素材品级高 {plan.gap} 级，附生率已降低。");
-
-            if (plan.rolls.Count > 0)
+            _fuseConfirm = new FuseRequest
             {
-                sb.AppendLine("—— 本次判定 ——");
-                foreach (ArtifactFuseRoll roll in plan.rolls) sb.AppendLine(FuseRollText(roll));
+                mainUid = main.uid,
+                materialUid = material.uid,
+                materialRow = materialRow,
+                plan = plan,
+                swapSource = swapSource,
+                swapTarget = swapTarget
+            };
+            _detailSignature = null;
+            RefreshDetail();
+        }
+
+        /// <summary>Execute the captured fuse request and show the result in-panel (never the global dialog).</summary>
+        void DoFuse(FuseRequest request)
+        {
+            ArtifactFuseResult result = _session.FuseArtifact(
+                request.mainUid, request.materialUid, request.swapSource, request.swapTarget);
+
+            _fuseConfirm = null;
+            _fusePicking = false;
+            ResetSwapState();
+            _fuseResult = result;
+
+            // Affix / luck / inventory changes must rebuild the grid and the detail header before the result is drawn.
+            AfterChange();
+        }
+
+        /// <summary>Confirm overlay: judgement preview + cancel / confirm, all inside the artifact drawer.</summary>
+        VisualElement BuildFuseConfirmOverlay(ArtifactRow mainRow, FuseRequest request)
+        {
+            var overlay = new VisualElement { name = "artifact-detail" };
+            overlay.AddToClassList("artifact-detail");
+
+            var head = new Label($"确认融合 · 主：{mainRow.name}（{QualityName(mainRow.qualityTier)}）");
+            head.AddToClassList("artifact-detail-title");
+            overlay.Add(head);
+
+            overlay.Add(BuildFuseJudgement(request.plan, request.materialRow));
+
+            var actions = new VisualElement();
+            actions.AddToClassList("artifact-detail-actions");
+
+            var cancel = new Button { text = "返回选材" };
+            cancel.AddToClassList("skill-action-button");
+            cancel.clicked += () =>
+            {
+                _fuseConfirm = null;
+                _detailSignature = null;
+                RefreshDetail();
+            };
+            actions.Add(cancel);
+
+            var confirm = new Button { text = "确认融合" };
+            confirm.AddToClassList("skill-action-button");
+            confirm.AddToClassList("primary");
+            confirm.clicked += () => DoFuse(request);
+            actions.Add(confirm);
+
+            overlay.Add(actions);
+            return overlay;
+        }
+
+        /// <summary>Result overlay: per-roll success / failure + luck change + return button.</summary>
+        VisualElement BuildFuseResultOverlay(ArtifactRow mainRow, ArtifactFuseResult result)
+        {
+            var overlay = new VisualElement { name = "artifact-detail" };
+            overlay.AddToClassList("artifact-detail");
+
+            bool anySuccess = result.successCount > 0;
+            var head = new Label(anySuccess ? "融合完成" : "融合结束");
+            head.AddToClassList("artifact-detail-title");
+            overlay.Add(head);
+
+            var scroll = new ScrollView();
+            scroll.AddToClassList("artifact-fuse-list");
+            VisualElement body = scroll.contentContainer;
+
+            body.Add(SectionLabel($"主法宝：{mainRow.name}（{QualityName(mainRow.qualityTier)}）"));
+
+            if (result.plan != null && result.plan.rolls.Count > 0)
+            {
+                body.Add(SectionLabel("—— 本次判定 ——"));
+                foreach (ArtifactFuseRoll roll in result.plan.rolls)
+                    body.Add(BuildFuseResultLine(roll));
+            }
+            else
+            {
+                var failed = new Label(string.IsNullOrEmpty(result.reason)
+                    ? "没有可附生的词条，素材未被消耗。"
+                    : result.reason + "，素材未被消耗。");
+                failed.AddToClassList("artifact-fuse-warn");
+                body.Add(failed);
             }
 
-            if (plan.blocked.Count > 0)
+            var luck = new Label(anySuccess
+                ? $"幸运值清零（{result.luckAtStart}% → 0%）"
+                : $"全部失败：幸运值 {result.luckAtStart}% → {result.luckAfter}%（下次附生率提升）");
+            luck.AddToClassList("artifact-detail-note");
+            body.Add(luck);
+
+            if (result.ok)
             {
-                sb.AppendLine("—— 不可附生 ——");
-                foreach (ArtifactFuseRoll roll in plan.blocked)
-                {
-                    string reason = roll.kind == ArtifactFuseKind.BlockedSameStat ? "同属性不高于主法宝" : "槽位不足";
-                    sb.AppendLine($"· {StatIds.DisplayName(roll.statId)} {TierName(roll.tier)}（{reason}）");
-                }
+                var consumed = new Label("素材已被消耗。");
+                consumed.AddToClassList("artifact-detail-note");
+                body.Add(consumed);
             }
+
+            overlay.Add(scroll);
+
+            var actions = new VisualElement();
+            actions.AddToClassList("artifact-detail-actions");
+            var back = new Button { text = "返回详情" };
+            back.AddToClassList("skill-action-button");
+            back.clicked += () =>
+            {
+                _fuseResult = null;
+                _detailSignature = null;
+                RefreshDetail();
+            };
+            actions.Add(back);
+            overlay.Add(actions);
+
+            return overlay;
+        }
+
+        /// <summary>Shared judgement block for the confirm overlay (rolls / blocked / swap offers / summary / warnings).</summary>
+        VisualElement BuildFuseJudgement(ArtifactFusePlan plan, ArtifactRow materialRow)
+        {
+            var scroll = new ScrollView();
+            scroll.AddToClassList("artifact-fuse-list");
+            VisualElement body = scroll.contentContainer;
+
+            body.Add(SectionLabel($"素材：{materialRow.name}（{QualityName(materialRow.qualityTier)}）"));
+
+            if (plan.gap > 0)
+            {
+                var gapWarn = new Label($"越级：素材品级高 {plan.gap} 级，附生率已降低。");
+                gapWarn.AddToClassList("artifact-fuse-warn");
+                body.Add(gapWarn);
+            }
+
+            foreach (ArtifactFuseRoll roll in plan.rolls) body.Add(FuseRollLine(roll));
+            foreach (ArtifactFuseRoll blocked in plan.blocked) body.Add(FuseBlockedLine(blocked));
+            foreach (ArtifactFuseRoll swap in plan.swapSources) body.Add(FuseSwapOfferLine(swap));
 
             ArtifactFuseRoll chosenSource = plan.rolls.Find(r => r.kind == ArtifactFuseKind.Swap);
-            ArtifactFuseRoll chosenTarget = !string.IsNullOrEmpty(swapTarget)
-                ? plan.swapTargets.Find(t => t.statId == swapTarget)
+            ArtifactFuseRoll chosenTarget = chosenSource != null && plan.swapTargets != null
+                ? plan.swapTargets.Find(t => t.targetIndex == chosenSource.targetIndex)
                 : null;
             if (chosenSource != null && chosenTarget != null && chosenSource.tier < chosenTarget.tier)
             {
-                sb.AppendLine($"注意：会把「{StatIds.DisplayName(chosenTarget.statId)} {TierName(chosenTarget.tier)}」降为「{StatIds.DisplayName(chosenSource.statId)} {TierName(chosenSource.tier)}」。");
+                var downgradeWarn = new Label(
+                    $"注意：会把「{StatIds.DisplayName(chosenTarget.statId)} {TierName(chosenTarget.tier)}」降为「{StatIds.DisplayName(chosenSource.statId)} {TierName(chosenSource.tier)}」。");
+                downgradeWarn.AddToClassList("artifact-fuse-warn");
+                body.Add(downgradeWarn);
             }
 
-            sb.Append("素材将被消耗，融合不消耗货币。");
-            string message = sb.ToString();
+            var summary = new Label(BuildPlanSummary(plan));
+            summary.AddToClassList("artifact-fuse-sub");
+            body.Add(summary);
 
-            if (DialogRequested == null)
-            {
-                DoFuse(main.uid, material.uid, swapSource, swapTarget);
-                return;
-            }
-
-            DialogRequested("确认融合？", message, "确认融合", () => DoFuse(main.uid, material.uid, swapSource, swapTarget));
+            return scroll;
         }
 
-        void DoFuse(long mainUid, long materialUid, string swapSource, string swapTarget)
+        /// <summary>One result row: green ✓ success / red ✗ failure.</summary>
+        Label BuildFuseResultLine(ArtifactFuseRoll roll)
         {
-            ArtifactFuseResult result = _session.FuseArtifact(mainUid, materialUid, swapSource, swapTarget);
-            if (!result.ok)
+            string mark = roll.success ? "✓" : "✗";
+            string text;
+            switch (roll.kind)
             {
-                if (DialogRequested != null)
-                {
-                    string reason = string.IsNullOrEmpty(result.reason) ? "没有可附生的词条" : result.reason;
-                    DialogRequested("融合失败", reason + "，未发生任何变化。", "确定", null);
-                }
-                return;
+                case ArtifactFuseKind.Upgrade:
+                    text = $"{mark} {StatIds.DisplayName(roll.statId)} 升档为 {TierName(roll.tier)}" + (roll.success ? string.Empty : " 失败，原词条保留");
+                    break;
+                case ArtifactFuseKind.Swap:
+                    text = $"{mark} 换属性：{StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} 替换「{StatIds.DisplayName(roll.targetStatId)}」" + (roll.success ? string.Empty : " 失败，原词条保留");
+                    break;
+                default:
+                    text = $"{mark} {StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} 附生" + (roll.success ? string.Empty : " 失败");
+                    break;
             }
 
-            _fusePicking = false;
-            ResetSwapState();
-            AfterChange();
-
-            if (DialogRequested != null) DialogRequested("融合结果", BuildFuseResultText(result), "确定", null);
+            var line = new Label(text);
+            line.AddToClassList("artifact-fuse-affix");
+            line.AddToClassList(roll.success ? "artifact-fuse-success" : "artifact-fuse-fail");
+            return line;
         }
 
-        string BuildFuseResultText(ArtifactFuseResult result)
+        /// <summary>Explain why a material row is not actionable (kept visible instead of a silent disabled row).</summary>
+        static string BuildFuseBlockedReason(ArtifactFusePlan plan, ArtifactInstanceSave material)
         {
-            var sb = new StringBuilder();
-            foreach (ArtifactFuseRoll roll in result.plan.rolls)
+            int affixCount = material.affixes != null ? material.affixes.Count : 0;
+            if (affixCount == 0) return "素材没有词条，无法融合";
+
+            if (plan.blocked.Count > 0)
             {
-                string mark = roll.success ? "✓" : "✗";
-                switch (roll.kind)
+                bool allSameStat = true;
+                foreach (ArtifactFuseRoll roll in plan.blocked)
                 {
-                    case ArtifactFuseKind.Upgrade:
-                        sb.AppendLine($"{mark} {StatIds.DisplayName(roll.statId)} 升档为 {TierName(roll.tier)}" + (roll.success ? string.Empty : " 失败，原词条保留"));
+                    if (roll.kind != ArtifactFuseKind.BlockedSameStat)
+                    {
+                        allSameStat = false;
                         break;
-                    case ArtifactFuseKind.Swap:
-                        sb.AppendLine($"{mark} 换属性：{StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} 替换「{StatIds.DisplayName(roll.targetStatId)}」" + (roll.success ? string.Empty : " 失败，原词条保留"));
-                        break;
-                    default:
-                        sb.AppendLine($"{mark} {StatIds.DisplayName(roll.statId)} {TierName(roll.tier)} 附生" + (roll.success ? string.Empty : " 失败"));
-                        break;
+                    }
                 }
+
+                if (allSameStat) return "素材词条与主法宝同属性且档位不高于，无法附生";
+                return "主法宝没有空槽，也没有可替换的不同属性词条";
             }
 
-            sb.AppendLine();
-            if (result.successCount > 0)
-                sb.Append($"幸运值清零（{result.luckAtStart}% → 0%）");
-            else
-                sb.Append($"全部失败：幸运值 {result.luckAtStart}% → {result.luckAfter}%（下次附生率提升）");
-
-            sb.Append("\n素材已被消耗。");
-            return sb.ToString();
+            return "没有可附生的词条";
         }
 
         void ConfirmDecompose(ArtifactInstanceSave inst, ArtifactRow row)
@@ -1011,15 +1167,18 @@ namespace Game.UI
             }
         }
 
-        static bool IsCritStat(string statId)
+        static bool IsCritChanceStat(string statId)
+            => statId == StatIds.CultivationCritChance || statId == StatIds.SpiritStoneCritChance;
+
+        static bool IsCritMultiplierStat(string statId)
             => statId == StatIds.CultivationCritMultiplier || statId == StatIds.SpiritStoneCritMultiplier;
 
         static string MainStatText(ArtifactRow row)
             => StatIds.DisplayName(row.mainStatId);
 
         static string MainStatValueText(ArtifactRow row)
-            => IsCritStat(row.mainStatId)
-                ? "+" + row.mainCrit.ToString("0.##")
+            => IsCritChanceStat(row.mainStatId)
+                ? "+" + row.mainCritChance.ToString("0.#") + "%"
                 : "+" + row.mainPercent.ToString("0.#") + "%";
 
         Label BuildAffixLine(string statId, int tier)
@@ -1029,9 +1188,11 @@ namespace Game.UI
             string value = "?";
             if (tierRow != null)
             {
-                value = IsCritStat(statId)
-                    ? "+" + tierRow.critBonus.ToString("0.##")
-                    : "+" + tierRow.percentBonus.ToString("0.#") + "%";
+                value = IsCritMultiplierStat(statId)
+                    ? "+" + tierRow.critChancePercent.ToString("0.##")
+                    : IsCritChanceStat(statId)
+                        ? "+" + tierRow.critChancePercent.ToString("0.#") + "%"
+                        : "+" + tierRow.percentBonus.ToString("0.#") + "%";
             }
 
             var line = new Label($"· {StatIds.DisplayName(statId)}  {value}    {tierName}");

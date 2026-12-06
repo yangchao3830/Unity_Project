@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"tier_1","tier":1,"decomposeStone":100},
     {"id":"tier_2","tier":2,"decomposeStone":800},

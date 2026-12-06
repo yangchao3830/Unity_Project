@@ -46,6 +46,11 @@ namespace Game.Core
         /// <summary>挖矿暴击的额外倍率（最终倍率 = 2 + 该值）。</summary>
         public double SpiritStoneCritMultiplier => _stats[StatIds.SpiritStoneCritMultiplier].Value.ToDouble() - 1.0;
 
+        /// <summary>挖矿暴击触发概率（法宝·灵石暴击，封顶 75%；每次点击独立判定）。</summary>
+        public double SpiritStoneCritChance => Math.Min(
+            SkillLoadoutSystem.MaxCritChance,
+            _stats[StatIds.SpiritStoneCritChance].Value.ToDouble() - 1.0);
+
         /// <summary>
         /// 全量重算：清空所有修饰器，按当前境界、所有升级等级、以及天赋等级重新注册。
         /// 升级/飞升后直接调它（几十个修饰器，重算开销远小于维护增量更新的复杂度）。
@@ -86,6 +91,7 @@ namespace Game.Core
             _stats.GetOrCreate(StatIds.CultivationCritChance).BaseValue = BigNumber.One;
             _stats.GetOrCreate(StatIds.SpiritStonePerTap).BaseValue = BigNumber.One;
             _stats.GetOrCreate(StatIds.SpiritStoneCritMultiplier).BaseValue = BigNumber.One;
+            _stats.GetOrCreate(StatIds.SpiritStoneCritChance).BaseValue = BigNumber.One;
 
             if (upgrades == null)
             {
@@ -130,7 +136,7 @@ namespace Game.Core
                     if (!configs.Artifacts.TryGet(inst.id, out ArtifactRow row)) continue;
 
                     string src = "artifact:" + inst.uid;
-                    InjectArtifactStat(row.mainStatId, row.mainPercent, row.mainCrit, src + ":main", true);
+                    InjectArtifactStat(row.mainStatId, row.mainPercent, row.mainCritChance, src + ":main", true);
 
                     if (inst.affixes == null) continue;
                     foreach (ArtifactAffixSave affix in inst.affixes)
@@ -138,7 +144,7 @@ namespace Game.Core
                         if (affix == null || string.IsNullOrEmpty(affix.statId)) continue;
                         AffixTierRow tierRow = FindAffixTier(configs.ArtifactAffixTiers, affix.tier);
                         if (tierRow == null) continue;
-                        InjectArtifactStat(affix.statId, tierRow.percentBonus, tierRow.critBonus,
+                        InjectArtifactStat(affix.statId, tierRow.percentBonus, tierRow.critChancePercent,
                             src + ":affix:" + affix.statId, false);
                     }
                 }
@@ -210,16 +216,21 @@ namespace Game.Core
         }
 
         /// <summary>法宝单条属性注入：按 statId 语义选修饰器区（设计 §3）。
-        /// 产出/点击类容器（base 1）走加成区百分比；暴击倍率类容器走净加成（Add）；
+        /// 产出/点击类容器（base 1）走加成区百分比；点击暴击概率类容器走净加成（百分点 / 100）；
         /// 战力主属性走乘法区（不被百分比区稀释），战力词条走战力加成区。</summary>
-        void InjectArtifactStat(string statId, double percentPoints, double critBonus, string source, bool isMain)
+        void InjectArtifactStat(string statId, double percentPoints, double critChancePoints, string source, bool isMain)
         {
             var stat = _stats.GetOrCreate(statId);
             switch (statId)
             {
+                case StatIds.CultivationCritChance:
+                case StatIds.SpiritStoneCritChance:
+                    stat.AddModifier(StatModifier.Add(critChancePoints / 100.0, source));
+                    break;
+                // 旧档词条兜底：加载时已把倍率词条迁移成概率词条，这里只防未迁移路径
                 case StatIds.CultivationCritMultiplier:
                 case StatIds.SpiritStoneCritMultiplier:
-                    stat.AddModifier(StatModifier.Add(critBonus, source));
+                    stat.AddModifier(StatModifier.Add(critChancePoints, source));
                     break;
                 case StatIds.CombatPower:
                     if (isMain) stat.AddModifier(StatModifier.Multiply(1.0 + percentPoints / 100.0, source));

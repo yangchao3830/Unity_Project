@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"skill_tuna_auto","name":"吐纳术","category":3,"skillType":1,"quality":1,"setId":"tuna","maxLevel":5,"baseCost":12,"costGrowth":1.15,"effectStatId":"CultivationPerSec","effectValuePerLevel":2,"effectKind":1,"unlockRealm":"realm_01"},
     {"id":"skill_tuna_tap","name":"导引术","category":3,"skillType":2,"quality":1,"setId":"tuna","maxLevel":5,"baseCost":12,"costGrowth":1.15,"effectStatId":"CultivationPerTap","effectValuePerLevel":1.2,"effectKind":1,"unlockRealm":"realm_01"},

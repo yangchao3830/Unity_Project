@@ -24,7 +24,7 @@ namespace Game.Tools.ConfigPipeline
         const string OutputFolder = "Assets/_Project/Data/Json";
 
         /// <summary>表结构版本号。字段变更时 +1，配合存档迁移使用。</summary>
-        const int TableVersion = 1;
+        const int TableVersion = 2;
 
         [MenuItem("Tools/配置/导出全部表", priority = 0)]
         public static void ExportAll()

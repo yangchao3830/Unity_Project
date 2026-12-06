@@ -93,7 +93,7 @@ namespace Game.UI
         {
             if (!IsVisible) return;
 
-            BigNumber peak = _session.PeakCultivation;
+            BigNumber totalGained = _session.TotalCultivationGained;
             BigNumber requirement = _session.AscensionRequirement;
             BigNumber talentPoints = _session.Currencies.Get(CurrencyIds.TalentPoints);
             int ascensions = _session.Save.meta.ascensionCount;
@@ -102,7 +102,7 @@ namespace Game.UI
             {
                 // 底部抽屉纵向空间紧：5 项信息并成 3 行（每行两组），给下方天赋/图鉴列表多留高度
                 _summary.text =
-                    $"当前境界：{_session.Realms.DisplayName}　　本轮最高修为：{NumberFormatter.Format(peak, 1)}\n" +
+                    $"当前境界：{_session.Realms.DisplayName}　　累计获得修为：{NumberFormatter.Format(totalGained, 1)}\n" +
                     $"飞升门槛：{NumberFormatter.Format(requirement, 1)}　　累计飞升：{ascensions} 次\n" +
                     $"天赋点：{NumberFormatter.Format(talentPoints, 1)}　　修炼图鉴：{_session.AscensionCodex.OwnedCount}/{_session.AscensionCodex.TotalCount}";
             }

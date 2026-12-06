@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"codex_qinglian","name":"青莲道种","cost":5,"effectStatId":"CultivationPerSec","effectKind":2,"effectValue":0.1},
     {"id":"codex_fentian","name":"焚天宝箓","cost":10,"effectStatId":"CultivationPerTap","effectKind":2,"effectValue":0.25},

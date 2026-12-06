@@ -31,6 +31,23 @@ namespace Game.Framework.Tests
         }
 
         [Test]
+        public void EnsureArtifactSlots_MigratesLegacyCritMultiplierAffixes_ToChance()
+        {
+            var save = new GameSaveData();
+            var inst = new ArtifactInstanceSave { uid = 1, id = "artifact_1_power" };
+            inst.affixes.Add(new ArtifactAffixSave { statId = StatIds.CultivationCritMultiplier, tier = 2 });
+            inst.affixes.Add(new ArtifactAffixSave { statId = StatIds.SpiritStoneCritMultiplier, tier = 3 });
+            save.meta.artifactInstances.Add(inst);
+
+            save.EnsureArtifactSlots();
+
+            Assert.That(inst.affixes[0].statId, Is.EqualTo(StatIds.CultivationCritChance), "旧修为倍率词条迁到概率");
+            Assert.That(inst.affixes[0].tier, Is.EqualTo(2), "档位沿用");
+            Assert.That(inst.affixes[1].statId, Is.EqualTo(StatIds.SpiritStoneCritChance), "旧灵石倍率词条迁到概率");
+            Assert.That(inst.affixes[1].tier, Is.EqualTo(3), "档位沿用");
+        }
+
+        [Test]
         public void ArtifactInstances_JsonRoundTrip()
         {
             var save = new GameSaveData();

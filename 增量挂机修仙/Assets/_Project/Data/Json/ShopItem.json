@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"shop_juqi","name":"聚气丹","itemId":"pill_juqi","cost":320,"amount":1,"priceRatio":4},
     {"id":"shop_jizhu","name":"气血丹","itemId":"pill_jizhu","cost":1200,"amount":1,"priceRatio":4},

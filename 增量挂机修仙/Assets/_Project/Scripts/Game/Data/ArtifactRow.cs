@@ -26,8 +26,9 @@ namespace Game.Data
         /// 产出/点击类走加成区 +p%；战力类走乘法区 ×(1+p%)。T4 属性注入。</summary>
         public double mainPercent;
 
-        /// <summary>主属性暴击倍率类净加成（按品级填：凡 0.2 / 上 0.4 / 珍 0.7 / 仙 1.2，设计 §3 占位）。T4 属性注入。</summary>
-        public double mainCrit;
+        /// <summary>主属性点击暴击概率（百分点，按品级填：凡 5 / 上 10 / 珍 15 / 仙 20）。
+        /// 仅 mainStatId 为 CultivationCritChance / SpiritStoneCritChance 时取用。T4 属性注入。</summary>
+        public double mainCritChance;
 
         /// <summary>获取方式：2=秘境掉落收集（当前 28 件全部为此）。</summary>
         public int acquireType;

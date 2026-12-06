@@ -1,58 +1,62 @@
 id,name,desc,category,metric,target,rewardId,rewardCount,unlockRealm,rewardTimeSeconds
-quest_daily_tap,每日打坐,打坐 200 次，稳固道心,1,tap,200,spirit_stone,200,,300
-quest_daily_crit,心随意动,触发 60 次暴击,1,crit,60,spirit_stone,100,,300
-quest_daily_pill,每日炼丹,炼制丹药 2 次,1,pill,2,spirit_stone,150,,600
-quest_daily_pill_use,按时服药,服用丹药 3 次,1,pill_use,3,spirit_stone,100,,300
-quest_daily_shop,采买日用,在丹药坊或坊市购买 3 次,1,shop,3,spirit_stone,100,,300
-quest_daily_encounter,尘缘奇遇,完成 2 次奇遇,1,encounter,2,spirit_stone,100,,300
-quest_daily_secret,秘境历练,通关任意秘境 1 次,1,secret,1,spirit_stone,300,,300
-quest_daily_tower,初探镇妖塔,镇妖塔通关 1 层,1,tower,1,spirit_stone,250,realm_02,300
-quest_daily_fuse,法宝熔炼,完成 1 次法宝融合,1,fuse,1,spirit_stone,150,,600
-quest_week_tap,周而复始,一周累计打坐 3000 次,3,tap,3000,spirit_stone,0,,7200
-quest_week_pill,丹炉周火,一周炼制 30 枚丹药,3,pill,30,spirit_stone,0,,7200
-quest_week_secret,秘境周游,一周通关秘境 15 次,3,secret,15,spirit_stone,0,,7200
-quest_week_tower,塔阶周进,一周内镇妖塔通关 15 层,3,tower,15,spirit_stone,0,,7200
-quest_week_breakthrough,周渡天劫,一周突破成功 3 次,3,breakthrough,3,spirit_stone,0,,7200
-quest_week_fuse,周炉不熄,一周完成 10 次法宝融合,3,fuse,10,talent_points,3,,0
-quest_ach_realm3,结丹大道,修为突破至结丹期,2,realm,3,spirit_stone,2000,,0
-quest_ach_realm4,元婴问道,修为突破至元婴期,2,realm,4,spirit_stone,4000,,0
-quest_ach_realm5,化神通玄,修为突破至化神期,2,realm,5,spirit_stone,8000,,0
-quest_ach_realm6,炼虚合道,修为突破至炼虚期,2,realm,6,spirit_stone,15000,,0
-quest_ach_realm7,合体大能,修为突破至合体期,2,realm,7,spirit_stone,30000,,0
-quest_ach_realm8,大乘圆满,修为突破至大乘期,2,realm,8,talent_points,20,,0
-quest_ach_tap2000,勤修不辍,累计打坐 2000 次,2,tap,2000,spirit_stone,5000,,0
-quest_ach_tap10000,万法归一,累计打坐 10000 次,2,tap,10000,spirit_stone,20000,,0
-quest_ach_tap50000,手摘星辰,累计打坐 50000 次,2,tap,50000,spirit_stone,0,,7200
-quest_ach_crit1000,灵光乍现,累计触发 1000 次暴击,2,crit,1000,spirit_stone,3000,,0
-quest_ach_crit10000,天人交感,累计触发 10000 次暴击,2,crit,10000,spirit_stone,0,,3600
-quest_ach_breakthrough5,五劫圆满,累计突破成功 5 次,2,breakthrough,5,spirit_stone,12000,,0
-quest_ach_breakthrough25,历劫不磨,累计突破成功 25 次,2,breakthrough,25,spirit_stone,0,,7200
-quest_ach_secret10,秘境常客,累计秘境通关 10 次,2,secret,10,spirit_stone,6000,,0
-quest_ach_secret25,秘境大师,累计秘境通关 25 次,2,secret,25,artifact_3_power,1,,0
-quest_ach_secret100,秘境行者,累计秘境通关 100 次,2,secret,100,spirit_stone,0,,7200
-quest_ach_tower10,塔中十层,镇妖塔通关 10 层,2,tower,10,spirit_stone,8000,,0
-quest_ach_tower30,高塔问鼎,镇妖塔通关 30 层,2,tower,30,spirit_stone,25000,,0
+quest_ach_realm2,筑基初成,修为突破至筑基期,2,realm,2,spirit_stone,100,,0
+quest_ach_realm3,结丹大道,修为突破至结丹期,2,realm,3,spirit_stone,200,,0
+quest_ach_realm4,元婴问道,修为突破至元婴期,2,realm,4,spirit_stone,400,,0
+quest_ach_realm5,化神通玄,修为突破至化神期,2,realm,5,spirit_stone,800,,0
+quest_ach_realm6,炼虚合道,修为突破至炼虚期,2,realm,6,spirit_stone,1600,,0
+quest_ach_realm7,合体大能,修为突破至合体期,2,realm,7,spirit_stone,3200,,0
+quest_ach_realm8,大乘圆满,修为突破至大乘期,2,realm,8,spirit_stone,6400,,0
+quest_ach_tap200,初窥门径,累计打坐 200 次,2,tap,200,spirit_stone,150,,0
+quest_ach_tap2000,勤修不辍,累计打坐 2000 次,2,tap,2000,spirit_stone,500,,0
+quest_ach_tap10000,万法归一,累计打坐 10000 次,2,tap,10000,spirit_stone,1500,,0
+quest_ach_tap50000,手摘星辰,累计打坐 50000 次,2,tap,50000,spirit_stone,5000,,0
+quest_ach_crit50,灵光初现,累计触发 50 次暴击,2,crit,50,spirit_stone,200,,0
+quest_ach_crit1000,灵光乍现,累计触发 1000 次暴击,2,crit,1000,spirit_stone,800,,0
+quest_ach_crit10000,天人交感,累计触发 10000 次暴击,2,crit,10000,spirit_stone,3000,,0
+quest_ach_pill2,开炉试手,累计炼制 2 枚丹药,2,pill,2,spirit_stone,150,,0
+quest_ach_pill50,初窥丹道,累计炼制 50 枚丹药,2,pill,50,spirit_stone,500,,0
+quest_ach_pill200,丹道小成,累计炼制 200 枚丹药,2,pill,200,spirit_stone,1500,,0
+quest_ach_pill1000,丹成九转,累计炼制 1000 枚丹药,2,pill,1000,spirit_stone,5000,,0
+quest_ach_use3,服气养生,累计服用 3 枚丹药,2,pill_use,3,spirit_stone,200,,0
+quest_ach_use100,药石不断,累计服用 100 枚丹药,2,pill_use,100,spirit_stone,800,,0
+quest_ach_use1000,万丹入体,累计服用 1000 枚丹药,2,pill_use,1000,spirit_stone,3000,,0
+quest_ach_shop3,初入坊市,累计购买 3 次,2,shop,3,spirit_stone,200,,0
+quest_ach_shop50,挥金如土,累计购买 50 次,2,shop,50,spirit_stone,800,,0
+quest_ach_shop250,富甲一方,累计购买 250 次,2,shop,250,spirit_stone,3000,,0
+quest_ach_enc2,初遇机缘,累计完成 2 次奇遇,2,encounter,2,spirit_stone,200,,0
+quest_ach_enc10,缘起,累计完成 10 次奇遇,2,encounter,10,spirit_stone,800,,0
+quest_ach_enc100,机缘深厚,累计完成 100 次奇遇,2,encounter,100,spirit_stone,3000,,0
+quest_ach_secret1,初探秘境,累计通关秘境 1 次,2,secret,1,spirit_stone,150,,0
+quest_ach_secret10,秘境常客,累计通关秘境 10 次,2,secret,10,spirit_stone,500,,0
+quest_ach_secret25,秘境大师,累计通关秘境 25 次,2,secret,25,artifact_3_power,1,,0
+quest_ach_secret100,秘境行者,累计通关秘境 100 次,2,secret,100,spirit_stone,5000,,0
+quest_ach_tower1,初闯塔门,镇妖塔通关 1 层,2,tower,1,spirit_stone,150,,0
+quest_ach_tower10,塔中十层,镇妖塔通关 10 层,2,tower,10,spirit_stone,500,,0
+quest_ach_tower30,高塔问鼎,镇妖塔通关 30 层,2,tower,30,spirit_stone,1500,,0
 quest_ach_tower60,塔顶风光,镇妖塔通关 60 层,2,tower,60,artifact_4_cult_auto,1,,0
-quest_ach_pill50,初窥丹道,累计炼制 50 枚丹药,2,pill,50,spirit_stone,5000,,0
-quest_ach_pill200,丹道小成,累计炼制 200 枚丹药,2,pill,200,spirit_stone,20000,,0
-quest_ach_pill1000,丹成九转,累计炼制 1000 枚丹药,2,pill,1000,spirit_stone,0,,7200
-quest_ach_use100,药石不断,累计服用 100 枚丹药,2,pill_use,100,spirit_stone,3000,,0
-quest_ach_use1000,万丹入体,累计服用 1000 枚丹药,2,pill_use,1000,spirit_stone,0,,3600
-quest_ach_enc10,缘起,累计完成 10 次奇遇,2,encounter,10,spirit_stone,3000,,0
-quest_ach_enc100,机缘深厚,累计完成 100 次奇遇,2,encounter,100,spirit_stone,0,,3600
-quest_ach_shop50,挥金如土,累计购买 50 次,2,shop,50,spirit_stone,5000,,0
-quest_ach_shop250,富甲一方,累计购买 250 次,2,shop,250,spirit_stone,0,,3600
-quest_ach_fuse10,熔炼初成,累计完成 10 次法宝融合,2,fuse,10,spirit_stone,5000,,0
-quest_ach_fuse50,熔炉不熄,累计完成 50 次法宝融合,2,fuse,50,spirit_stone,20000,,0
+quest_ach_fuse1,初次熔炼,累计完成 1 次法宝融合,2,fuse,1,spirit_stone,150,,0
+quest_ach_fuse10,熔炼初成,累计完成 10 次法宝融合,2,fuse,10,spirit_stone,500,,0
+quest_ach_fuse50,熔炉不熄,累计完成 50 次法宝融合,2,fuse,50,spirit_stone,1500,,0
 quest_ach_fuse200,万宝归一,累计完成 200 次法宝融合,2,fuse,200,artifact_4_power,1,,0
-quest_ach_decompose25,断舍离,累计分解 25 件法宝,2,decompose,25,spirit_stone,10000,,0
-quest_ach_own5,初具规模,同时拥有 5 件法宝,2,artifact_own,5,spirit_stone,5000,,0
-quest_ach_own20,洞天宝库,同时拥有 20 件法宝,2,artifact_own,20,spirit_stone,0,,7200
-quest_ach_upgrade25,研经习法,功法与洞府累计升级 25 次,2,upgrade,25,spirit_stone,5000,,0
-quest_ach_upgrade100,博览群经,功法与洞府累计升级 100 次,2,upgrade,100,spirit_stone,0,,3600
-quest_ach_cave3,灵脉深拓,洞府扩建至 3 阶,2,cave,3,spirit_stone,10000,,0
-quest_ach_cave5,洞天福地,洞府扩建至 5 阶,2,cave,5,spirit_stone,0,,3600
-quest_ach_talent50,点石成金,累计完成 50 次天赋加点,2,talent,50,spirit_stone,0,,3600
-quest_ach_ascend1,初入轮回,完成首次飞升,2,ascend,1,talent_points,10,,0
-quest_ach_ascend3,三生三世,累计飞升 3 次,2,ascend,3,talent_points,30,,0
-quest_ach_ascend10,十世轮回,累计飞升 10 次,2,ascend,10,talent_points,100,,0
+quest_ach_decompose5,初试分解,累计分解 5 件法宝,2,decompose,5,spirit_stone,150,,0
+quest_ach_decompose25,断舍离,累计分解 25 件法宝,2,decompose,25,spirit_stone,600,,0
+quest_ach_decompose100,化宝为石,累计分解 100 件法宝,2,decompose,100,spirit_stone,2500,,0
+quest_ach_own1,初得法宝,同时拥有 1 件法宝,2,artifact_own,1,spirit_stone,150,,0
+quest_ach_own5,初具规模,同时拥有 5 件法宝,2,artifact_own,5,spirit_stone,600,,0
+quest_ach_own20,洞天宝库,同时拥有 20 件法宝,2,artifact_own,20,spirit_stone,2500,,0
+quest_ach_upgrade5,初研功法,功法与洞府累计升级 5 次,2,upgrade,5,spirit_stone,150,,0
+quest_ach_upgrade25,研经习法,功法与洞府累计升级 25 次,2,upgrade,25,spirit_stone,600,,0
+quest_ach_upgrade100,博览群经,功法与洞府累计升级 100 次,2,upgrade,100,spirit_stone,2500,,0
+quest_ach_cave1,开辟洞府,洞府扩建至 1 阶,2,cave,1,spirit_stone,300,,0
+quest_ach_cave3,灵脉深拓,洞府扩建至 3 阶,2,cave,3,spirit_stone,1000,,0
+quest_ach_cave5,洞天福地,洞府扩建至 5 阶,2,cave,5,spirit_stone,3000,,0
+quest_ach_cave8,大洞天,洞府扩建至 8 阶,2,cave,8,spirit_stone,8000,,0
+quest_ach_talent10,初点天赋,累计完成 10 次天赋加点,2,talent,10,spirit_stone,200,,0
+quest_ach_talent50,点石成金,累计完成 50 次天赋加点,2,talent,50,spirit_stone,800,,0
+quest_ach_talent150,天赋圆满,累计完成 150 次天赋加点,2,talent,150,spirit_stone,3000,,0
+quest_ach_breakthrough5,五劫圆满,累计突破成功 5 次,2,breakthrough,5,spirit_stone,200,,0
+quest_ach_breakthrough10,十劫历练,累计突破成功 10 次,2,breakthrough,10,spirit_stone,800,,0
+quest_ach_breakthrough25,历劫不磨,累计突破成功 25 次,2,breakthrough,25,spirit_stone,3000,,0
+quest_ach_ascend1,初入轮回,完成首次飞升,2,ascend,1,talent_points,5,,0
+quest_ach_ascend3,三生三世,累计飞升 3 次,2,ascend,3,talent_points,15,,0
+quest_ach_ascend10,十世轮回,累计飞升 10 次,2,ascend,10,talent_points,40,,0

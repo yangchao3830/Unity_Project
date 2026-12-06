@@ -2860,6 +2860,9 @@
 .artifact-fuse-affix { font-size: 17px; margin: 1px 0; white-space: normal; }
 .artifact-fuse-blocked { color: rgb(140, 134, 120); }
 .artifact-fuse-warn { font-size: 17px; color: rgb(255, 138, 110); margin-top: 6px; white-space: normal; }
+/* 融合结果：成功绿 / 失败红（结果浮层逐条 ✓ / ✗） */
+.artifact-fuse-success { color: rgb(126, 217, 87); }
+.artifact-fuse-fail { color: rgb(255, 120, 104); }
 
 /* 槽满换属性：来源 / 目标配对 */
 .artifact-swap-title { font-size: 18px; color: rgb(224, 216, 196); margin: 10px 0 4px 0; }

@@ -13,21 +13,32 @@ using UnityEngine;
 namespace Game.Framework.Tests
 {
     /// <summary>
-    /// 任务系统：计数、进度截断、领取、跨天重置、峰值指标、境界门槛。
+    /// 成就任务系统：计数、进度截断、领取、峰值指标、境界门槛。
     /// 全部用真实配置表（Quest.csv → JSON），保证"表里配了就能跑"。
     /// </summary>
     public class QuestSystemTests
     {
-        const string DailyTapQuest = "quest_daily_tap";
+        const string EntryTapQuest = "quest_ach_tap200";
         const string AchTapQuest = "quest_ach_tap2000";
         const string AchTowerQuest = "quest_ach_tower10";
-        const string DailyTowerQuest = "quest_daily_tower";
+
+        /// <summary>境界门槛等场景用合成行，不依赖配置表里是否有解锁条件。</summary>
+        static QuestRow SyntheticQuest(string metric, int target, string unlockRealm = null)
+            => new QuestRow
+            {
+                id = "test_quest_" + metric,
+                category = QuestCategories.Achievement,
+                metric = metric,
+                target = target,
+                rewardId = CurrencyIds.SpiritStone,
+                rewardCount = 100,
+                unlockRealm = unlockRealm
+            };
 
         sealed class Fixture
         {
             public QuestSystem Quests;
             public CurrencySystem Currencies;
-            public RunData Run;
             public MetaData Meta;
             public RealmSystem Realms;
             public GameConfigs Configs;
@@ -45,23 +56,22 @@ namespace Game.Framework.Tests
             return new Fixture
             {
                 Configs = configs,
-                Quests = new QuestSystem(configs, save.run, save.meta, currencies, realms),
+                Quests = new QuestSystem(configs, save.meta, currencies, realms),
                 Currencies = currencies,
-                Run = save.run,
                 Meta = save.meta,
                 Realms = realms
             };
         }
 
         [Test]
-        public void Advance_IncrementsDailyAndAchievementScopes()
+        public void Advance_IncrementsAchievementCounter()
         {
             Fixture f = Create();
 
             f.Quests.Advance(QuestMetrics.Tap);
 
-            Assert.That(f.Quests.GetProgress(f.Row(DailyTapQuest)), Is.EqualTo(1), "日常作用域要同步累加");
-            Assert.That(f.Quests.GetProgress(f.Row(AchTapQuest)), Is.EqualTo(1), "成就作用域要同步累加");
+            Assert.That(f.Quests.GetProgress(f.Row(EntryTapQuest)), Is.EqualTo(1), "成就计数要累加");
+            Assert.That(f.Quests.GetProgress(f.Row(AchTapQuest)), Is.EqualTo(1), "同指标的多条成就共享计数");
         }
 
         [Test]
@@ -82,7 +92,7 @@ namespace Game.Framework.Tests
             f.Quests.Advance(QuestMetrics.Tap, 0);
             f.Quests.Advance(QuestMetrics.Tap, -5);
 
-            Assert.That(f.Quests.GetProgress(f.Row(DailyTapQuest)), Is.Zero);
+            Assert.That(f.Quests.GetProgress(f.Row(EntryTapQuest)), Is.Zero);
         }
 
         [Test]
@@ -92,8 +102,8 @@ namespace Game.Framework.Tests
 
             f.Quests.Advance(QuestMetrics.Tap, 500);
 
-            QuestRow daily = f.Row(DailyTapQuest);
-            Assert.That(f.Quests.GetProgress(daily), Is.EqualTo(daily.target), "显示进度不能超过目标值");
+            QuestRow row = f.Row(EntryTapQuest);
+            Assert.That(f.Quests.GetProgress(row), Is.EqualTo(row.target), "显示进度不能超过目标值");
         }
 
         [Test]
@@ -102,10 +112,10 @@ namespace Game.Framework.Tests
             Fixture f = Create();
 
             f.Quests.Advance(QuestMetrics.Tap, 199);
-            Assert.That(f.Quests.IsComplete(f.Row(DailyTapQuest)), Is.False);
+            Assert.That(f.Quests.IsComplete(f.Row(EntryTapQuest)), Is.False);
 
             f.Quests.Advance(QuestMetrics.Tap, 1);
-            Assert.That(f.Quests.IsComplete(f.Row(DailyTapQuest)), Is.True);
+            Assert.That(f.Quests.IsComplete(f.Row(EntryTapQuest)), Is.True);
         }
 
         [Test]
@@ -113,25 +123,25 @@ namespace Game.Framework.Tests
         {
             Fixture f = Create();
 
-            Assert.That(f.Quests.Claim(DailyTapQuest), Is.False);
+            Assert.That(f.Quests.Claim(EntryTapQuest), Is.False);
             Assert.That(f.Currencies.Get(CurrencyIds.SpiritStone).IsZero, Is.True);
-            Assert.That(f.Quests.IsClaimed(f.Row(DailyTapQuest)), Is.False);
+            Assert.That(f.Quests.IsClaimed(f.Row(EntryTapQuest)), Is.False);
         }
 
         [Test]
         public void Claim_Complete_GrantsRewardOnce()
         {
             Fixture f = Create();
-            QuestRow row = f.Row(DailyTapQuest);
+            QuestRow row = f.Row(EntryTapQuest);
 
             f.Quests.Advance(QuestMetrics.Tap, row.target);
 
             Assert.That(f.Quests.CanClaim(row), Is.True);
-            Assert.That(f.Quests.Claim(DailyTapQuest), Is.True);
+            Assert.That(f.Quests.Claim(EntryTapQuest), Is.True);
             Assert.That(f.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(row.rewardCount).Within(1e-6));
 
             Assert.That(f.Quests.IsClaimed(row), Is.True);
-            Assert.That(f.Quests.Claim(DailyTapQuest), Is.False, "不能重复领");
+            Assert.That(f.Quests.Claim(EntryTapQuest), Is.False, "不能重复领");
             Assert.That(f.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(row.rewardCount).Within(1e-6),
                 "重复领取不能翻倍");
         }
@@ -141,47 +151,6 @@ namespace Game.Framework.Tests
         {
             Fixture f = Create();
             Assert.That(f.Quests.Claim("quest_does_not_exist"), Is.False);
-        }
-
-        [Test]
-        public void RefreshDaily_NewDate_ResetsDailyProgressAndClaims()
-        {
-            Fixture f = Create();
-            QuestRow daily = f.Row(DailyTapQuest);
-
-            f.Quests.RefreshDaily("2026-11-18");
-            f.Quests.Advance(QuestMetrics.Tap, daily.target);
-            Assert.That(f.Quests.Claim(DailyTapQuest), Is.True);
-
-            f.Quests.RefreshDaily("2026-11-19");
-
-            Assert.That(f.Quests.GetProgress(daily), Is.Zero, "跨天日常进度清零");
-            Assert.That(f.Quests.IsClaimed(daily), Is.False, "跨天领取记录清零");
-            Assert.That(f.Quests.CanClaim(daily), Is.False);
-        }
-
-        [Test]
-        public void RefreshDaily_SameDate_KeepsProgress()
-        {
-            Fixture f = Create();
-
-            f.Quests.RefreshDaily("2026-11-18");
-            f.Quests.Advance(QuestMetrics.Tap, 3);
-            f.Quests.RefreshDaily("2026-11-18");
-
-            Assert.That(f.Quests.GetProgress(f.Row(DailyTapQuest)), Is.EqualTo(3));
-        }
-
-        [Test]
-        public void RefreshDaily_DoesNotResetAchievements()
-        {
-            Fixture f = Create();
-
-            f.Quests.RefreshDaily("2026-11-18");
-            f.Quests.Advance(QuestMetrics.Tap, 5);
-            f.Quests.RefreshDaily("2026-11-19");
-
-            Assert.That(f.Quests.GetProgress(f.Row(AchTapQuest)), Is.EqualTo(5), "成就计数在 meta 上，跨天不受影响");
         }
 
         [Test]
@@ -198,39 +167,21 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void DailyPeakMetric_SyncsFromAchievementCounter_OnNewDay()
-        {
-            Fixture f = Create();
-            QuestRow dailyTower = f.Row(DailyTowerQuest);
-
-            // 昨天通到 3 层
-            f.Quests.RefreshDaily("2026-11-18");
-            f.Quests.Raise(QuestMetrics.Tower, 3);
-
-            // 今天什么都没做
-            f.Quests.RefreshDaily("2026-11-19");
-
-            Assert.That(f.Quests.GetProgress(dailyTower), Is.EqualTo(dailyTower.target),
-                "塔层数是指标状态，跨天应从历史峰值同步，否则今天上线任务凭空变未完成");
-        }
-
-        [Test]
         public void UndiscoveredRealm_GatesClaim()
         {
             Fixture f = Create();
-            QuestRow dailyTower = f.Row(DailyTowerQuest);
+            QuestRow gatedTower = SyntheticQuest(QuestMetrics.Tower, 1, unlockRealm: "realm_02");
 
             f.Quests.Raise(QuestMetrics.Tower, 1);
 
-            Assert.That(f.Quests.IsComplete(dailyTower), Is.True);
-            Assert.That(f.Quests.IsUnlocked(dailyTower), Is.False, "炼气期还没解锁镇妖塔");
-            Assert.That(f.Quests.CanClaim(dailyTower), Is.False);
-            Assert.That(f.Quests.Claim(DailyTowerQuest), Is.False);
+            Assert.That(f.Quests.IsComplete(gatedTower), Is.True);
+            Assert.That(f.Quests.IsUnlocked(gatedTower), Is.False, "炼气期还没解锁镇妖塔");
+            Assert.That(f.Quests.CanClaim(gatedTower), Is.False);
 
             f.Realms.SetRealm("realm_06");
 
-            Assert.That(f.Quests.IsUnlocked(dailyTower), Is.True);
-            Assert.That(f.Quests.CanClaim(dailyTower), Is.True);
+            Assert.That(f.Quests.IsUnlocked(gatedTower), Is.True);
+            Assert.That(f.Quests.CanClaim(gatedTower), Is.True);
         }
 
         [Test]
@@ -240,7 +191,7 @@ namespace Game.Framework.Tests
 
             Assert.That(f.Quests.ClaimableCount, Is.Zero);
 
-            f.Quests.Advance(QuestMetrics.Tap, f.Row(DailyTapQuest).target);
+            f.Quests.Advance(QuestMetrics.Tap, f.Row(EntryTapQuest).target);
 
             Assert.That(f.Quests.ClaimableCount, Is.EqualTo(1));
         }
@@ -250,15 +201,12 @@ namespace Game.Framework.Tests
         {
             Fixture f = Create();
 
-            int dailyExpected = 0;
             int achievementExpected = 0;
             foreach (QuestRow row in f.Configs.Quests.Rows)
             {
-                if (row.category == QuestCategories.Daily) dailyExpected++;
                 if (row.category == QuestCategories.Achievement) achievementExpected++;
             }
 
-            Assert.That(f.Quests.GetRows(QuestCategories.Daily).Count, Is.EqualTo(dailyExpected));
             Assert.That(f.Quests.GetRows(QuestCategories.Achievement).Count, Is.EqualTo(achievementExpected));
             Assert.That(f.Quests.GetRows(99), Is.Empty);
         }
@@ -267,7 +215,7 @@ namespace Game.Framework.Tests
         public void UnknownMetric_NeverCompletes()
         {
             Fixture f = Create();
-            var row = new QuestRow { id = "test", metric = "nope", category = QuestCategories.Daily, target = 5 };
+            var row = new QuestRow { id = "test", metric = "nope", category = QuestCategories.Achievement, target = 5 };
 
             Assert.That(f.Quests.GetProgress(row), Is.Zero);
             Assert.That(f.Quests.IsComplete(row), Is.False);
@@ -293,45 +241,14 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void Weekly_ScopeIsIndependent_AndResetsAcrossWeek()
-        {
-            Fixture f = Create();
-            f.Quests.RefreshWeekly("2026-W49");
-
-            f.Quests.Advance(QuestMetrics.Tap);
-
-            QuestRow weekly = f.Configs.Quests.Get("quest_week_tap");
-            Assert.That(f.Quests.GetProgress(weekly), Is.EqualTo(1), "周常作用域要同步累加");
-            Assert.That(f.Quests.GetProgress(f.Row(DailyTapQuest)), Is.EqualTo(1), "日常作用域不受影响");
-            Assert.That(f.Quests.GetProgress(f.Row(AchTapQuest)), Is.EqualTo(1), "成就作用域不受影响");
-
-            f.Quests.RefreshWeekly("2026-W50");
-            Assert.That(f.Quests.GetProgress(weekly), Is.Zero, "跨周清空周常进度");
-            Assert.That(f.Quests.GetProgress(f.Row(AchTapQuest)), Is.EqualTo(1), "跨周不影响成就");
-        }
-
-        [Test]
-        public void RefreshWeekly_SyncsPeakMetrics()
-        {
-            Fixture f = Create();
-            f.Quests.Raise(QuestMetrics.Tower, 20);
-
-            f.Quests.RefreshWeekly("2026-W49");
-
-            QuestRow weeklyTower = f.Configs.Quests.Get("quest_week_tower");
-            Assert.That(f.Quests.GetProgress(weeklyTower), Is.EqualTo(weeklyTower.target),
-                "峰值型指标跨周从成就计数同步（20 层 ≥ 15 目标）");
-        }
-
-        [Test]
         public void ClaimAll_ClaimsEveryClaimableOnce()
         {
             Fixture f = Create();
-            f.Quests.Advance(QuestMetrics.Tap, f.Row(DailyTapQuest).target);
+            f.Quests.Advance(QuestMetrics.Tap, f.Row(EntryTapQuest).target);
 
-            Assert.That(f.Quests.ClaimAll(QuestCategories.Daily), Is.GreaterThanOrEqualTo(1));
-            Assert.That(f.Quests.Claim(DailyTapQuest), Is.False, "一键领取后不可重复领");
-            Assert.That(f.Quests.ClaimAll(QuestCategories.Daily), Is.Zero);
+            Assert.That(f.Quests.ClaimAll(QuestCategories.Achievement), Is.GreaterThanOrEqualTo(1));
+            Assert.That(f.Quests.Claim(EntryTapQuest), Is.False, "一键领取后不可重复领");
+            Assert.That(f.Quests.ClaimAll(QuestCategories.Achievement), Is.Zero);
         }
     }
 
@@ -490,7 +407,7 @@ namespace Game.Framework.Tests
 
             Assert.That(gain.ToDouble(), Is.EqualTo(1.0).Within(1e-6));
             Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(), Is.EqualTo(1.0).Within(1e-6));
-            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_daily_tap")), Is.EqualTo(1));
+            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_tap200")), Is.EqualTo(1));
         }
 
         [Test]
@@ -512,7 +429,7 @@ namespace Game.Framework.Tests
             session.Inventory.TryAdd("herb_juqi", 2);
 
             Assert.That(session.CraftPill("pill_juqi"), Is.True);
-            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_daily_pill")), Is.EqualTo(1));
+            Assert.That(session.Quests.GetProgress(configs.Quests.Get("quest_ach_pill2")), Is.EqualTo(1));
         }
 
         [Test]
@@ -643,7 +560,6 @@ namespace Game.Framework.Tests
         {
             // 模拟"任务/图鉴上线前"的老存档：这些字段在 JSON 里根本不存在。
             var legacy = new GameSaveData();
-            legacy.run.quests = null;
             legacy.meta.questCounters = null;
             legacy.meta.claimedQuests = null;
             legacy.meta.seenArtifacts = null;
@@ -654,11 +570,9 @@ namespace Game.Framework.Tests
 
             // 实测：JsonUtility 建对象时会跑字段初始化，缺字段的集合是空集合而不是 null。
             // 这条断言把这个行为钉住 —— 以后换序列化方案（比如改成 System.Text.Json）就会红，提醒补迁移。
-            Assert.That(loaded.run.quests, Is.Not.Null);
             Assert.That(loaded.meta.questCounters, Is.Not.Null);
 
             // 防御性归一化仍然要有：字段被外部置空（手写 JSON / 换序列化器）时不能崩
-            loaded.run.quests = null;
             loaded.meta.questCounters = null;
             loaded.meta.claimedQuests = null;
             loaded.meta.seenArtifacts = null;
@@ -667,7 +581,7 @@ namespace Game.Framework.Tests
             GameSession session = null;
             Assert.DoesNotThrow(() => session = GameSession.Create(TestConfigs.Load(), loaded));
             Assert.That(session.Quests.ClaimableCount, Is.Zero);
-            Assert.That(session.Quests.GetRows(QuestCategories.Daily), Is.Not.Empty);
+            Assert.That(session.Quests.GetRows(QuestCategories.Achievement), Is.Not.Empty);
             Assert.That(session.Codex.Total(CodexCategories.Boss), Is.GreaterThan(0));
         }
 

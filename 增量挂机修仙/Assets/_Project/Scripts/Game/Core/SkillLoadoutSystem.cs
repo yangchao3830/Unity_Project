@@ -192,10 +192,11 @@ namespace Game.Core
         /// <summary>
         /// 坊市购买功法：花 baseCost 增加 1 本。
         /// 未拥有时等同首次获得（0 级、自动装备空槽）；已拥有时只加副本数，等级与装备保持不变。
+        /// 坊市购买不校验境界（2026-12-06）：全部功法都可上架，baseCost 即价格门槛；功法阁 TryAcquire 仍按境界解锁。
         /// </summary>
         public bool TryBuyCopy(SkillRow row)
         {
-            if (row == null || !IsRealmUnlocked(row)) return false;
+            if (row == null) return false;
             if (!_currencies.TrySpend(CurrencyIds.SpiritStone, new BigNumber(row.baseCost))) return false;
 
             bool first = !IsOwned(row.id);
@@ -225,6 +226,27 @@ namespace Game.Core
 
             int slot = GetFirstEmptySlot();
             if (slot != 0) SetEquipped(slot, row.id);
+
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// 直接授予一本功法（秘境掉落用，不消耗灵石）：
+        /// 未拥有时等同首次获得（0 级、自动装备首个空槽）；已拥有时只增加副本，等级与装备保持不变。
+        /// </summary>
+        public bool GrantCopy(string skillId)
+        {
+            if (string.IsNullOrEmpty(skillId) || !_configs.Skills.TryGet(skillId, out SkillRow row)) return false;
+
+            bool first = !IsOwned(skillId);
+            AddCopies(skillId, 1);
+            if (first)
+            {
+                _upgrades.SetLevel(skillId, 0);
+                int slot = GetFirstEmptySlot();
+                if (slot != 0) SetEquipped(slot, row.id);
+            }
 
             Changed?.Invoke();
             return true;

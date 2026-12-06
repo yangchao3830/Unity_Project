@@ -1053,12 +1053,15 @@ namespace Game.UI
             return overlay;
         }
 
-        static bool IsCritStat(string statId)
+        static bool IsCritChanceStat(string statId)
+            => statId == StatIds.CultivationCritChance || statId == StatIds.SpiritStoneCritChance;
+
+        static bool IsCritMultiplierStat(string statId)
             => statId == StatIds.CultivationCritMultiplier || statId == StatIds.SpiritStoneCritMultiplier;
 
         static string ArtifactMainValueText(ArtifactRow row)
-            => IsCritStat(row.mainStatId)
-                ? "+" + row.mainCrit.ToString("0.##")
+            => IsCritChanceStat(row.mainStatId)
+                ? "+" + row.mainCritChance.ToString("0.#") + "%"
                 : "+" + row.mainPercent.ToString("0.#") + "%";
 
         /// <summary>Affix line: stat name + rolled value + tier name, matching the artifact panel's wording.</summary>
@@ -1068,9 +1071,11 @@ namespace Game.UI
             string value = "?";
             if (tierRow != null)
             {
-                value = IsCritStat(affix.statId)
-                    ? "+" + tierRow.critBonus.ToString("0.##")
-                    : "+" + tierRow.percentBonus.ToString("0.#") + "%";
+                value = IsCritMultiplierStat(affix.statId)
+                    ? "+" + tierRow.critChancePercent.ToString("0.##")
+                    : IsCritChanceStat(affix.statId)
+                        ? "+" + tierRow.critChancePercent.ToString("0.#") + "%"
+                        : "+" + tierRow.percentBonus.ToString("0.#") + "%";
             }
             string tierName = tierRow != null && !string.IsNullOrEmpty(tierRow.name) ? tierRow.name : "普通";
             return $"{StatIds.DisplayName(affix.statId)}  {value}    {tierName}";

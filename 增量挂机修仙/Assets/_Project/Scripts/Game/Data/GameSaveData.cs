@@ -41,6 +41,21 @@ namespace Game.Data
                 run.equippedArtifactIds.RemoveRange(
                     ArtifactInstanceSave.EquippedSlotCount,
                     run.equippedArtifactIds.Count - ArtifactInstanceSave.EquippedSlotCount);
+
+            // 2026-12-06 词条口径迁移：法宝暴击从「倍率」改为「点击暴击概率」，
+            // 旧档词条的 statId 映射到对应概率属性（档位沿用，数值改查新档位表）。
+            foreach (ArtifactInstanceSave inst in meta.artifactInstances)
+            {
+                if (inst == null || inst.affixes == null) continue;
+                foreach (ArtifactAffixSave affix in inst.affixes)
+                {
+                    if (affix == null) continue;
+                    if (affix.statId == Game.Core.StatIds.CultivationCritMultiplier)
+                        affix.statId = Game.Core.StatIds.CultivationCritChance;
+                    else if (affix.statId == Game.Core.StatIds.SpiritStoneCritMultiplier)
+                        affix.statId = Game.Core.StatIds.SpiritStoneCritChance;
+                }
+            }
         }
 
         /// <summary>功法副本数兜底/迁移：老档只有 skillOwned 时按每本 1 本写入 skillCopies，迁移后清空旧字段。</summary>
@@ -108,8 +123,12 @@ namespace Game.Data
         public string skillSlotTap = string.Empty;
         public string skillSlotCrit = string.Empty;
 
-        /// <summary>本轮达到过的最高修为。飞升结算天赋点用这个，而不是当前修为。</summary>
+        /// <summary>本轮达到过的最高修为（即同时持有的峰值）。仅作记录与老档兜底，飞升不再用它结算。</summary>
         public BigNumberSave peakCultivation;
+
+        /// <summary>本轮累计获得的修为（所有来源的正收益之和，含升层/渡劫消耗掉的部分）。
+        /// 飞升台显示、飞升门槛判定、天赋点结算统一用这个；老档缺字段时按 peakCultivation 兜底。</summary>
+        public BigNumberSave totalCultivationGained;
 
         /// <summary>背包（丹药等）。</summary>
         public List<ItemCount> items = new List<ItemCount>();
@@ -163,9 +182,6 @@ namespace Game.Data
 
         /// <summary>广告加成截止（UTC ticks 绝对时间戳）：激励视频三属性 +30%，重复观看累计；0 表示无加成（老档兼容）。</summary>
         public long adBonusUntilUtcTicks;
-
-        /// <summary>日常任务：跨天重置的计数与领取记录。</summary>
-        public QuestDailyState quests = new QuestDailyState();
 
         /// <summary>奇遇事件链进度：chainId → 已完成的最大 chainStep（飞升清零；老档缺字段按空列表处理）。</summary>
         public List<CounterEntry> encounterChainProgress = new List<CounterEntry>();
@@ -271,20 +287,6 @@ namespace Game.Data
         public double priceRatio = 1;
     }
 
-    /// <summary>日常任务状态（跨天整块重置）。</summary>
-    [Serializable]
-    public class QuestDailyState
-    {
-        /// <summary>计数对应的日期（UTC yyyy-MM-dd），日期变化即清空。</summary>
-        public string date = string.Empty;
-
-        /// <summary>指标 → 当日累计次数。</summary>
-        public List<CounterEntry> counters = new List<CounterEntry>();
-
-        /// <summary>当日已领取的任务 ID。</summary>
-        public List<string> claimed = new List<string>();
-    }
-
     /// <summary>任务计数条目（指标 ID → 次数）。</summary>
     [Serializable]
     public class CounterEntry
@@ -316,15 +318,6 @@ namespace Game.Data
 
         /// <summary>已领取的成就任务 ID。</summary>
         public List<string> claimedQuests = new List<string>();
-
-        /// <summary>周常计数对应的周键（ISO 周，如 2026-W49），周键变化即清空。</summary>
-        public string questWeek = string.Empty;
-
-        /// <summary>指标 → 本周累计次数（周常任务，跨飞升保留）。</summary>
-        public List<CounterEntry> questWeekCounters = new List<CounterEntry>();
-
-        /// <summary>本周已领取的周常任务 ID。</summary>
-        public List<string> questWeekClaimed = new List<string>();
 
         /// <summary>历史最高境界序号（图鉴/成就用，飞升不清空）。</summary>
         public int maxRealmOrder;

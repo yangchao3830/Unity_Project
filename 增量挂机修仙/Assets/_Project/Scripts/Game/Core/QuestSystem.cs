@@ -7,28 +7,25 @@ using Game.Framework.Systems;
 namespace Game.Core
 {
     /// <summary>
-    /// 任务系统：日常 + 周常 + 成就。
+    /// 成就任务系统（2026-12-06 起只保留成就，日常/周常已下线）。
     ///
     /// 设计要点：
     /// 1. **只存计数，不存进度**：存档里是「指标 → 次数」，任务进度 = min(计数, 目标值)。
     ///    策划改目标值不会让老存档出现"进度 180/100"这类脏数据，也不会丢玩家已做的事。
-    /// 2. **三个作用域**：日常计数在 run 上（跨天清空）；周常与成就计数在 meta 上（跨周/跨天不清，飞升保留）。
-    ///    同一个行为（比如打坐）会同时累加到三个作用域，各自服务不同任务。
+    /// 2. **单作用域**：计数与领取记录都在 meta 上，飞升不清空（成就永久累积）。
     /// 3. **层数/境界/飞升次数/法宝件数/洞府档位取峰值**：这类是指标状态而不是行为次数，累加会算错。
     /// </summary>
     public sealed class QuestSystem
     {
         readonly GameConfigs _configs;
-        readonly RunData _run;
         readonly MetaData _meta;
         readonly CurrencySystem _currencies;
         readonly RealmSystem _realms;
 
-        public QuestSystem(GameConfigs configs, RunData run, MetaData meta,
+        public QuestSystem(GameConfigs configs, MetaData meta,
             CurrencySystem currencies, RealmSystem realms)
         {
             _configs = configs ?? throw new ArgumentNullException(nameof(configs));
-            _run = run ?? throw new ArgumentNullException(nameof(run));
             _meta = meta ?? throw new ArgumentNullException(nameof(meta));
             _currencies = currencies ?? throw new ArgumentNullException(nameof(currencies));
             _realms = realms ?? throw new ArgumentNullException(nameof(realms));
@@ -52,27 +49,14 @@ namespace Game.Core
         /// </summary>
         void NormalizeSaveFields()
         {
-            if (_run.quests == null) _run.quests = new QuestDailyState();
-            if (_run.quests.counters == null) _run.quests.counters = new List<CounterEntry>();
-            if (_run.quests.claimed == null) _run.quests.claimed = new List<string>();
-
             if (_meta.questCounters == null) _meta.questCounters = new List<CounterEntry>();
             if (_meta.claimedQuests == null) _meta.claimedQuests = new List<string>();
-            if (_meta.questWeek == null) _meta.questWeek = string.Empty;
-            if (_meta.questWeekCounters == null) _meta.questWeekCounters = new List<CounterEntry>();
-            if (_meta.questWeekClaimed == null) _meta.questWeekClaimed = new List<string>();
         }
-
-        /// <summary>日常计数当前对齐到的日期（UTC yyyy-MM-dd）。</summary>
-        public string DailyDate => _run.quests.date;
-
-        /// <summary>周常计数当前对齐到的周键（ISO 周，如 2026-W49）。</summary>
-        public string WeeklyKey => _meta.questWeek;
 
         // ---------------- 计数 ----------------
 
         /// <summary>
-        /// 行为发生一次。日常、周常与成就三个作用域同时累加。
+        /// 行为发生一次并累加到成就计数。
         /// amount &lt;= 0 时忽略（避免负进度）。
         /// </summary>
         public void Advance(string metric, int amount = 1)
@@ -85,9 +69,7 @@ namespace Game.Core
                 return;
             }
 
-            Bump(_run.quests.counters, metric, amount);
             Bump(_meta.questCounters, metric, amount);
-            Bump(_meta.questWeekCounters, metric, amount);
         }
 
         /// <summary>把指标抬到某个值（取较大者）。层数/境界这类"状态型"指标用这个。</summary>
@@ -95,65 +77,7 @@ namespace Game.Core
         {
             if (string.IsNullOrEmpty(metric) || value <= 0) return;
 
-            RaiseTo(_run.quests.counters, metric, value);
             RaiseTo(_meta.questCounters, metric, value);
-            RaiseTo(_meta.questWeekCounters, metric, value);
-        }
-
-        /// <summary>
-        /// 跨天重置日常：清空日常计数与领取记录。
-        /// 峰值型指标（塔层数等）会从成就计数同步过来，否则"昨天通到 10 层"的玩家今天的塔任务会凭空变未完成。
-        /// </summary>
-        public void RefreshDaily(string todayUtcDate)
-        {
-            if (string.IsNullOrEmpty(todayUtcDate)) return;
-            if (_run.quests.date == todayUtcDate) return;
-
-            _run.quests.date = todayUtcDate;
-            _run.quests.counters.Clear();
-            _run.quests.claimed.Clear();
-
-            SyncPeakMetrics(QuestCategories.Daily, _run.quests.counters);
-        }
-
-        /// <summary>
-        /// 跨周重置周常：清空周计数与领取记录，并把峰值型指标从成就计数同步进来（同日常逻辑）。
-        /// weekKey 为 ISO 周键（如 2026-W49），由调用方按 UTC 计算。
-        /// </summary>
-        public void RefreshWeekly(string weekKey)
-        {
-            if (string.IsNullOrEmpty(weekKey)) return;
-            if (_meta.questWeek == weekKey) return;
-
-            _meta.questWeek = weekKey;
-            _meta.questWeekCounters.Clear();
-            _meta.questWeekClaimed.Clear();
-
-            SyncPeakMetrics(QuestCategories.Weekly, _meta.questWeekCounters);
-        }
-
-        /// <summary>把某分类的峰值型指标从成就计数（永久层）同步到目标计数集合。</summary>
-        void SyncPeakMetrics(int category, List<CounterEntry> target)
-        {
-            foreach (QuestRow row in _configs.Quests.Rows)
-            {
-                if (row == null || row.category != category) continue;
-                if (!QuestMetrics.IsPeak(row.metric)) continue;
-
-                int peak = GetCounter(_meta.questCounters, row.metric);
-                if (peak > 0) RaiseTo(target, row.metric, peak);
-            }
-        }
-
-        /// <summary>
-        /// 飞升重置：只清日常（run 层）。成就与周常计数在 meta 层，跨飞升保留 ——
-        /// UI 对玩家的承诺是「成就永久累积（飞升不清空）」，且清空领取记录会让法宝/天赋点奖励每轮回重复发放。
-        /// </summary>
-        public void ResetForAscension()
-        {
-            _run.quests.date = string.Empty;
-            _run.quests.counters.Clear();
-            _run.quests.claimed.Clear();
         }
 
         // ---------------- 查询 ----------------
@@ -168,8 +92,6 @@ namespace Game.Core
             }
             return rows;
         }
-
-        public bool IsDaily(QuestRow row) => row != null && row.category == QuestCategories.Daily;
 
         /// <summary>任务是否已解锁（境界门槛）。配错的境界 ID 视为已解锁，避免整块界面变灰。</summary>
         public bool IsUnlocked(QuestRow row)
@@ -312,15 +234,9 @@ namespace Game.Core
 
         // ---------------- 内部 ----------------
 
-        List<CounterEntry> CountersOf(QuestRow row)
-            => row.category == QuestCategories.Daily ? _run.quests.counters
-             : row.category == QuestCategories.Weekly ? _meta.questWeekCounters
-             : _meta.questCounters;
+        List<CounterEntry> CountersOf(QuestRow row) => _meta.questCounters;
 
-        List<string> ClaimedOf(QuestRow row)
-            => row.category == QuestCategories.Daily ? _run.quests.claimed
-             : row.category == QuestCategories.Weekly ? _meta.questWeekClaimed
-             : _meta.claimedQuests;
+        List<string> ClaimedOf(QuestRow row) => _meta.claimedQuests;
 
         /// <summary>线性查找。指标种类只有个位数，不值得为它维护字典与序列化的两套结构。</summary>
         static int GetCounter(List<CounterEntry> counters, string metric)

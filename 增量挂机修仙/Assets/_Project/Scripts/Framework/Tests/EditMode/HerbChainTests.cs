@@ -9,7 +9,7 @@ namespace Game.Framework.Tests
 {
     /// <summary>
     /// 草药 × 秘境 × 炼丹闭环链路测试（07 清单任务 10）：
-    /// 秘境必掉草药进背包 → 草药不足炼丹拒绝且零净变化 → 足够则灵石/草药同扣 → 飞升清背包含草药。
+    /// 秘境 40% 概率掉草药进背包 → 草药不足炼丹拒绝且零净变化 → 足够则灵石/草药同扣 → 飞升清背包含草药。
     /// </summary>
     public class HerbChainTests
     {
@@ -25,6 +25,7 @@ namespace Game.Framework.Tests
 
             BossRow boss = configs.Bosses.Get("boss_secret_01");
             Assert.That(boss.herbDropId, Is.Not.Empty, "一阶秘境应配置草药掉落");
+            session.RandomSource = () => 0.0; // 0~40% = 草药
 
             BattleOutcome? outcome = session.ChallengeSecret(boss);
             Assert.That(outcome, Is.Not.Null);

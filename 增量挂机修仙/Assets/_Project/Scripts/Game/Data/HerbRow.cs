@@ -4,7 +4,7 @@ namespace Game.Data
 {
     /// <summary>
     /// 草药配置行。表源：ConfigSource/Export/Herb.csv
-    /// 草药是炼丹材料：秘境 Boss 必掉（Boss.herbDropId/herbDropCount），
+    /// 草药是炼丹材料：秘境胜利后按概率掉落（Boss.herbDropId/herbDropCount），
     /// 炼丹按 Pill.herbId/herbCount 消耗；物品 ID 即草药 ID，与丹药共用同一个背包。
     /// </summary>
     [Serializable]

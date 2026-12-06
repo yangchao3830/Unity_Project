@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rows": [
     {"id":"herb_juqi","name":"聚气草","desc":"青毛山魈看守的灵草"},
     {"id":"herb_xueshen","name":"血参","desc":"铁背狼王巢穴的血参"},

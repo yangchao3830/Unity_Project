@@ -83,6 +83,10 @@ namespace Game.UI
             if (back != null) back.clicked += () => CloseRequested?.Invoke();
 
             BindTabs(root);
+
+            // 只有一个页签时（任务面板只剩成就）整条分段控件隐藏，避免出现单颗悬空按钮
+            var tabsBar = root.Q<VisualElement>("panel-tabs");
+            if (tabsBar != null && _tabTitles.Length <= 1) tabsBar.style.display = DisplayStyle.None;
         }
 
         public event Action CloseRequested;
