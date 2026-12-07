@@ -12,6 +12,13 @@ namespace Game.UI
     {
         public static GameAudio Instance { get; private set; }
 
+        // 设置页的两个开关独立于 AudioSource 存在，音频实例尚未创建时也能先记住状态。
+        static bool _bgmEnabled = true;
+        static bool _sfxEnabled = true;
+
+        public static bool BgmEnabled => _bgmEnabled;
+        public static bool SfxEnabled => _sfxEnabled;
+
         [Header("音频引用")]
         [SerializeField] AudioClip bgmClip;
         [SerializeField] AudioClip clickClip;
@@ -44,11 +51,12 @@ namespace Game.UI
             _bgm.spatialBlend = 0f;
             _bgm.volume = bgmVolume;
             _bgm.clip = bgmClip;
-            if (_bgm.clip != null) _bgm.Play();
 
             _sfx = gameObject.AddComponent<AudioSource>();
             _sfx.playOnAwake = false;
             _sfx.spatialBlend = 0f;
+
+            ApplyAudioSettings();
         }
 
         void OnDestroy()
@@ -56,34 +64,58 @@ namespace Game.UI
             if (Instance == this) Instance = null;
         }
 
+        /// <summary>背景音乐开关：关闭只静音循环 BGM，音效照常播放。</summary>
+        public static void SetBgmEnabled(bool on)
+        {
+            _bgmEnabled = on;
+            Instance?.ApplyAudioSettings();
+        }
+
+        /// <summary>音效开关：关闭只静音一次性音效，背景音乐照常播放。</summary>
+        public static void SetSfxEnabled(bool on)
+        {
+            _sfxEnabled = on;
+            Instance?.ApplyAudioSettings();
+        }
+
+        void ApplyAudioSettings()
+        {
+            if (_bgm != null)
+            {
+                _bgm.mute = !_bgmEnabled;
+                if (_bgmEnabled && !_bgm.isPlaying && _bgm.clip != null) _bgm.Play();
+            }
+            if (_sfx != null) _sfx.mute = !_sfxEnabled;
+        }
+
         public void PlayClick(float volumeScale = 1f)
         {
-            if (clickClip != null) _sfx.PlayOneShot(clickClip, clickVolume * volumeScale);
+            if (_sfxEnabled && clickClip != null) _sfx.PlayOneShot(clickClip, clickVolume * volumeScale);
         }
 
         public void PlayBreakthrough()
         {
-            if (breakthroughClip != null) _sfx.PlayOneShot(breakthroughClip, breakthroughVolume);
+            if (_sfxEnabled && breakthroughClip != null) _sfx.PlayOneShot(breakthroughClip, breakthroughVolume);
         }
 
         public void PlayAttack()
         {
-            if (attackClip != null) _sfx.PlayOneShot(attackClip, attackVolume);
+            if (_sfxEnabled && attackClip != null) _sfx.PlayOneShot(attackClip, attackVolume);
         }
 
         public void PlayMonsterHurt()
         {
-            if (monsterHurtClip != null) _sfx.PlayOneShot(monsterHurtClip, monsterHurtVolume);
+            if (_sfxEnabled && monsterHurtClip != null) _sfx.PlayOneShot(monsterHurtClip, monsterHurtVolume);
         }
 
         public void PlayPlayerHurt()
         {
-            if (playerHurtClip != null) _sfx.PlayOneShot(playerHurtClip, playerHurtVolume);
+            if (_sfxEnabled && playerHurtClip != null) _sfx.PlayOneShot(playerHurtClip, playerHurtVolume);
         }
 
         public void PlayTapGain(float volumeScale = 1f)
         {
-            if (tapGainClip != null) _sfx.PlayOneShot(tapGainClip, tapGainVolume * volumeScale);
+            if (_sfxEnabled && tapGainClip != null) _sfx.PlayOneShot(tapGainClip, tapGainVolume * volumeScale);
         }
 
         /// <summary>静态便捷入口：无实例（如编辑期）时静默跳过。</summary>

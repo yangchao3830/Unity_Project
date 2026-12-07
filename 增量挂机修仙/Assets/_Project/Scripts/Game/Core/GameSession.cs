@@ -56,6 +56,7 @@ namespace Game.Core
             Tower = new TowerSystem(configs, save.run, Currencies, Stats);
             Quests = new QuestSystem(configs, save.meta, Currencies, Realms);
             Quests.ArtifactRewardHandler = id => GrantArtifactInstance(id); // T8：任务奖励发法宝实例（带词条入库存）
+            Quests.AchievedHandler = row => Events.Publish(new QuestAchieved(row)); // 任务达成 → UI 轻提示（横幅）
 
             // 功法/洞府建筑与天赋共用 UpgradeSystem：按升级 ID 所属表区分任务指标（upgrade / talent）。
             Events.Subscribe<UpgradeCompleted>(OnUpgradeCompleted);
@@ -312,6 +313,8 @@ namespace Game.Core
 
             // Market state backfill for old saves + artifact-purchase callback (codex + stat recompute) + quest metrics.
             Save.EnsureMarketState();
+            // 老档只有 soundOn：拆成背景音乐/音效两个独立开关后再进 UI 与音频播放。
+            Save.EnsureAudioSettings();
             Market.ArtifactAcquired += OnMarketArtifactAcquired;
             Market.ItemPurchased += () => Quests.Advance(QuestMetrics.Shop);
 

@@ -80,6 +80,21 @@ namespace Game.Data
             run.skillCopies.RemoveAll(entry => entry == null || string.IsNullOrEmpty(entry.id) || entry.value <= 0);
         }
 
+        /// <summary>音频开关拆分兜底：老档只有 soundOn 时，把它的值同步到背景音乐与音效两个新开关。</summary>
+        public void EnsureAudioSettings()
+        {
+            if (settings == null) settings = new SettingsData();
+            if (settings.audioSplitDone) return;
+
+            // 两个新开关都还是默认 true，说明这份存档没写过新字段；只要有一个被改过就当新档，别覆盖玩家的选择。
+            if (settings.bgmOn && settings.sfxOn)
+            {
+                settings.bgmOn = settings.soundOn;
+                settings.sfxOn = settings.soundOn;
+            }
+            settings.audioSplitDone = true;
+        }
+
         /// <summary>坊市状态兜底：老档缺字段时补默认值（空货架 + 全部冷却就绪）。</summary>
         public void EnsureMarketState()
         {
@@ -141,11 +156,6 @@ namespace Game.Data
 
         /// <summary>上次结算秘境恢复的时间点（UTC ticks）；0 表示老档/新档，首次 Refresh 时补写。</summary>
         public long secretLastRecoverUtcTicks;
-
-        /// <summary>每只秘境怪的独立刷新记录（两表按索引平行：bossId → 下次可挑战的 UTC ticks）。
-        /// 老档为空视为全部已刷新；挑战该怪时写入 now + secretRecoverMinutes。</summary>
-        public List<string> secretBossRefreshIds;
-        public List<long> secretBossRefreshUtcTicks;
 
         /// <summary>旧版跨天日期（保留字段，兼容旧档；新版不再使用）。</summary>
         public string secretAttemptDate = string.Empty;
@@ -363,7 +373,14 @@ namespace Game.Data
     [Serializable]
     public class SettingsData
     {
+        /// <summary>旧版总开关：只用于老档迁移和向下兼容，新档以 bgmOn / sfxOn 为准。</summary>
         public bool soundOn = true;
+        public bool bgmOn = true;
+        public bool sfxOn = true;
+
+        /// <summary>false 表示尚未按 soundOn 迁移过音频开关（老档）。</summary>
+        public bool audioSplitDone;
+
         public bool vibrationOn = true;
 
         /// <summary>新手引导进度（0=打坐 1=洞府 2=突破 3=探索 4=已完成）。</summary>

@@ -83,6 +83,13 @@ namespace Game.UI
         Label _dotAscension;
         float _badgeTimer;
 
+        // Quest-achieved banner: light toast above the bottom bar, one at a time (further achievements rely on the quest red dot).
+        VisualElement _questAchievedLayer;
+        Button _questAchievedBanner;
+        IVisualElementScheduledItem _questBannerHideTask;
+        bool _questBannerVisible;
+        const float QuestBannerVisibleSeconds = 2.6f;
+
         // Tutorial steps (0 = cultivate, 1 = cave, 2 = breakthrough, 3 = explore, 4 = done).
         const int GuideStepTap = 0;
         const int GuideStepUpgrade = 1;
@@ -137,6 +144,7 @@ namespace Game.UI
         ArtifactPanel _artifactPanel;
         readonly List<ActionListPanel> _actionPanels = new List<ActionListPanel>();
         readonly List<TabbedListPanel> _tabbedPanels = new List<TabbedListPanel>();
+        QuestPanel _questPanel;
         DialogPanel _dialog;
         BattleScreenPanel _battle;
         AscensionPanel _ascension;
@@ -181,8 +189,9 @@ namespace Game.UI
             _session = bootstrap.Session;
             UIFonts.Initialize(uiFont);
 
-            // The settings SFX toggle is the global volume; applies right after load (audio assets wired later).
-            UnityEngine.AudioListener.volume = _session.Save.settings.soundOn ? 1f : 0f;
+            // 背景音乐与音效各走一路 AudioSource，按存档中的两个开关分别应用。
+            GameAudio.SetBgmEnabled(_session.Save.settings.bgmOn);
+            GameAudio.SetSfxEnabled(_session.Save.settings.sfxOn);
             _platform = PlatformFactory.Create();
 
             VisualElement root = _document.rootVisualElement;
@@ -208,6 +217,7 @@ namespace Game.UI
             if (_session != null)
             {
                 _session.Events.Subscribe<EncounterOffered>(OnEncounterOffered);
+                _session.Events.Subscribe<QuestAchieved>(OnQuestAchieved);
                 // Panel-stack backstop: every path that toggles a sheet (including DebugCloseAll) keeps the scrim and animation state in sync.
                 _session.Events.Subscribe<PanelStateChanged>(OnPanelStateChanged);
 
@@ -222,6 +232,62 @@ namespace Game.UI
             UpdateBadges();
             ShowOfflineSummaryIfAny();
             InitGuide();
+        }
+
+        // ---------------- Quest achieved banner ----------------
+
+        /// <summary>
+        /// 任务达成：弹一条轻横幅，点击直达任务面板。
+        /// 只提示第一条——横幅占用期间的新达成交给任务入口红点，避免挂机批量达成时刷屏。
+        /// </summary>
+        void OnQuestAchieved(QuestAchieved evt)
+        {
+            if (_questAchievedLayer == null || _questAchievedBanner == null) return;
+            if (evt.Row == null || string.IsNullOrEmpty(evt.Row.name)) return;
+            if (_questBannerVisible) return;
+
+            _questBannerVisible = true;
+            _questAchievedBanner.text = "成就达成：" + evt.Row.name + "  ›";
+            _questAchievedLayer.style.display = DisplayStyle.Flex;
+
+            // 先透明再下一帧点亮：同一帧内改两次 opacity 不会播过渡动画。
+            _questAchievedBanner.style.opacity = 0f;
+            _questAchievedBanner.schedule.Execute(() =>
+            {
+                if (_questBannerVisible) _questAchievedBanner.style.opacity = 1f;
+            }).StartingIn(16);
+
+            StopQuestBannerHideTask();
+            _questBannerHideTask = _questAchievedBanner.schedule
+                .Execute(HideQuestAchievedBanner)
+                .StartingIn((long)(QuestBannerVisibleSeconds * 1000f));
+        }
+
+        void OnQuestAchievedBannerClicked()
+        {
+            StopQuestBannerHideTask();
+            HideQuestAchievedBanner();
+            Open("quest");
+        }
+
+        void HideQuestAchievedBanner()
+        {
+            if (_questAchievedLayer == null || _questAchievedBanner == null) return;
+
+            _questBannerVisible = false;
+            _questAchievedBanner.style.opacity = 0f;
+            // 等淡出结束再收起整层；期间若来了新达成（_questBannerVisible 重新为 true），这里不隐藏。
+            _questAchievedBanner.schedule.Execute(() =>
+            {
+                if (!_questBannerVisible) _questAchievedLayer.style.display = DisplayStyle.None;
+            }).StartingIn(200);
+        }
+
+        void StopQuestBannerHideTask()
+        {
+            if (_questBannerHideTask == null) return;
+            _questBannerHideTask.Pause();
+            _questBannerHideTask = null;
         }
 
         // ---------------- Offline reward popup ----------------
@@ -547,6 +613,10 @@ namespace Game.UI
             _overlay = root.Q<VisualElement>("overlay-container");
             _bottomBar = root.Q<VisualElement>("bottom-bar");
 
+            _questAchievedLayer = root.Q<VisualElement>("quest-achieved-layer");
+            _questAchievedBanner = root.Q<Button>("quest-achieved-banner");
+            if (_questAchievedBanner != null) _questAchievedBanner.clicked += OnQuestAchievedBannerClicked;
+
             // Top badge target for settlement particles.
             _badgeCultivation = root.Q<VisualElement>("badge-cultivation");
             _badgeStone = root.Q<VisualElement>("badge-stone");
@@ -688,10 +758,27 @@ namespace Game.UI
 
         // ---------------- Tabbed panels (quest / codex) ----------------
 
+        /// <summary>
+        /// 任务面板：成就按指标类型分组，点组行弹出该类型的子集列表。
+        /// 组与子集都由 QuestPanel 自己维护，不再走通用页签面板（任务只剩成就一个分类）。
+        /// </summary>
         void CreateQuestPanel()
-            => CreateTabbedPanel("quest", "任务",
-                new[] { "成就" }, BuildQuestRows, BuildQuestStatus, BuildQuestSummary,
-                BuildQuestBulkAction);
+        {
+            if (tabbedPanelTemplate == null || actionRowTemplate == null || _overlay == null) return;
+
+            VisualElement element = tabbedPanelTemplate.Instantiate();
+            element.AddToClassList("panel-bg-quest");
+            StretchFullScreen(element);
+            _overlay.Add(element);
+
+            _questPanel = new QuestPanel("quest", "任务", _session, element, actionRowTemplate);
+            _questPanel.CloseRequested += () => ClosePanelRequested("quest");
+            _questPanel.RefreshRequested += RefreshAll;
+            _questPanel.DialogRequested += (title, message, buttonText, onButton) =>
+                ShowDialog(title, message, string.IsNullOrEmpty(buttonText) ? "确定" : buttonText, onButton);
+
+            _ui.Register(_questPanel);
+        }
 
         void CreateCodexPanel()
             => CreateTabbedPanel("codex", "图鉴",
@@ -717,96 +804,6 @@ namespace Game.UI
 
             _ui.Register(panel);
             _tabbedPanels.Add(panel);
-        }
-
-        static int QuestCategoryOf(int tab) => QuestCategories.Achievement;
-
-        List<ActionListPanel.RowModel> BuildQuestRows(int tab)
-        {
-            var rows = new List<ActionListPanel.RowModel>();
-            int category = QuestCategoryOf(tab);
-
-            foreach (QuestRow quest in _session.Quests.GetRows(category))
-            {
-                QuestRow target = quest;
-                bool unlocked = _session.Quests.IsUnlocked(target);
-                bool claimed = _session.Quests.IsClaimed(target);
-                bool canClaim = _session.Quests.CanClaim(target);
-                int progress = _session.Quests.GetProgress(target);
-
-                string desc = unlocked
-                    ? target.desc
-                    : "达到「" + RealmName(target.unlockRealm) + "」后解锁";
-
-                rows.Add(new ActionListPanel.RowModel
-                {
-                    Name = unlocked ? target.name : "？？？",
-                    Extra = unlocked ? $"{progress}/{target.target}" : "未解锁",
-                    Desc = desc + " · 奖励 " + _session.Quests.DescribeReward(target),
-                    Cost = !unlocked ? "达到境界后解锁" : (claimed ? "已领取" : (canClaim ? "奖励可领取" : "进行中")),
-                    // Locked quests collapse with their button, avoiding a gray button that does nothing.
-                    PrimaryText = unlocked ? (claimed ? "已领" : "领取") : null,
-                    PrimaryEnabled = canClaim,
-                    OnPrimary = () => { if (_session.Quests.Claim(target.id)) RefreshAll(); }
-                });
-            }
-
-            if (rows.Count == 0)
-            {
-                rows.Add(new ActionListPanel.RowModel
-                {
-                    Name = "暂无成就",
-                    Desc = "在 ConfigSource/Export/Quest.csv 里配置成就条目"
-                });
-            }
-
-            return rows;
-        }
-
-        /// <summary>底部常驻「全部领取」：无奖励可领时置灰，入口始终可见。</summary>
-        TabbedListPanel.BulkAction BuildQuestBulkAction(int tab)
-        {
-            int category = QuestCategoryOf(tab);
-            int claimable = 0;
-            foreach (QuestRow quest in _session.Quests.GetRows(category))
-            {
-                if (_session.Quests.CanClaim(quest)) claimable++;
-            }
-
-            return new TabbedListPanel.BulkAction
-            {
-                Text = claimable > 0 ? $"全部领取 ({claimable})" : "全部领取",
-                Enabled = claimable > 0,
-                OnClick = () => ClaimAllInTab(tab)
-            };
-        }
-
-        void ClaimAllInTab(int tab)
-        {
-            int claimed = _session.Quests.ClaimAll(QuestCategoryOf(tab));
-            RefreshAll();
-            if (claimed > 0)
-                ShowDialog("任务奖励", $"已领取 {claimed} 项任务奖励。", "确定", null);
-        }
-
-        string BuildQuestStatus(int tab)
-        {
-            int category = QuestCategoryOf(tab);
-            int claimable = 0;
-            foreach (QuestRow quest in _session.Quests.GetRows(category))
-            {
-                if (_session.Quests.CanClaim(quest)) claimable++;
-            }
-            return claimable > 0 ? "可领 " + claimable : string.Empty;
-        }
-
-        string BuildQuestSummary(int tab)
-        {
-            int category = QuestCategoryOf(tab);
-            int total = _session.Quests.GetRows(category).Count;
-            int claimed = _session.Quests.ClaimedCount(category);
-
-            return $"成就永久累积（飞升不清空） · 已领 {claimed}/{total}";
         }
 
         static int CodexCategoryOf(int tab)
@@ -1056,12 +1053,8 @@ namespace Game.UI
                 bool win = estimate <= target.timeLimitSeconds;
                 BigNumber reward = _session.Secrets.GetReward(target);
 
-                // Each monster refreshes independently: disable the challenge button while cooling down and show its own countdown in the description.
-                bool bossReady = _session.Secrets.IsBossReady(target);
-                string refreshLine = bossReady
-                    ? string.Empty
-                    : $" · 刷新中 {System.TimeSpan.FromSeconds(_session.Secrets.SecondsToBossRefresh(target)).ToString(@"mm\:ss")}";
-                bool canChallenge = left > 0 && bossReady;
+                // 只按共享次数：有次数就能挑战任意已解锁的怪
+                bool canChallenge = _session.Secrets.CanChallenge(target);
 
                 string dropLine = BuildSecretDropLine(target);
 
@@ -1069,7 +1062,7 @@ namespace Game.UI
                 {
                     Name = target.name,
                     Extra = $"剩余 {left}/{limit}",
-                    Desc = $"血量 {NumberFormatter.Format(target.hpBase, 0)} · 预估 {(double.IsInfinity(estimate) ? "∞" : estimate.ToString("F1"))}s / 限时 {target.timeLimitSeconds}s · 奖励 ◆{NumberFormatter.Format(reward, 0)}{dropLine}{refreshLine}",
+                    Desc = $"血量 {NumberFormatter.Format(target.hpBase, 0)} · 预估 {(double.IsInfinity(estimate) ? "∞" : estimate.ToString("F1"))}s / 限时 {target.timeLimitSeconds}s · 奖励 ◆{NumberFormatter.Format(reward, 0)}{dropLine}",
                     Cost = win ? "胜算：充足" : "胜算：不足",
                     RowClass = SecretRowClass(target.id),
                     PrimaryText = "挑战",
@@ -1473,13 +1466,24 @@ namespace Game.UI
 
             rows.Add(new ActionListPanel.RowModel
             {
-                Name = "音效",
-                Extra = settings.soundOn ? "开" : "关",
-                Desc = "关闭后全局静音（音效资源在 G10 打磨阶段接入，开关已经生效）",
-                Cost = "当前：" + (settings.soundOn ? "开" : "关"),
-                PrimaryText = settings.soundOn ? "静音" : "开启",
+                Name = "背景音乐",
+                Extra = settings.bgmOn ? "开" : "关",
+                Desc = "关闭后洞府与战斗的循环背景音乐静音，不影响音效",
+                Cost = "当前：" + (settings.bgmOn ? "开" : "关"),
+                PrimaryText = settings.bgmOn ? "关闭" : "开启",
                 PrimaryEnabled = true,
-                OnPrimary = () => { ToggleSound(); RefreshAll(); }
+                OnPrimary = () => { ToggleBgm(); RefreshAll(); }
+            });
+
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = "音效",
+                Extra = settings.sfxOn ? "开" : "关",
+                Desc = "关闭后点击、突破、战斗等一次性音效静音，不影响背景音乐",
+                Cost = "当前：" + (settings.sfxOn ? "开" : "关"),
+                PrimaryText = settings.sfxOn ? "关闭" : "开启",
+                PrimaryEnabled = true,
+                OnPrimary = () => { ToggleSfx(); RefreshAll(); }
             });
 
             rows.Add(new ActionListPanel.RowModel
@@ -1521,11 +1525,21 @@ namespace Game.UI
         string BuildSettingsFooter()
             => "平台：" + (_platform != null ? _platform.Name : "未知") + " · 设置修改后立刻落盘";
 
-        void ToggleSound()
+        void ToggleBgm()
         {
             SettingsData settings = _session.Save.settings;
-            settings.soundOn = !settings.soundOn;
-            UnityEngine.AudioListener.volume = settings.soundOn ? 1f : 0f;
+            settings.bgmOn = !settings.bgmOn;
+            settings.soundOn = settings.bgmOn && settings.sfxOn;
+            GameAudio.SetBgmEnabled(settings.bgmOn);
+            PersistSettings();
+        }
+
+        void ToggleSfx()
+        {
+            SettingsData settings = _session.Save.settings;
+            settings.sfxOn = !settings.sfxOn;
+            settings.soundOn = settings.bgmOn && settings.sfxOn;
+            GameAudio.SetSfxEnabled(settings.sfxOn);
             PersistSettings();
         }
 
@@ -1773,6 +1787,7 @@ namespace Game.UI
             {
                 if (_tabbedPanels[i].IsVisible) _tabbedPanels[i].Refresh();
             }
+            if (_questPanel != null && _questPanel.IsVisible) _questPanel.Refresh();
         }
 
         void CreateDialog()
@@ -2234,6 +2249,9 @@ namespace Game.UI
             if (_tapButton != null) _tapButton.clicked -= OnTapClicked;
             if (_breakthroughButton != null) _breakthroughButton.clicked -= OnBreakthroughClicked;
             if (_session != null) _session.Events.Unsubscribe<EncounterOffered>(OnEncounterOffered);
+            if (_session != null) _session.Events.Unsubscribe<QuestAchieved>(OnQuestAchieved);
+            if (_questAchievedBanner != null) _questAchievedBanner.clicked -= OnQuestAchievedBannerClicked;
+            StopQuestBannerHideTask();
             if (_moteVfx != null)
             {
                 _moteVfx.SettleParticleArrived -= OnSettleParticleArrived;
@@ -2680,6 +2698,7 @@ namespace Game.UI
             {
                 if (_tabbedPanels[i].IsVisible) _tabbedPanels[i].Refresh();
             }
+            if (_questPanel != null && _questPanel.IsVisible) _questPanel.Refresh();
 
             // Tutorial: panel toggles change scrim visibility and the target button position, so refresh along with the frame.
             UpdateGuide();

@@ -742,10 +742,11 @@ namespace Game.Framework.Tests
     public class SettingsTests
     {
         [Test]
-        public void NewSave_DefaultsToSoundAndVibrationOn()
+        public void NewSave_DefaultsToBothAudioTogglesAndVibrationOn()
         {
             var save = new GameSaveData();
-            Assert.That(save.settings.soundOn, Is.True);
+            Assert.That(save.settings.bgmOn, Is.True);
+            Assert.That(save.settings.sfxOn, Is.True);
             Assert.That(save.settings.vibrationOn, Is.True);
         }
 
@@ -753,22 +754,75 @@ namespace Game.Framework.Tests
         public void Settings_SurviveJsonRoundTrip()
         {
             var save = new GameSaveData();
-            save.settings.soundOn = false;
+            save.settings.bgmOn = false;
+            save.settings.sfxOn = false;
             save.settings.vibrationOn = false;
 
             string json = JsonUtility.ToJson(save);
             GameSaveData loaded = JsonUtility.FromJson<GameSaveData>(json);
 
             Assert.That(loaded.settings, Is.Not.Null);
-            Assert.That(loaded.settings.soundOn, Is.False);
+            Assert.That(loaded.settings.bgmOn, Is.False);
+            Assert.That(loaded.settings.sfxOn, Is.False);
             Assert.That(loaded.settings.vibrationOn, Is.False);
+        }
+
+        [Test]
+        public void LegacySoundOff_MigratesBothAudioTogglesOnlyOnce()
+        {
+            var legacy = new GameSaveData();
+            legacy.settings.soundOn = false;
+            legacy.settings.audioSplitDone = false;
+
+            GameSaveData loaded = JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(legacy));
+            loaded.EnsureAudioSettings();
+
+            Assert.That(loaded.settings.bgmOn, Is.False);
+            Assert.That(loaded.settings.sfxOn, Is.False);
+            Assert.That(loaded.settings.audioSplitDone, Is.True);
+
+            // 迁移只做一次：之后单独打开背景音乐，重新读档不会被音效开关覆盖
+            loaded.settings.bgmOn = true;
+            GameSaveData reloaded = JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(loaded));
+            reloaded.EnsureAudioSettings();
+
+            Assert.That(reloaded.settings.bgmOn, Is.True);
+            Assert.That(reloaded.settings.sfxOn, Is.False);
+        }
+
+        [Test]
+        public void Session_MigratesAudioTogglesFromLegacySave()
+        {
+            var legacy = new GameSaveData();
+            legacy.settings.soundOn = false;
+
+            var session = GameSession.Create(TestConfigs.Load(),
+                JsonUtility.FromJson<GameSaveData>(JsonUtility.ToJson(legacy)));
+
+            Assert.That(session.Save.settings.bgmOn, Is.False);
+            Assert.That(session.Save.settings.sfxOn, Is.False);
+        }
+
+        [Test]
+        public void Session_KeepsPartiallyChangedAudioToggles()
+        {
+            var save = new GameSaveData();
+            save.settings.bgmOn = true;
+            save.settings.sfxOn = false;
+            save.settings.soundOn = false;
+
+            var session = GameSession.Create(TestConfigs.Load(), save);
+
+            Assert.That(session.Save.settings.bgmOn, Is.True, "已拆分的开关不能被老档迁移覆盖");
+            Assert.That(session.Save.settings.sfxOn, Is.False);
         }
 
         [Test]
         public void Ascend_KeepsSettings()
         {
             var session = GameSession.Create(TestConfigs.Load(), new GameSaveData());
-            session.Save.settings.soundOn = false;
+            session.Save.settings.bgmOn = false;
+            session.Save.settings.sfxOn = false;
             session.Save.settings.vibrationOn = false;
 
             // 飞升要化神圆满：把境界与层数摆好
@@ -780,7 +834,8 @@ namespace Game.Framework.Tests
 
             session.Ascend();
 
-            Assert.That(session.Save.settings.soundOn, Is.False, "设置不随飞升重置");
+            Assert.That(session.Save.settings.bgmOn, Is.False, "设置不随飞升重置");
+            Assert.That(session.Save.settings.sfxOn, Is.False, "设置不随飞升重置");
             Assert.That(session.Save.settings.vibrationOn, Is.False);
         }
 
@@ -788,11 +843,13 @@ namespace Game.Framework.Tests
         public void Session_ExposesSettingsFromSave()
         {
             var save = new GameSaveData();
-            save.settings.soundOn = false;
+            save.settings.bgmOn = false;
+            save.settings.sfxOn = false;
 
             var session = GameSession.Create(TestConfigs.Load(), save);
 
-            Assert.That(session.Save.settings.soundOn, Is.False);
+            Assert.That(session.Save.settings.bgmOn, Is.False);
+            Assert.That(session.Save.settings.sfxOn, Is.False);
         }
 
         [Test]

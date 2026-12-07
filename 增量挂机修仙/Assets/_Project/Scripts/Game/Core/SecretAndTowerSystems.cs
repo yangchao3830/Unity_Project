@@ -10,8 +10,8 @@ using Game.Framework.Systems;
 namespace Game.Core
 {
     /// <summary>
-    /// 秘境：7 阶资源向 Boss，炼气即可挑战；次数按时间恢复（每 1 分钟 1 次，上限 3）。
-    /// 每只怪另有独立刷新冷却：挑战后只冷却该怪，不同怪物刷新时间单独计算。
+    /// 秘境：7 阶资源向 Boss，炼气即可挑战；挑战只受共享次数约束（每 1 分钟恢复 1 次，上限 3）。
+    /// 有次数就能挑战任意已解锁的秘境 Boss，没有每只怪的独立刷新冷却。
     /// 复用 BattleSystem 的纯计算结算，胜负与奖励都在这里落账。
     /// </summary>
     public sealed class SecretRealmSystem
@@ -147,6 +147,9 @@ namespace Game.Core
             return _configs.Realms.TryGet(boss.unlockRealm, out RealmRow realm) ? realm.order : 0;
         }
 
+        /// <summary>能否挑战：已解锁且有剩余次数（秘境只看次数，没有单怪冷却）。</summary>
+        public bool CanChallenge(BossRow boss) => boss != null && IsUnlocked(boss) && AttemptsLeft > 0;
+
         public double EstimateSeconds(BossRow boss)
         {
             BattleOutcome preview = BattleSystem.Resolve(_stats.CombatPower, boss);
@@ -178,9 +181,6 @@ namespace Game.Core
             _run.secretAttemptsUsed++;
             if (_run.secretAttemptsUsed >= MaxAttempts) _run.secretLastRecoverUtcTicks = DateTime.UtcNow.Ticks;
 
-            // 不同怪物刷新时间单独计算：本次挑战只把该怪置入独立冷却，其他怪不受影响
-            SetBossRefresh(boss.id, DateTime.UtcNow.Ticks + RefreshTicksPerBoss);
-
             BattleOutcome outcome = BattleSystem.Resolve(_stats.CombatPower, boss);
 
             LastReward = BigNumber.Zero;
@@ -203,50 +203,11 @@ namespace Game.Core
             if (_run.secretAttemptsUsed <= 0) _run.secretLastRecoverUtcTicks = DateTime.UtcNow.Ticks;
         }
 
-        /// <summary>飞升重置：次数回满、恢复计时归零、每只怪的独立刷新冷却清空。</summary>
+        /// <summary>飞升重置：次数回满、恢复计时归零。</summary>
         public void ResetForAscension(long nowUtcTicks)
         {
             _run.secretAttemptsUsed = 0;
             _run.secretLastRecoverUtcTicks = nowUtcTicks;
-            _run.secretBossRefreshIds?.Clear();
-            _run.secretBossRefreshUtcTicks?.Clear();
-        }
-
-        /// <summary>每只秘境怪的独立刷新时长（秒），与次数恢复共用同一周期配置。</summary>
-        public double BossRefreshSeconds => RecoverMinutes * 60d;
-
-        long RefreshTicksPerBoss => (long)(BossRefreshSeconds * TimeSpan.TicksPerSecond);
-
-        /// <summary>该怪是否已刷新（可挑战）。老档没有冷却记录视为已刷新。</summary>
-        public bool IsBossReady(BossRow boss) => SecondsToBossRefresh(boss) <= 0;
-
-        /// <summary>该怪距离下次独立刷新还有多少秒（0 = 可挑战）。</summary>
-        public double SecondsToBossRefresh(BossRow boss)
-        {
-            if (boss == null) return 0;
-            long ready = FindBossRefreshTicks(boss.id);
-            if (ready <= 0) return 0;
-            double remain = (ready - DateTime.UtcNow.Ticks) / (double)TimeSpan.TicksPerSecond;
-            return remain > 0 ? remain : 0;
-        }
-
-        long FindBossRefreshTicks(string bossId)
-        {
-            var ids = _run.secretBossRefreshIds;
-            var ticks = _run.secretBossRefreshUtcTicks;
-            if (ids == null || ticks == null) return 0;
-            for (int i = 0; i < ids.Count && i < ticks.Count; i++)
-                if (ids[i] == bossId) return ticks[i];
-            return 0;
-        }
-
-        void SetBossRefresh(string bossId, long readyUtcTicks)
-        {
-            var ids = _run.secretBossRefreshIds ??= new List<string>();
-            var ticks = _run.secretBossRefreshUtcTicks ??= new List<long>();
-            int idx = ids.IndexOf(bossId);
-            if (idx >= 0) ticks[idx] = readyUtcTicks;
-            else { ids.Add(bossId); ticks.Add(readyUtcTicks); }
         }
     }
     /// <summary>

@@ -44,6 +44,12 @@ namespace Game.Core
         public Action<string> ArtifactRewardHandler { get; set; }
 
         /// <summary>
+        /// 任务达成回调（GameSession 注入，转发成 QuestAchieved 事件）：进度首次跨过目标值时触发。
+        /// 一次推进只回调第一条，其余达成靠任务入口红点提示。
+        /// </summary>
+        public Action<QuestRow> AchievedHandler { get; set; }
+
+        /// <summary>
         /// 老存档没有任务字段：JsonUtility 反序列化不会执行字段初始化，
         /// 缺字段的集合会留成 null，这里统一补一遍，避免读老档直接空引用。
         /// </summary>
@@ -69,7 +75,9 @@ namespace Game.Core
                 return;
             }
 
+            int before = GetCounter(_meta.questCounters, metric);
             Bump(_meta.questCounters, metric, amount);
+            NotifyAchieved(metric, before, before + amount);
         }
 
         /// <summary>把指标抬到某个值（取较大者）。层数/境界这类"状态型"指标用这个。</summary>
@@ -77,7 +85,9 @@ namespace Game.Core
         {
             if (string.IsNullOrEmpty(metric) || value <= 0) return;
 
+            int before = GetCounter(_meta.questCounters, metric);
             RaiseTo(_meta.questCounters, metric, value);
+            NotifyAchieved(metric, before, GetCounter(_meta.questCounters, metric));
         }
 
         // ---------------- 查询 ----------------
@@ -233,6 +243,27 @@ namespace Game.Core
         }
 
         // ---------------- 内部 ----------------
+
+        /// <summary>
+        /// 计数从 before 涨到 after 后，找出首次跨过目标值的任务并回调一次。
+        /// 只回调第一条：挂机时一次 amount 可能越过多个目标，全部弹提示会刷屏。
+        /// 已领取的任务跳过——老存档或改表导致计数低于目标时，不该重复提示。
+        /// </summary>
+        void NotifyAchieved(string metric, int before, int after)
+        {
+            if (after <= before || AchievedHandler == null) return;
+
+            foreach (QuestRow row in _configs.Quests.Rows)
+            {
+                if (row == null || row.target <= 0) continue;
+                if (!string.Equals(row.metric, metric, StringComparison.Ordinal)) continue;
+                if (before >= row.target || after < row.target) continue;
+                if (IsClaimed(row)) continue;
+
+                AchievedHandler(row);
+                return;
+            }
+        }
 
         List<CounterEntry> CountersOf(QuestRow row) => _meta.questCounters;
 

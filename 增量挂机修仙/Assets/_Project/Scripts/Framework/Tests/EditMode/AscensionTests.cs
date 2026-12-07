@@ -180,10 +180,8 @@ namespace Game.Framework.Tests
             session.Save.run.towerPowerLog = new List<double> { 1d, 2d, 3d };
             session.Save.run.towerChestClaimedFloor = 10;
 
-            // 秘境：已用次数 + 每怪独立刷新冷却
+            // 秘境：已用次数
             session.Save.run.secretAttemptsUsed = 2;
-            session.Save.run.secretBossRefreshIds = new List<string> { "boss_x" };
-            session.Save.run.secretBossRefreshUtcTicks = new List<long> { long.MaxValue };
 
             // 奇遇：抛一条待处理
             session.Encounters.Tick(session.Encounters.Interval + 1);
@@ -199,9 +197,8 @@ namespace Game.Framework.Tests
             Assert.That(session.Quests.Claim("quest_ach_tap2000"), Is.False, "成就奖励不可重复领取");
             Assert.That(session.Save.meta.ascensionCount, Is.EqualTo(1));
 
-            // 秘境：次数回满、每怪独立刷新冷却清空
+            // 秘境：次数回满
             Assert.That(session.Secrets.AttemptsLeft, Is.EqualTo(session.Secrets.MaxAttempts));
-            Assert.That(session.Save.run.secretBossRefreshIds, Is.Empty);
 
             // 镇妖塔：层数/快照/里程碑归零
             Assert.That(session.Tower.ClearedFloor, Is.EqualTo(0), "飞升后镇妖塔层数清零");

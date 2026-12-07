@@ -121,6 +121,11 @@
                     <ui:Label name="dot-ascension" text="" class="red-dot" />
                 </ui:VisualElement>
             </ui:VisualElement>
+            <!-- 成就达成横幅：任务进度首次跨过目标值时淡入提示，点击直达任务面板；
+                 挂机连续达成只显示第一条，其余靠任务入口红点；默认隐藏 -->
+            <ui:VisualElement name="quest-achieved-layer" class="quest-achieved-layer" picking-mode="Ignore">
+                <ui:Button name="quest-achieved-banner" text="" class="quest-achieved-banner" />
+            </ui:VisualElement>
             <ui:VisualElement name="guide-layer" picking-mode="Ignore" class="guide-layer">
                 <ui:VisualElement name="guide-ring" picking-mode="Ignore" class="guide-ring" />
                 <ui:VisualElement name="guide-bubble" class="guide-bubble">

@@ -107,5 +107,34 @@ namespace Game.Data
         public static bool IsPeak(string metric)
             => metric == Tower || metric == Realm || metric == Ascend
                || metric == ArtifactOwn || metric == Cave;
+
+        /// <summary>
+        /// 指标在界面上的分组名（任务面板按类型聚合时用作组标题）。
+        /// 未知指标返回指标本身：表里新增指标时只是标题不好看，不会让整组任务从界面消失。
+        /// </summary>
+        public static string DisplayName(string metric)
+        {
+            switch (metric)
+            {
+                case Tap: return "打坐";
+                case Breakthrough: return "渡劫";
+                case Secret: return "秘境";
+                case Tower: return "镇妖塔";
+                case Pill: return "炼丹";
+                case Shop: return "坊市";
+                case Ascend: return "飞升";
+                case Realm: return "境界";
+                case Encounter: return "奇遇";
+                case PillUse: return "服丹";
+                case Crit: return "暴击";
+                case Fuse: return "法宝融合";
+                case Decompose: return "法宝分解";
+                case ArtifactOwn: return "法宝收藏";
+                case Upgrade: return "功法洞府";
+                case Talent: return "天赋";
+                case Cave: return "洞府扩建";
+                default: return string.IsNullOrEmpty(metric) ? "未分类" : metric;
+            }
+        }
     }
 }

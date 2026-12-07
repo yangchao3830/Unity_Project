@@ -572,8 +572,17 @@
     -unity-slice-bottom: 30;
 }
 
+/* 二级面板禁用态统一语言：纯色冷灰块 + 1px 冷灰描边 + 灰字，
+   替换默认主题的灰胶囊与「去底图填平灰块」的旧做法 */
 .primary-button:disabled {
-    opacity: 0.25;
+    background-image: none;
+    background-color: rgb(50, 55, 68);
+    color: rgb(128, 133, 146);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
+    border-radius: 10px;
+    opacity: 1;
 }
 
 /* ---------- ⑤⑦ 侧栏 ---------- */
@@ -1112,7 +1121,14 @@
 }
 
 .panel-primary.secondary:disabled {
-    opacity: 0.35;
+    background-image: none;
+    background-color: rgb(50, 55, 68);
+    color: rgb(128, 133, 146);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
+    border-radius: 10px;
+    opacity: 1;
 }
 
 /* 升级面板分组标题（自动产出 / 点击产出 / 暴击产出） */
@@ -1125,7 +1141,14 @@
 }
 
 .panel-primary:disabled {
-    opacity: 0.35;
+    background-image: none;
+    background-color: rgb(50, 55, 68);
+    color: rgb(128, 133, 146);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
+    border-radius: 10px;
+    opacity: 1;
 }
 
 /* ---------- 列表卡片（竖屏单列） ---------- */
@@ -1220,8 +1243,13 @@
 
 .upgrade-button:disabled {
     background-image: none;
-    background-color: rgb(60, 64, 78);
-    color: rgb(120, 126, 140);
+    background-color: rgb(50, 55, 68);
+    color: rgb(128, 133, 146);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
+    border-radius: 10px;
+    opacity: 1;
 }
 
 /* 双按钮行（丹药/商店/秘境/镇妖塔共用） */
@@ -1253,8 +1281,13 @@
 
 .upgrade-button.small.secondary:disabled {
     background-image: none;
-    color: rgb(110, 116, 130);
-    border-color: rgb(52, 58, 74);
+    background-color: rgb(50, 55, 68);
+    color: rgb(128, 133, 146);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
+    border-radius: 10px;
+    opacity: 1;
 }
 
 /* ---------- 页签面板（任务 / 图鉴） ---------- */
@@ -1286,6 +1319,18 @@
     color: rgb(48, 38, 22);
     text-shadow: 0 0 0 rgba(0, 0, 0, 0);
     background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png?fileID=2800000&guid=683ad8acd3cb6554684b3f58cf76b80e&type=3");
+}
+
+/* 页签禁用（未解锁）：不必保留金框，统一冷灰块，避免禁用语义被选中态压过 */
+.segment-button:disabled {
+    background-image: none;
+    background-color: rgb(50, 55, 68);
+    color: rgb(128, 133, 146);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
+    border-radius: 10px;
+    opacity: 1;
 }
 
 .panel-summary {
@@ -2051,13 +2096,15 @@
     border-color: rgb(140, 116, 74);
 }
 
-/* 满级 / 灵石不足：退成冷灰石板，替换默认主题的亮灰胶囊 */
+/* 满级 / 灵石不足：与其余二级面板按钮统一退成冷灰块 + 描边 */
 .skill-slot-upgrade:disabled {
-    color: rgb(126, 124, 118);
-    background-color: rgba(30, 34, 44, 0.8);
+    color: rgb(128, 133, 146);
+    background-color: rgb(50, 55, 68);
     background-image: none;
-    border-color: rgba(96, 100, 110, 0.7);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
     text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    opacity: 1;
 }
 
 /* 槽位图标可点（弹详情）：与背包格同款悬停/按下反馈。
@@ -2274,6 +2321,18 @@
 
 .skill-action-button:hover { opacity: 0.92; }
 .skill-action-button:active { opacity: 0.8; }
+
+/* 详情窗操作按钮禁用（槽位已满 / 材料不足 / 上阵中分解）：冷灰块 + 描边 */
+.skill-action-button:disabled {
+    background-image: none;
+    background-color: rgb(50, 55, 68);
+    color: rgb(128, 133, 146);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
+    border-radius: 10px;
+    opacity: 1;
+}
 /* 30 个功法图标（class = skill-icon-{SkillRow.id}，文件名与 id 一致，2026-12-05 重建） */
 .skill-icon-skill_tuna_auto { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_tuna_auto.png?fileID=2800000&guid=f7eafbe4918ee8b4c925fbbfa3c84186&type=3"); }
 .skill-icon-skill_tuna_tap { background-image: url("project://database/Assets/_Project/Art/UI/Skills/icon_skill_tuna_tap.png?fileID=2800000&guid=6e78894163f47c145b1bd27eca32dbf6&type=3"); }
@@ -2421,6 +2480,19 @@
     border-color: rgb(226, 186, 110);
     border-width: 1px;
     border-radius: 12px;
+}
+
+/* 坊市按钮禁用（灵石不足 / 已售出 / 背包满）：与二级面板统一成冷灰块 + 描边 */
+.market-buy-button:disabled,
+.market-convert-button:disabled,
+.market-inv-sell:disabled,
+.market-gacha-button:disabled,
+.market-refresh-button:disabled {
+    color: rgb(128, 133, 146);
+    background-color: rgb(50, 55, 68);
+    border-color: rgb(82, 89, 106);
+    border-width: 1px;
+    opacity: 1;
 }
 
 .market-pity-label {
@@ -2915,6 +2987,19 @@
 .artifact-action-button.primary { border-color: rgb(255, 200, 70); color: rgb(255, 224, 150); }
 .artifact-action-button.compact { min-width: 88px; padding: 0 12px; }
 
+/* 法宝按钮禁用（融合无材料 / 上阵中不可分解 / 无候选）：冷灰块 + 描边，金框不参与禁用态 */
+.artifact-action-button:disabled,
+.artifact-action-button.primary:disabled,
+.artifact-detail .skill-action-button.primary:disabled {
+    color: rgb(128, 133, 146);
+    background-image: none;
+    background-color: rgb(50, 55, 68);
+    text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
+    opacity: 1;
+}
+
 /* 融合选材列表 */
 .artifact-fuse-list {
     flex-grow: 1;
@@ -2932,6 +3017,17 @@
     border-width: 1px;
     border-radius: 12px;
 }
+
+/* 选材行不可用（无同位材料 / 不可换属性）：整行退成冷灰，文字一并压暗 */
+.artifact-fuse-row:disabled {
+    background-color: rgb(44, 49, 61);
+    border-color: rgb(72, 79, 96);
+    opacity: 1;
+}
+
+.artifact-fuse-row:disabled .artifact-fuse-name { color: rgb(128, 133, 146); }
+.artifact-fuse-row:disabled .artifact-fuse-sub,
+.artifact-fuse-row:disabled .artifact-fuse-affix { color: rgb(104, 109, 121); }
 
 .artifact-fuse-frame { width: 64px; height: 64px; border-radius: 10px; }
 .artifact-fuse-icon { width: 48px; height: 48px; }
@@ -3099,6 +3195,69 @@
     padding-bottom: 190px;
 }
 
+/* ---------- 任务分组子集弹层（2026-12-07） ----------
+   成就按指标聚合成组行，点组行在面板内弹出该组子集：
+   卡片压在列表区上，顶部避开标题匾 + 状态徽章（默认 300，打开后 C# 再按徽章行实际底边校正，
+   因为安全区顶部留白随机型变化），底部让开导航条（200 = 底栏 146 + 间隙）。
+   和 .artifact-detail 一样用绝对定位挂在 .overlay-panel 内，不参与列表布局。 */
+.quest-detail {
+    position: absolute;
+    top: 300px;
+    bottom: 200px;
+    left: 24px;
+    right: 24px;
+    /* 比任务面板底（16,20,32）亮一档：否则深底叠深底，弹层看着像内嵌子页而不是浮起来的卡片 */
+    background-color: rgb(26, 32, 48);
+    border-color: rgb(196, 164, 108);
+    border-width: 2px;
+    border-radius: 20px;
+    padding: 18px 20px;
+}
+
+.quest-detail-head {
+    flex-direction: row;
+    align-items: center;
+    padding-bottom: 10px;
+    /* 头部固定高度：空间不足时只压缩列表滚动区，避免「返回」被挤出卡片 */
+    flex-shrink: 0;
+}
+
+.quest-detail-title {
+    font-size: 30px;
+    -unity-font-style: bold;
+    color: rgb(240, 232, 210);
+}
+
+.quest-detail-summary {
+    flex-grow: 1;
+    margin-left: 14px;
+    font-size: 21px;
+    color: rgb(180, 174, 156);
+}
+
+.quest-detail-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.quest-detail-bulk {
+    margin-top: 10px;
+    min-height: 84px;
+    font-size: 30px;
+    flex-shrink: 0;
+}
+
+/* 组里有可领奖励：金边 + 金字，和普通进行中的组一眼分开 */
+.quest-group-claimable {
+    border-color: rgb(236, 202, 132);
+}
+
+.quest-group-claimable .upgrade-cost {
+    color: rgb(255, 231, 168);
+}
+
 /* ---------- 点击暴击特效层（TapCritVfx，2026-12-07） ----------
    层级：插在 #app-scrim 之后、#screen 之前 → 特效盖住人物与背景，但不遮挡飘字与底部面板。
    圆环的尺寸/边框由 C# 按档案设置，播放期只改 scale 与 opacity；光晕与火花复用柔和光点贴图。 */
@@ -3125,4 +3284,39 @@
     background-image: url("project://database/Assets/_Project/Art/UI/VFX/ui_fx_mote_soft.png?fileID=2800000&guid=61eaaa37962fa974081d3e8d6700cec1&type=3");
     -unity-background-scale-mode: scale-to-fit;
     transform-origin: center;
+}
+
+/* ---------- 成就达成横幅（2026-12-07） ----------
+   任务进度首次跨过目标值时，主界面顶部淡入一条轻提示，不打断打坐；
+   点击横幅直达任务面板。挂机连续达成时只显示第一条，其余靠任务入口红点。
+   位置避开顶部徽章（stats-strip 下方）与中央打坐点击区。 */
+.quest-achieved-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 448px;
+    flex-direction: row;
+    justify-content: center;
+    display: none;
+}
+
+.quest-achieved-banner {
+    padding: 14px 44px;
+    font-size: 28px;
+    color: rgb(255, 231, 168);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    background-color: rgba(10, 14, 24, 0.86);
+    border-radius: 22px;
+    border-width: 2px;
+    border-color: rgb(226, 186, 110);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.18s;
+}
+
+.quest-achieved-banner:hover {
+    background-color: rgba(20, 28, 42, 0.92);
+    border-color: rgb(236, 202, 132);
 }

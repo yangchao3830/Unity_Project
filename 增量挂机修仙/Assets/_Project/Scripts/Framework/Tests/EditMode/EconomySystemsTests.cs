@@ -175,6 +175,26 @@ namespace Game.Framework.Tests
             Assert.That(session.Secrets.AttemptsLeft, Is.EqualTo(session.Secrets.MaxAttempts));
         }
 
+        [Test]
+        public void Secret_CanChallenge_OnlyDependsOnAttempts()
+        {
+            var session = NewSession();
+            session.Secrets.RefreshAttempts(System.DateTime.UtcNow.Ticks);
+
+            var bosses = session.Secrets.GetAvailableBosses();
+            Assert.That(bosses.Count, Is.GreaterThan(0), "炼气期就应有可挑战的秘境（7 阶第一阶）");
+            BossRow boss = bosses[0];
+
+            // 同一只怪连续挑战：没有单怪独立冷却，只要有次数就能继续打
+            for (int i = 0; i < session.Secrets.MaxAttempts; i++)
+            {
+                Assert.That(session.Secrets.CanChallenge(boss), Is.True, $"第 {i + 1} 次挑战前应可挑战");
+                Assert.That(session.ChallengeSecret(boss), Is.Not.Null, $"第 {i + 1} 次应能挑战");
+            }
+
+            Assert.That(session.Secrets.CanChallenge(boss), Is.False, "次数用完后不能再挑战");
+        }
+
         // ---------------- 镇妖塔 ----------------
 
         [Test]

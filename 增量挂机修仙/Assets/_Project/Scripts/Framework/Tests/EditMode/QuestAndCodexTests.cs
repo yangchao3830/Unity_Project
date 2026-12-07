@@ -250,6 +250,58 @@ namespace Game.Framework.Tests
             Assert.That(f.Quests.Claim(EntryTapQuest), Is.False, "一键领取后不可重复领");
             Assert.That(f.Quests.ClaimAll(QuestCategories.Achievement), Is.Zero);
         }
+
+        [Test]
+        public void Advance_CrossingTarget_NotifiesOnce()
+        {
+            Fixture f = Create();
+            var achieved = new List<QuestRow>();
+            f.Quests.AchievedHandler = row => achieved.Add(row);
+
+            f.Quests.Advance(QuestMetrics.Tap, f.Row(EntryTapQuest).target - 1);
+            Assert.That(achieved, Is.Empty, "未到目标不提示");
+
+            f.Quests.Advance(QuestMetrics.Tap, 1);
+            Assert.That(achieved.Count, Is.EqualTo(1));
+            Assert.That(achieved[0].id, Is.EqualTo(EntryTapQuest));
+
+            f.Quests.Advance(QuestMetrics.Tap, 1);
+            Assert.That(achieved.Count, Is.EqualTo(1), "跨过目标后继续累加不能重复提示");
+        }
+
+        [Test]
+        public void Advance_CrossingMultipleTargets_NotifiesFirstOnly()
+        {
+            Fixture f = Create();
+            var achieved = new List<QuestRow>();
+            f.Quests.AchievedHandler = row => achieved.Add(row);
+
+            // 一次推进同时跨过 200 / 2000 两条成就：只提示第一条，其余靠任务入口红点
+            f.Quests.Advance(QuestMetrics.Tap, f.Row(AchTapQuest).target);
+
+            Assert.That(achieved.Count, Is.EqualTo(1));
+            Assert.That(achieved[0].id, Is.EqualTo(EntryTapQuest));
+        }
+
+        [Test]
+        public void Advance_AlreadyClaimedQuest_DoesNotNotify()
+        {
+            Fixture f = Create();
+            var achieved = new List<QuestRow>();
+            f.Quests.AchievedHandler = row => achieved.Add(row);
+
+            f.Quests.Advance(QuestMetrics.Tap, f.Row(EntryTapQuest).target);
+            f.Quests.Claim(EntryTapQuest);
+
+            // 模拟改表 / 老存档导致已领取任务的计数低于目标：再次跨过时不能重复提示
+            CounterEntry tap = f.Meta.questCounters.Find(c => c.id == QuestMetrics.Tap);
+            Assert.That(tap, Is.Not.Null);
+            tap.value = f.Row(EntryTapQuest).target - 1;
+
+            f.Quests.Advance(QuestMetrics.Tap, 1);
+
+            Assert.That(achieved.Count, Is.EqualTo(1), "已领取的任务不再提示");
+        }
     }
 
     /// <summary>图鉴：收录状态、条目装配、分类过滤。</summary>
@@ -587,6 +639,98 @@ namespace Game.Framework.Tests
 
         // ArtifactUpgrade_LightsUpCodexEntry 已删除（T1）：法宝升星路径废弃，
         // 掉落收录图鉴由 NumericalOptimizationTests.Codex_DroppedArtifact_DiscoveredOnPickup 覆盖。
+    }
+
+    /// <summary>
+    /// 任务面板分组（2026-12-07）：同指标合成一组、组内保持表内顺序、
+    /// 可领/已领计数、下一目标跳过已领取 —— 面板只显示这些聚合结果，逻辑必须先在纯逻辑层锁住。
+    /// </summary>
+    public class QuestGroupTests
+    {
+        static (QuestSystem quests, GameConfigs configs) Create()
+        {
+            var configs = TestConfigs.Load();
+            var save = new GameSaveData();
+            var currencies = new CurrencySystem(new EventBus());
+            var realms = new RealmSystem(configs, save.run);
+            return (new QuestSystem(configs, save.meta, currencies, realms), configs);
+        }
+
+        static QuestGroup Find(List<QuestGroup> groups, string metric)
+        {
+            foreach (QuestGroup group in groups)
+            {
+                if (group.Metric == metric) return group;
+            }
+            Assert.Fail("没有找到指标分组：" + metric);
+            return null;
+        }
+
+        [Test]
+        public void Build_GroupsSameMetricIntoOneRow()
+        {
+            var (quests, configs) = Create();
+
+            List<QuestGroup> groups = QuestGroups.Build(quests, QuestCategories.Achievement);
+
+            var seen = new HashSet<string>();
+            int rows = 0;
+            foreach (QuestGroup group in groups)
+            {
+                Assert.That(seen.Add(group.Metric), Is.True, "同一指标只能出现一组：" + group.Metric);
+                rows += group.Total;
+            }
+
+            Assert.That(rows, Is.EqualTo(quests.GetRows(QuestCategories.Achievement).Count), "分组不能吞掉任务");
+            Assert.That(rows, Is.EqualTo(configs.Quests.Rows.Count));
+            Assert.That(Find(groups, QuestMetrics.Tap).Total, Is.EqualTo(4));
+            Assert.That(Find(groups, QuestMetrics.Tap).Label, Is.EqualTo("打坐"));
+        }
+
+        [Test]
+        public void Build_KeepsConfigOrderWithinGroup()
+        {
+            var (quests, _) = Create();
+
+            List<QuestRow> taps = Find(QuestGroups.Build(quests, QuestCategories.Achievement), QuestMetrics.Tap).Rows;
+
+            for (int i = 1; i < taps.Count; i++)
+            {
+                Assert.That(taps[i].target, Is.GreaterThan(taps[i - 1].target), "组内必须保持表内（目标值递增）顺序");
+            }
+        }
+
+        [Test]
+        public void Build_ReportsClaimableAndClaimedCounts()
+        {
+            var (quests, _) = Create();
+
+            QuestGroup fresh = Find(QuestGroups.Build(quests, QuestCategories.Achievement), QuestMetrics.Tap);
+            Assert.That(fresh.ClaimableCount, Is.Zero);
+            Assert.That(fresh.ClaimedCount, Is.Zero);
+            Assert.That(fresh.NextRow.id, Is.EqualTo("quest_ach_tap200"));
+
+            quests.Advance(QuestMetrics.Tap, 200);
+
+            QuestGroup claimable = Find(QuestGroups.Build(quests, QuestCategories.Achievement), QuestMetrics.Tap);
+            Assert.That(claimable.ClaimableCount, Is.EqualTo(1));
+            Assert.That(claimable.NextRow.id, Is.EqualTo("quest_ach_tap200"), "下一目标仍是未领取的那条");
+
+            Assert.That(quests.Claim("quest_ach_tap200"), Is.True);
+
+            QuestGroup claimed = Find(QuestGroups.Build(quests, QuestCategories.Achievement), QuestMetrics.Tap);
+            Assert.That(claimed.ClaimedCount, Is.EqualTo(1));
+            Assert.That(claimed.ClaimableCount, Is.Zero);
+            Assert.That(claimed.NextRow.id, Is.EqualTo("quest_ach_tap2000"), "已领取的不能再当下一目标");
+        }
+
+        [Test]
+        public void DisplayName_UnknownMetricFallsBackToRawId()
+        {
+            Assert.That(QuestMetrics.DisplayName(QuestMetrics.Secret), Is.EqualTo("秘境"));
+            Assert.That(QuestMetrics.DisplayName("brand_new_metric"), Is.EqualTo("brand_new_metric"));
+            Assert.That(QuestMetrics.DisplayName(string.Empty), Is.EqualTo("未分类"));
+        }
     }
 
     /// <summary>测试共用的配置加载（缺表时给出明确的下一步提示）。</summary>
