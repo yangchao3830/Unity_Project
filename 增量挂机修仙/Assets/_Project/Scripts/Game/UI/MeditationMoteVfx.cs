@@ -19,6 +19,11 @@ namespace Game.UI
         [Tooltip("参数档案；空 = 用代码内默认值（交付定档）")]
         [SerializeField] MeditationMoteTuning tuning;
 
+        [Tooltip("启动后延迟多少秒再开始生成粒子（留给首帧初始化，降低启动耗时）")]
+        [SerializeField] float startDelay = 1.5f;
+
+        float _startElapsed;
+
         const float CenterX = 540f;      // 设计坐标 1080 宽的中轴（头顶汇聚中心）
         const int LayerGold = 0;         // 金尘（修为）
         const int LayerStone = 2;        // 灵石尘
@@ -58,6 +63,14 @@ namespace Game.UI
         void Update()
         {
             if (!_initialized && !TryInitialize()) return;
+
+            // 启动耗时优化：首帧先让场景/字体/布局完成，延迟数秒再开始创建粒子元素，
+            // 避免把 UI 元素构建挤进初始化完成耗时。
+            if (_startElapsed < startDelay)
+            {
+                _startElapsed += Time.unscaledDeltaTime;
+                return;
+            }
 
             if (_resolved.enabled)
             {

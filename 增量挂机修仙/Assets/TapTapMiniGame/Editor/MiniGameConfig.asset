@@ -24,11 +24,11 @@ MonoBehaviour:
     bundlePathIdentifier: StreamingAssets;
     bundleExcludeExtensions: json;
     AssetsUrl: 
-    MemorySize: 256
+    MemorySize: 128
     HideAfterCallMain: 1
     preloadFiles: 
     Orientation: 0
-    bgImageSrc: Assets/_Project/Art/Icons/game_icon_1024.png
+    bgImageSrc: Assets/_Project/Art/Icons/game_icon_1024.jpg
     isCoverviewCustomized: 1
     dataFileSubPrefix: 
     maxStorage: 200

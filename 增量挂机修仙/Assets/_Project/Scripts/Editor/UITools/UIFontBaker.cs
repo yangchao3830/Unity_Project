@@ -25,9 +25,9 @@ namespace Game.Tools.UITools
         const string OutputPath = "Assets/_Project/Fonts/Body/思源黑体-Regular SDF Static.asset";
         const string TextSettingsPath = "Assets/_Project/Fonts/Body/UITK Text Settings.asset";
 
-        // 采样与图集参数：40pt 采样 + 2048 图集，兼顾清晰度与包体（≈2MB）
-        // 包体优化时字符集扩到约 1000 字（含 UI 代码文案），1024 图集会溢出到第二张图集，
-        // 因此固定 2048；若字符数继续增长到约 1600，再减小采样或改用多图集评估。
+        // 采样与图集参数：40pt 采样 + 2048² 正方形图集。
+        // 曾试过 2048x1024 半面积图集降低启动上传量，但 TextCore 对非正方形图集的字形布局异常，
+        // 实测部分字不显示，因此固定正方形；要减启动耗时请从资源数量/堆大小入手。
         const int SamplingPointSize = 40;
         const int AtlasPadding = 5;
         const int AtlasWidth = 2048;
