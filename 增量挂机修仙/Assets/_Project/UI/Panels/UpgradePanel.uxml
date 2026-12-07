@@ -21,7 +21,7 @@
         <!-- 长状态文案（秘境次数/奇遇冷却等）的摘要行：不放标题条里，避免挤占居中标题 -->
         <ui:Label name="panel-summary" text="" class="panel-summary" />
 
-        <ui:ScrollView name="panel-list" class="upgrade-list" />
+        <ui:ScrollView name="panel-list" class="upgrade-list" horizontal-scroller-visibility="Hidden" />
 
         <!-- 可选次级操作（洞府「挖矿」等）：默认隐藏，由代码决定是否显示 -->
         <ui:Button name="panel-secondary" text="" class="panel-primary secondary" />

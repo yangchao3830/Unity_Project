@@ -23,7 +23,7 @@
             <ui:Button name="tab-3" text="页签四" class="segment-button" />
         </ui:VisualElement>
 
-        <ui:ScrollView name="panel-list" class="upgrade-list" />
+        <ui:ScrollView name="panel-list" class="upgrade-list" horizontal-scroller-visibility="Hidden" />
 
         <ui:Label name="panel-summary" text="" class="panel-summary" />
 

@@ -71,6 +71,8 @@ namespace Game.UI
 
             _root.style.display = DisplayStyle.None;
             _list = root.Q<ScrollView>("panel-list");
+            // 列表只纵向滚动：关掉模板默认的水平滚动条（面板底部那条多余滑条）
+            if (_list != null) _list.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             // 灵石徽章（图标+数字）在标题匾下方的 meta 行；buildFooter 为空时整枚隐藏
             _footerBadge = root.Q<VisualElement>("panel-stone");
             _footerValue = _footerBadge?.Q<Label>("panel-stone-value");

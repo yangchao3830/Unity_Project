@@ -16,7 +16,7 @@
             <ui:Button name="ascension-tab-codex" text="修炼图鉴" class="segment-button" />
         </ui:VisualElement>
 
-        <ui:ScrollView name="panel-list" class="upgrade-list" />
+        <ui:ScrollView name="panel-list" class="upgrade-list" horizontal-scroller-visibility="Hidden" />
 
         <!-- 奖励 / 未达条件文案与确认按钮并排：抽屉纵向空间紧，不再用通栏大按钮独占一行 -->
         <ui:VisualElement name="ascension-action" class="ascension-action">
