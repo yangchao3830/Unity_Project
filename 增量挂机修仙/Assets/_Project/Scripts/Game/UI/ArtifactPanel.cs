@@ -61,6 +61,25 @@ namespace Game.UI
         VisualElement _fixedZone;
         VisualElement _detailOverlay;
 
+        /// <summary>Inventory instance long-pressed and waiting for a slot click (0 = none).</summary>
+        long _pickedArtifactUid;
+
+        /// <summary>Equipped slot long-pressed and waiting for an inventory click (-1 = none).</summary>
+        int _pickedArtifactSlot = -1;
+
+        /// <summary>Pickup banner below the slots; rebuilt by RebuildAll.</summary>
+        VisualElement _pickupHint;
+        Label _pickupHintLabel;
+
+        /// <summary>Slot roots by index, kept for pickup highlight without rebuilding.</summary>
+        readonly Dictionary<int, VisualElement> _slotViews = new Dictionary<int, VisualElement>();
+
+        /// <summary>Inventory cell -> instance uid, kept for pickup highlight without rebuilding.</summary>
+        readonly Dictionary<Button, long> _bagCellUids = new Dictionary<Button, long>();
+
+        /// <summary>Pickup highlight cache: rebuilds of cell instances clear it so the new elements get restyled.</summary>
+        string _pickupSignature;
+
         /// <summary>Overlay signature: rebuild only when level / equipped / affix count changes (keeps mouse down and up on the same button instance).</summary>
         string _detailSignature;
 
@@ -93,6 +112,9 @@ namespace Game.UI
             if (primary != null) primary.style.display = DisplayStyle.None;
             var secondary = root.Q<Button>("panel-secondary");
             if (secondary != null) secondary.style.display = DisplayStyle.None;
+
+            // Tapping blank space leaves pickup mode, the same way tapping empty ground cancels a held item.
+            _root.RegisterCallback<PointerDownEvent>(OnRootPointerDown);
         }
 
         public event Action CloseRequested;
@@ -109,6 +131,7 @@ namespace Game.UI
             _fuseConfirm = null;
             _fuseResult = null;
             _inventorySignature = null;
+            ClearPickup();
             RebuildAll();
         }
 
@@ -121,6 +144,7 @@ namespace Game.UI
             _fuseConfirm = null;
             _fuseResult = null;
             _detailSignature = null;
+            ClearPickup();
             RemoveDetail();
         }
 
@@ -141,6 +165,7 @@ namespace Game.UI
 
             if (_summaryLabel != null) _summaryLabel.text = BuildSummary();
             RefreshDetail();
+            UpdatePickupHint();
 
             // Scroll lock must be re-applied in the per-frame poll: the first RebuildAll may run before layout settles (viewport = 0).
             PanelListFitter.Update(_list);
@@ -152,12 +177,18 @@ namespace Game.UI
         {
             if (_list == null) return;
 
+            _slotViews.Clear();
+            _bagCellUids.Clear();
+
             RebuildFixedZone();
             RebuildBag();
 
             UIFonts.Apply(_list);
             PanelListFitter.Update(_list);
 
+            // New cell instances start unstyled: drop the cache so pickup state is painted onto them.
+            _pickupSignature = null;
+            RefreshPickupHighlight();
             RefreshDetail();
         }
 
@@ -173,6 +204,7 @@ namespace Game.UI
             for (int slot = 0; slot < ArtifactInstanceSave.EquippedSlotCount; slot++)
                 slotsRow.Add(BuildSlot(slot));
             _fixedZone.Add(slotsRow);
+            _fixedZone.Add(BuildPickupHint());
 
             var parent = _list.parent;
             if (parent != null) parent.Insert(parent.IndexOf(_list), _fixedZone);
@@ -213,17 +245,217 @@ namespace Game.UI
             sub.AddToClassList("artifact-slot-sub");
             box.Add(sub);
 
+            // Click = place the held inventory artifact (when one is picked) or open this slot's detail as before.
+            // Long-press an occupied slot = hold the slot and replace it with an inventory artifact.
+            // Every slot is clickable: empty slots are valid drop targets for a held artifact.
+            LongPressManipulator longPress = null;
             if (row != null)
             {
                 var mark = new Label("阵");
                 mark.AddToClassList("artifact-slot-mark");
                 frame.Add(mark);
 
-                long uid = inst.uid;
-                box.RegisterCallback<ClickEvent>(_ => OpenDetail(uid));
+                longPress = new LongPressManipulator(() => PickupSlot(slot));
+                box.AddManipulator(longPress);
             }
 
+            box.AddManipulator(new Clickable(() =>
+            {
+                if (longPress != null && longPress.ConsumeClickSuppression()) return;
+                OnSlotClicked(slot);
+            }));
+            _slotViews[slot] = box;
+
             return box;
+        }
+
+        /// <summary>Pickup banner: held artifact / held slot, plus a cancel button.</summary>
+        VisualElement BuildPickupHint()
+        {
+            var box = new VisualElement();
+            box.AddToClassList("artifact-pickup-hint");
+
+            var label = new Label();
+            label.AddToClassList("artifact-pickup-hint-text");
+            box.Add(label);
+
+            var cancel = new Button { text = "取消" };
+            cancel.AddToClassList("artifact-pickup-cancel");
+            cancel.clicked += ClearPickup;
+            box.Add(cancel);
+
+            _pickupHint = box;
+            _pickupHintLabel = label;
+            UpdatePickupHint();
+            return box;
+        }
+
+        /// <summary>Refresh the banner from pickup state; auto-exits when the held instance / slot disappears.</summary>
+        void UpdatePickupHint()
+        {
+            if (_pickupHint == null) return;
+
+            if (_pickedArtifactUid != 0)
+            {
+                ArtifactInstanceSave picked = _session.GetArtifactInstance(_pickedArtifactUid);
+                ArtifactRow pickedRow = ResolveRow(picked);
+                if (pickedRow == null)
+                {
+                    ClearPickup();
+                }
+                else
+                {
+                    _pickupHint.style.display = DisplayStyle.Flex;
+                    if (_pickupHintLabel != null)
+                        _pickupHintLabel.text = $"已拾取【{pickedRow.name}】· 点击上方阵位上阵 / 替换，点空白取消";
+                    return;
+                }
+            }
+
+            if (_pickedArtifactSlot >= 0)
+            {
+                ArtifactInstanceSave occupant = _session.GetEquippedArtifact(_pickedArtifactSlot);
+                ArtifactRow occupantRow = ResolveRow(occupant);
+                if (occupantRow == null)
+                {
+                    _pickedArtifactSlot = -1;
+                    RefreshPickupHighlight();
+                }
+                else
+                {
+                    _pickupHint.style.display = DisplayStyle.Flex;
+                    if (_pickupHintLabel != null)
+                        _pickupHintLabel.text = $"已拾取【阵位 {_pickedArtifactSlot + 1} · {occupantRow.name}】· 点击下方库存法宝替换，点空白取消";
+                    return;
+                }
+            }
+
+            _pickupHint.style.display = DisplayStyle.None;
+        }
+
+        // ---------------- Long-press pickup ----------------
+
+        /// <summary>Long-press an inventory artifact: hold it, then click a slot to equip / replace. Press again to drop it.</summary>
+        void PickupArtifact(long uid)
+        {
+            if (_session.GetArtifactInstance(uid) == null) return;
+
+            _pickedArtifactSlot = -1; // the two pickup kinds are mutually exclusive
+            _pickedArtifactUid = _pickedArtifactUid == uid ? 0 : uid;
+            UpdatePickupHint();
+            RefreshPickupHighlight();
+        }
+
+        /// <summary>Long-press an occupied slot: hold that slot, then click an inventory artifact to replace it.</summary>
+        void PickupSlot(int slot)
+        {
+            if (_session.GetEquippedArtifact(slot) == null) return;
+
+            _pickedArtifactUid = 0;
+            _pickedArtifactSlot = _pickedArtifactSlot == slot ? -1 : slot;
+            UpdatePickupHint();
+            RefreshPickupHighlight();
+        }
+
+        void ClearPickup()
+        {
+            _pickedArtifactUid = 0;
+            _pickedArtifactSlot = -1;
+            UpdatePickupHint();
+            RefreshPickupHighlight();
+        }
+
+        /// <summary>Slot click: equip the held artifact when one is picked, otherwise open the slot's detail as before.</summary>
+        void OnSlotClicked(int slot)
+        {
+            if (_pickedArtifactUid != 0)
+            {
+                if (_session.TryEquipArtifact(_pickedArtifactUid, slot))
+                {
+                    ClearPickup();
+                    AfterChange();
+                }
+                else
+                {
+                    ClearPickup();
+                }
+                return;
+            }
+
+            ArtifactInstanceSave inst = _session.GetEquippedArtifact(slot);
+            if (inst != null) OpenDetail(inst.uid);
+        }
+
+        /// <summary>Inventory click: replace the held slot when one is picked, otherwise open the detail as before.</summary>
+        void OnBagCellClicked(long uid)
+        {
+            if (_pickedArtifactSlot >= 0)
+            {
+                if (_session.TryEquipArtifact(uid, _pickedArtifactSlot))
+                {
+                    ClearPickup();
+                    AfterChange();
+                }
+                else
+                {
+                    ClearPickup();
+                }
+                return;
+            }
+
+            if (_pickedArtifactUid != 0)
+            {
+                PickupArtifact(uid); // switch the held artifact
+                return;
+            }
+
+            OpenDetail(uid);
+        }
+
+        /// <summary>Tap on blank space clears both pickup kinds; taps on cells / slots / banners keep them.</summary>
+        void OnRootPointerDown(PointerDownEvent evt)
+        {
+            if (_pickedArtifactUid == 0 && _pickedArtifactSlot < 0) return;
+            if (evt.target is VisualElement target && IsInsidePickupTarget(target)) return;
+            ClearPickup();
+        }
+
+        static bool IsInsidePickupTarget(VisualElement element)
+        {
+            for (VisualElement current = element; current != null; current = current.parent)
+            {
+                if (current.ClassListContains("artifact-bag-cell")
+                    || current.ClassListContains("artifact-slot")
+                    || current.ClassListContains("artifact-detail")
+                    || current.ClassListContains("artifact-pickup-hint"))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Pickup highlight (cached by state; RebuildAll resets the cache):
+        /// held artifact = that cell is gold; held slot = the slot is gold and other inventory cells become replace targets.
+        /// </summary>
+        void RefreshPickupHighlight()
+        {
+            string signature = $"{_pickedArtifactUid}|{_pickedArtifactSlot}";
+            if (signature == _pickupSignature) return;
+            _pickupSignature = signature;
+
+            foreach (var pair in _bagCellUids)
+            {
+                if (pair.Key == null) continue;
+                pair.Key.EnableInClassList("artifact-bag-cell-picked", pair.Value == _pickedArtifactUid);
+                pair.Key.EnableInClassList("artifact-bag-cell-replace", _pickedArtifactSlot >= 0);
+            }
+
+            foreach (var pair in _slotViews)
+            {
+                if (pair.Value == null) continue;
+                pair.Value.EnableInClassList("artifact-slot-picked", pair.Key == _pickedArtifactSlot);
+                pair.Value.EnableInClassList("artifact-slot-target", _pickedArtifactUid != 0);
+            }
         }
 
         // ---------------- Inventory grid ----------------
@@ -285,7 +517,14 @@ namespace Game.UI
             }
 
             long uid = inst.uid;
-            cell.clicked += () => OpenDetail(uid);
+            var longPress = new LongPressManipulator(() => PickupArtifact(uid));
+            cell.AddManipulator(longPress);
+            cell.clicked += () =>
+            {
+                if (longPress.ConsumeClickSuppression()) return;
+                OnBagCellClicked(uid);
+            };
+            _bagCellUids[cell] = uid;
             return cell;
         }
 

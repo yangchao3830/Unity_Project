@@ -2158,6 +2158,28 @@
     background-color: rgba(56, 46, 22, 0.92);
 }
 
+/* 长按拾取：被拿起的功法格 / 槽位（亮金）与可选槽位（淡金） */
+.skill-bag-cell-picked {
+    border-width: 3px;
+    border-color: rgb(255, 236, 170);
+    background-color: rgba(78, 62, 24, 0.96);
+}
+
+.skill-slot-picked .skill-slot-frame,
+.skill-slot-picked .skill-slot-empty {
+    border-width: 3px;
+    border-color: rgb(255, 226, 140);
+}
+
+.skill-slot-target .skill-slot-empty {
+    border-width: 3px;
+    border-color: rgb(255, 200, 70);
+}
+
+.skill-slot-target .skill-slot-frame {
+    -unity-background-image-tint-color: rgb(255, 246, 214);
+}
+
 .skill-bag-cell:hover { opacity: 0.9; }
 .skill-bag-cell:active { opacity: 0.8; }
 
@@ -2719,6 +2741,67 @@
 
 .artifact-bag-cell:hover { opacity: 0.9; }
 .artifact-bag-cell:active { opacity: 0.8; }
+
+/* 长按拾取：被拿起的法宝格 / 阵位（亮金）与可选阵位（淡金） */
+.artifact-bag-cell-picked {
+    border-width: 3px;
+    border-color: rgb(255, 236, 170);
+    background-color: rgba(78, 62, 24, 0.96);
+}
+
+.artifact-bag-cell-replace {
+    border-width: 3px;
+    border-color: rgb(255, 200, 70);
+    background-color: rgba(56, 46, 22, 0.92);
+}
+
+.artifact-slot-picked .artifact-slot-frame,
+.artifact-slot-picked .artifact-slot-empty {
+    border-width: 3px;
+    border-color: rgb(255, 226, 140);
+}
+
+.artifact-slot-target .artifact-slot-empty {
+    border-width: 3px;
+    border-color: rgb(255, 200, 70);
+}
+
+.artifact-slot-target .artifact-slot-frame {
+    border-width: 3px;
+    border-color: rgb(255, 240, 190);
+}
+
+/* 长按拾取提示条：显示被拿起的目标，右侧「取消」退出 */
+.artifact-pickup-hint {
+    display: none;
+    flex-direction: row;
+    align-items: center;
+    padding: 2px 16px 0 16px;
+}
+
+.artifact-pickup-hint-text {
+    flex-grow: 1;
+    color: rgb(255, 200, 70);
+    font-size: 19px;
+    -unity-font-style: bold;
+}
+
+.artifact-pickup-cancel {
+    width: 88px;
+    height: 40px;
+    margin-left: 10px;
+    font-size: 18px;
+    color: rgb(244, 222, 174);
+    background-color: rgba(26, 32, 48, 0.92);
+    background-image: none;
+    border-width: 1px;
+    border-color: rgb(168, 140, 90);
+    border-radius: 8px;
+}
+
+.artifact-pickup-cancel:hover { background-color: rgba(38, 46, 66, 0.95); }
+.artifact-pickup-cancel:active { background-color: rgba(18, 22, 34, 0.96); }
+
 .artifact-bag-icon { width: 76px; height: 76px; }
 
 .artifact-bag-mark {
