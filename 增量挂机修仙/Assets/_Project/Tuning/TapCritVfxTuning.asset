@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6aa1f338eb30d44a8a8473841542a33, type: 3}
+  m_Name: TapCritVfxTuning
+  m_EditorClassIdentifier: 
+  tapEnabled: 1
+  tapRadius: 78
+  tapSeconds: 0.42
+  tapWidth: 2
+  tapBrightness: 0.85
+  tapColor: {r: 1, g: 0.93, b: 0.74, a: 1}
+  tapSparkCount: 3
+  critEnabled: 1
+  critRadius: 300
+  critSeconds: 0.62
+  critRingWidth: 9
+  critBrightness: 1
+  critColor: {r: 1, g: 0.78, b: 0.3, a: 1}
+  critGlowScale: 1.25
+  critGlowSeconds: 0.45
+  critSparkCount: 14
+  critSparkSize: 16
+  critSparkSeconds: 0.55
+  stoneCritColor: {r: 0.52, g: 0.78, b: 1, a: 1}
+  shakeEnabled: 1
+  shakeStrength: 14
+  shakeSeconds: 0.24
+  shakeFrequency: 26
+  labelPopEnabled: 1
+  labelPopScale: 1.5
+  labelPopSeconds: 0.16
+  minInterval: 0.05
+  expertOverride: 0
+  rawSparkReach: 0.85
+  rawRingEase: 2.2
+  rawSparkEase: 1.6
+  rawPoolRings: 10
+  rawPoolGlows: 8
+  rawPoolSparks: 48

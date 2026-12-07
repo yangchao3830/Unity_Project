@@ -3090,3 +3090,39 @@
     background-image: none;
     background-color: rgb(16, 20, 32);
 }
+
+/* 全屏页签面板（任务 / 图鉴）底部让开主界面底栏：底栏 146px 绘制在 overlay 之上，
+   不留白时「全部领取」按钮与汇总文案会被导航条整条盖住（2026-12-07）。
+   190 = 底栏 146 + 原内边距 32 + 视觉间隙 12 */
+.panel-bg-quest .overlay-panel,
+.panel-bg-codex .overlay-panel {
+    padding-bottom: 190px;
+}
+
+/* ---------- 点击暴击特效层（TapCritVfx，2026-12-07） ----------
+   层级：插在 #app-scrim 之后、#screen 之前 → 特效盖住人物与背景，但不遮挡飘字与底部面板。
+   圆环的尺寸/边框由 C# 按档案设置，播放期只改 scale 与 opacity；光晕与火花复用柔和光点贴图。 */
+.tap-crit-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+}
+
+.tap-crit-ring {
+    position: absolute;
+    display: none;
+    background-color: rgba(0, 0, 0, 0);
+    transform-origin: center;
+}
+
+.tap-crit-glow,
+.tap-crit-spark {
+    position: absolute;
+    display: none;
+    background-image: url("project://database/Assets/_Project/Art/UI/VFX/ui_fx_mote_soft.png?fileID=2800000&guid=61eaaa37962fa974081d3e8d6700cec1&type=3");
+    -unity-background-scale-mode: scale-to-fit;
+    transform-origin: center;
+}

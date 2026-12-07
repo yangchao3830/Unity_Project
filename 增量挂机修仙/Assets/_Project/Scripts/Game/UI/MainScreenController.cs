@@ -60,6 +60,7 @@ namespace Game.UI
 
         // Tap feedback -> particle convergence -> top settlement: pending = tap gain already booked but not yet flown into the top number (display-layer delay).
         MeditationMoteVfx _moteVfx;
+        TapCritVfx _tapVfx;
         VisualElement _badgeCultivation;
         VisualElement _badgeStone;
         BigNumber _pendingCultivation = BigNumber.Zero;
@@ -553,6 +554,10 @@ namespace Game.UI
             // Tap convergence / settlement particles (same GameObject; degrades silently on failure: no convergence, numbers shown instantly).
             _moteVfx = GetComponent<MeditationMoteVfx>();
             if (_moteVfx != null) _moteVfx.SettleParticleArrived += OnSettleParticleArrived;
+
+            // 点击/暴击特效：普通点击出点击处涟漪，暴击时人物中心爆发（同 GameObject 挂载，缺组件时静默降级）。
+            _tapVfx = GetComponent<TapCritVfx>();
+            if (_tapVfx != null) _tapVfx.Bind(_tapButton, _tapGainLabel, _tapStoneLabel);
         }
 
         void CreatePanels()
@@ -2287,6 +2292,8 @@ namespace Game.UI
             }
 
             UpdateTapFeedback(gain, stoneGain, _session.LastTapCritical, _session.LastTapStoneCritical);
+            // 先更新飘字文本再播特效：普通点击=点击处小涟漪；任意暴击=人物中心爆发+震屏+飘字弹出。
+            if (_tapVfx != null) _tapVfx.PlayTap(_session.LastTapCritical, _session.LastTapStoneCritical);
             CompleteGuideStep(GuideStepTap);
             Refresh();
         }
