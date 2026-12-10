@@ -23,7 +23,10 @@ namespace Game.UI
         bool _fired;
         float _firedAt = -1f;
 
-        public LongPressManipulator(Action onLongPress, int delayMs = 450, float moveTolerance = 12f,
+        /// <summary>Pointer id of the long-press that just fired (-1 = none); used to capture the pointer for dragging.</summary>
+        public int LastPointerId { get; private set; } = -1;
+
+        public LongPressManipulator(Action onLongPress, int delayMs = 450, float moveTolerance = 28f,
             float clickSuppressSeconds = 0.35f)
         {
             _onLongPress = onLongPress ?? throw new ArgumentNullException(nameof(onLongPress));
@@ -46,20 +49,20 @@ namespace Game.UI
 
         protected override void RegisterCallbacksOnTarget()
         {
-            target.RegisterCallback<PointerDownEvent>(OnPointerDown);
-            target.RegisterCallback<PointerMoveEvent>(OnPointerMove);
-            target.RegisterCallback<PointerUpEvent>(OnPointerUp);
-            target.RegisterCallback<PointerCancelEvent>(OnPointerCancel);
-            // Deliberately no PointerCaptureOut handling: a ScrollView may take the capture on touch-drag,
-            // and cancelling there would break long-press inside the scrolling inventory.
+            // Register in TrickleDown so we receive PointerDown before the Button's Clickable,
+            // which calls StopPropagation in its own PointerDown handler and would otherwise swallow it.
+            target.RegisterCallback<PointerDownEvent>(OnPointerDown, TrickleDown.TrickleDown);
+            target.RegisterCallback<PointerMoveEvent>(OnPointerMove, TrickleDown.TrickleDown);
+            target.RegisterCallback<PointerUpEvent>(OnPointerUp, TrickleDown.TrickleDown);
+            target.RegisterCallback<PointerCancelEvent>(OnPointerCancel, TrickleDown.TrickleDown);
         }
 
         protected override void UnregisterCallbacksFromTarget()
         {
-            target.UnregisterCallback<PointerDownEvent>(OnPointerDown);
-            target.UnregisterCallback<PointerMoveEvent>(OnPointerMove);
-            target.UnregisterCallback<PointerUpEvent>(OnPointerUp);
-            target.UnregisterCallback<PointerCancelEvent>(OnPointerCancel);
+            target.UnregisterCallback<PointerDownEvent>(OnPointerDown, TrickleDown.TrickleDown);
+            target.UnregisterCallback<PointerMoveEvent>(OnPointerMove, TrickleDown.TrickleDown);
+            target.UnregisterCallback<PointerUpEvent>(OnPointerUp, TrickleDown.TrickleDown);
+            target.UnregisterCallback<PointerCancelEvent>(OnPointerCancel, TrickleDown.TrickleDown);
             CancelTimer();
         }
 
@@ -90,10 +93,12 @@ namespace Game.UI
 
         void Fire()
         {
+            int pointerId = _pointerId;
             CancelTimer();
             if (_fired) return;
             _fired = true;
             _firedAt = Time.unscaledTime;
+            LastPointerId = pointerId;
             _onLongPress();
         }
 

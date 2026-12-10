@@ -99,6 +99,34 @@ namespace Game.Editor
         }
 
         [Test]
+        public void ResolveForRealm_RatesMapToIntervalsAndStayWithinBudget()
+        {
+            var t = ScriptableObject.CreateInstance<MeditationMoteTuning>();
+            var tiers = ScriptableObject.CreateInstance<MeditationMoteRealmTiers>();
+            float[] gold = { 1f, 1.5f, 2f, 2.5f, 3.5f, 4f, 5f, 5.5f };
+            float[] stone = { 1f, 1.2f, 1.5f, 1.7f, 2f, 2.5f, 2.7f, 3f };
+            for (int i = 0; i < MeditationMoteRealmTiers.TierCount; i++)
+            {
+                var tier = tiers.Get(i + 1);
+                Assert.That(tier.goldPerSecond, Is.EqualTo(gold[i]), $"第 {i + 1} 境金尘速率");
+                Assert.That(tier.stonePerSecond, Is.EqualTo(stone[i]), $"第 {i + 1} 境灵石尘速率");
+
+                t.ResolveForRealm(_r, tier.goldPerSecond, tier.stonePerSecond,
+                    tier.goldPerSecond * tiers.sparkleRatio, tier.lifetimeScale);
+                Assert.That(_r.interval[0], Is.EqualTo(1f / gold[i]).Within(0.0001f), $"第 {i + 1} 境金尘间隔");
+                Assert.That(_r.interval[2], Is.EqualTo(1f / stone[i]).Within(0.0001f), $"第 {i + 1} 境灵石尘间隔");
+
+                float alive = gold[i] * _r.baseDuration[0]
+                            + gold[i] * tiers.sparkleRatio * _r.baseDuration[1]
+                            + stone[i] * _r.baseDuration[2];
+                Assert.That(alive, Is.LessThanOrEqualTo(24f),
+                    $"第 {i + 1} 境期望同屏不超池预算（实际 {alive:F2}）");
+            }
+            Object.DestroyImmediate(tiers);
+            Object.DestroyImmediate(t);
+        }
+
+        [Test]
         public void Resolve_SemanticTrajectory_EqualsDeliveredConstants()
         {
             // 常量回退链：档案缺省字段（=CreateInstance 默认）经 Resolve 后 = 交付定档内联值

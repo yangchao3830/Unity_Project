@@ -13,6 +13,7 @@ namespace Game.Editor
     public sealed class MeditationMoteTuningPanel : EditorWindow
     {
         const string AssetPath = "Assets/_Project/Tuning/MeditationMoteTuning.asset";
+        const string TierAssetPath = "Assets/_Project/Tuning/MeditationMoteRealmTiers.asset";
         const string PrefsTier = "MeditationMoteTuningPanel.Tier";
 
         MeditationMoteTuning _editing;   // 当前编辑目标（档案；无档案时为临时实例）
@@ -39,6 +40,7 @@ namespace Game.Editor
         {
             DrawTierBar();
             GUILayout.Space(4);
+            DrawRealmMode();
 
             // 开关独立一行（预设不承载关闭语义）
             bool enabled = EditorGUILayout.Toggle(new GUIContent("特效总开关", "关＝不再生成且立即清空现有粒子"), _editing.enabled);
@@ -79,6 +81,52 @@ namespace Game.Editor
             }
             GUILayout.FlexibleSpace();
             EditorGUILayout.EndHorizontal();
+        }
+
+        // ---------------- 境界速率分档 ----------------
+
+        void DrawRealmMode()
+        {
+            var vfxs = FindObjectsByType<Game.UI.MeditationMoteVfx>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (vfxs.Length == 0) return;
+            var so = new SerializedObject(vfxs);
+            var mode = so.FindProperty("realmRateMode");
+            if (mode == null) return;
+            EditorGUI.BeginChangeCheck();
+            EditorGUILayout.PropertyField(mode, new GUIContent("按境界分档（覆盖密度滑条）"));
+            if (EditorGUI.EndChangeCheck())
+            {
+                so.ApplyModifiedProperties();
+                foreach (var v in vfxs) v.Apply(_editing);
+            }
+            if (!mode.boolValue) return;
+
+            EditorGUILayout.HelpBox("速率/寿命由 8 大境界档位决定；下方密度与寿命滑条在境界模式下不生效。", MessageType.None);
+            if (GUILayout.Button("创建并绑定境界档位档案"))
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<Game.UI.MeditationMoteRealmTiers>(TierAssetPath);
+                if (asset == null)
+                {
+                    asset = CreateInstance<Game.UI.MeditationMoteRealmTiers>();
+                    asset.ResetToDefaults();
+                    AssetDatabase.CreateAsset(asset, TierAssetPath);
+                    AssetDatabase.SaveAssets();
+                }
+                bool dirty = false;
+                foreach (var v in vfxs)
+                {
+                    var vso = new SerializedObject(v);
+                    var prop = vso.FindProperty("realmTiers");
+                    if (prop != null && prop.objectReferenceValue != asset)
+                    {
+                        prop.objectReferenceValue = asset;
+                        vso.ApplyModifiedProperties();
+                        dirty = true;
+                    }
+                }
+                if (dirty) UnityEditor.SceneManagement.EditorSceneManager.MarkAllScenesDirty();
+                _hint = "已创建并绑定 " + TierAssetPath;
+            }
         }
 
         // ---------------- 简单档：按用户问题分组，人话滑条 ----------------

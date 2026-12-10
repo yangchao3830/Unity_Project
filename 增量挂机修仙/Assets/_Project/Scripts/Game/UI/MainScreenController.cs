@@ -90,12 +90,21 @@ namespace Game.UI
         bool _questBannerVisible;
         const float QuestBannerVisibleSeconds = 2.6f;
 
-        // Tutorial steps (0 = cultivate, 1 = cave, 2 = breakthrough, 3 = explore, 4 = done).
+        // Tutorial steps (0 = tap, 1 = secret realm, 2 = cave/skill, 3 = pills, 4 = artifacts, 5 = realm, 6 = done).
+        // Order follows the real economy: cultivation -> first secret run (the first spirit stones) -> invest -> consume.
         const int GuideStepTap = 0;
-        const int GuideStepUpgrade = 1;
-        const int GuideStepBreakthrough = 2;
-        const int GuideStepExplore = 3;
-        const int GuideStepDone = 4;
+        const int GuideStepSecret = 1;
+        const int GuideStepUpgrade = 2;
+        const int GuideStepPill = 3;
+        const int GuideStepArtifact = 4;
+        const int GuideStepRealm = 5;
+        const int GuideStepDone = 6;
+
+        /// <summary>引导流程版本：v1 是旧版 4 步（0=打坐 1=洞府 2=突破 3=探索），v2 是当前 6 步。步号含义已变，老档不能按数字续走。</summary>
+        const int GuideFlowVersion = 2;
+
+        /// <summary>旧版 4 步流程的「已完成」步号，仅用于老档迁移判定。</summary>
+        const int LegacyGuideDone = 4;
 
         VisualElement _guideLayer;
         VisualElement _guideRing;
@@ -103,13 +112,15 @@ namespace Game.UI
         Label _guideText;
         int _guideStep = GuideStepDone;
 
-        /// <summary>Sub-realm tier seen at the previous Refresh (-1 = uninitialized). Qi Refining auto tier-ups are silent; the tier change advances tutorial step 3.</summary>
+        /// <summary>Sub-realm tier seen at the previous Refresh (-1 = uninitialized). Qi Refining auto tier-ups are silent; the tier change advances the realm tutorial step.</summary>
         int _lastSeenSubLevel = -1;
 
         /// <summary>Realm order seen at the previous Refresh (-1 = uninitialized). An order change means a breakthrough happened; plays the breakthrough sound.</summary>
         int _lastSeenRealmOrder = -1;
         Button _navCaveButton;
         Button _navSecretButton;
+        Button _navPillButton;
+        Button _navArtifactButton;
         VisualElement _progressWrap;
         VisualElement _meditationFigure;
         string _figureClass;
@@ -442,7 +453,7 @@ namespace Game.UI
         // ---------------- Tutorial ----------------
 
         /// <summary>
-        /// First-run step-by-step guide: cultivate -> cave -> breakthrough -> explore.
+        /// First-run step-by-step guide: tap -> secret realm -> cave/skill -> pills -> artifacts -> realm.
         /// Highlight + bubble only; the scrim does not eat clicks, so the highlighted button still works;
         /// each step writes Save.settings.guideStep, so quitting mid-way resumes next time.
         /// </summary>
@@ -450,7 +461,20 @@ namespace Game.UI
         {
             if (_session == null || _guideLayer == null) return;
 
-            int saved = _session.Save.settings.guideStep;
+            SettingsData settings = _session.Save.settings;
+            int saved = settings.guideStep;
+
+            // 旧版 4 步存档：步号含义与新版不同，按数字续走会把人带到错误步骤。
+            // 除「全新未开始(0)」外一律视为已完成，已有玩家不会被迫重看教程；新档在这里写入版本号后正常开走。
+            if (settings.guideVersion < GuideFlowVersion)
+            {
+                if (saved != GuideStepTap) saved = GuideStepDone;
+                // 归一化后的步号必须一起落盘：只写版本号会让下次启动把旧步号当成新流程的中间步骤，老玩家又被拉回教程。
+                settings.guideStep = saved;
+                settings.guideVersion = GuideFlowVersion;
+                PersistSettings();
+            }
+
             _guideStep = saved < GuideStepTap || saved > GuideStepDone ? GuideStepDone : saved;
 
             var skip = _guideLayer.Q<Button>("guide-skip");
@@ -502,30 +526,42 @@ namespace Game.UI
             {
                 case GuideStepTap:
                     title = "第一步 · 打坐";
-                    text = "点画面中央的打坐区域积累修为。修为会自动增长，点击能额外加速（10% 暴击、连点有连击加成）。";
+                    text = "点中央打坐区域立刻得修为，挂机时也在自动积累。功法和法宝带来的暴击会让修为翻倍，画面会震一下。";
                     target = _tapButton;
                     break;
 
+                case GuideStepSecret:
+                    title = "第二步 · 秘境";
+                    text = "先去「秘境」打第一只 Boss：每天 3 次、1 分钟回 1 次，掉落灵石、灵草、功法和本命法宝，是前期资源的主要来源。";
+                    target = _navSecretButton;
+                    break;
+
                 case GuideStepUpgrade:
-                    title = "第二步 · 提升产出";
-                    text = "打开「洞府」升级建筑提升灵石产出，或去「功法」提升修为产出——两者越高，升级和突破越快。";
+                    title = "第三步 · 灵石投资";
+                    text = "秘境给的灵石别只攒着：去「洞府」升级灵脉建筑，或进「功法」上阵功法。产出越高，升层和打 Boss 越快。";
                     target = _navCaveButton;
                     break;
 
-                case GuideStepBreakthrough:
-                    title = "第三步 · 境界提升";
+                case GuideStepPill:
+                    title = "第四步 · 丹药";
+                    text = "「丹药」用灵石直接炼成，服一颗拿 30 分钟加成（修为、灵石或战力）。吃完进入 1 小时冷却，打 Boss 前吃一颗更稳。";
+                    target = _navPillButton;
+                    break;
+
+                case GuideStepArtifact:
+                    title = "第五步 · 本命法宝";
+                    text = "秘境掉落的本命法宝会进「法宝」：3 个本命位，主属性外加随机词条，重复的可融合提升。同一只 Boss 最多 10 次必出一件。";
+                    target = _navArtifactButton;
+                    break;
+
+                case GuideStepRealm:
+                    title = "第六步 · 境界与日常";
                     // Qi Refining auto tier-ups; breakthrough is not open yet, so the guide points at the bar (target falls back to the bar when the button is hidden).
-                    text = "修为攒够下一层消耗会自动升层（炼气期共十三层，无需手动突破）。";
+                    text = "炼气十三层会自动升层，进入筑基后改为手动「突破」。左侧任务与奇遇、右侧镇妖塔（筑基开放）会陆续开放，慢慢逛。";
                     target = _breakthroughButton != null &&
                              _breakthroughButton.resolvedStyle.display != DisplayStyle.None
                         ? (VisualElement)_breakthroughButton
                         : _progressWrap;
-                    break;
-
-                case GuideStepExplore:
-                    title = "第四步 · 四处看看";
-                    text = "左侧是任务与奇遇，右侧是秘境与镇妖塔，底部是成长入口。先看看秘境能打哪只 Boss 吧。";
-                    target = _navSecretButton;
                     break;
 
                 default:
@@ -604,6 +640,8 @@ namespace Game.UI
 
             _navCaveButton = root.Q<Button>("nav-cave");
             _navSecretButton = root.Q<Button>("nav-secret");
+            _navPillButton = root.Q<Button>("nav-pill");
+            _navArtifactButton = root.Q<Button>("nav-artifact");
             _progressWrap = root.Q<VisualElement>("progress-wrap");
 
             _guideLayer = root.Q<VisualElement>("guide-layer");
@@ -1964,17 +2002,17 @@ namespace Game.UI
         void BindNavigation()
         {
             // Entries with a realm gate go through OpenFeature: show "requires X realm" instead of opening an empty panel.
-            // Gates (Realm.csv unlockFeatures): skill / cave / artifact = from the start / secret realm = Spirit Transformation / tower = Void Refining.
+            // Gates (Realm.csv unlockFeatures): gongfa / cave / artifact / secret = from the start, tower = Foundation Establishment.
             Bind("nav-cave", () => OpenFeature("dongfu", "cave", () => CompleteGuideStep(GuideStepUpgrade)));
-            Bind("nav-skill", () => OpenFeature("gongfa", "skill"));
-            Bind("nav-artifact", () => OpenFeature("artifact", "artifact"));
-            Bind("nav-pill", () => Open("pill"));
+            Bind("nav-skill", () => OpenFeature("gongfa", "skill", () => CompleteGuideStep(GuideStepUpgrade)));
+            Bind("nav-artifact", () => OpenFeature("artifact", "artifact", () => CompleteGuideStep(GuideStepArtifact)));
+            Bind("nav-pill", () => { Open("pill"); CompleteGuideStep(GuideStepPill); });
             // Market re-attached: 4x price as an emergency channel (restore the entry once herbs are differentiated, checklist 07 D6).
             Bind("nav-shop", () => Open("shop"));
             Bind("nav-ascension", () => Open("ascension"));
             Bind("nav-quest", () => Open("quest"));
             Bind("nav-encounter", () => Open("encounter"));
-            Bind("nav-secret", () => OpenFeature("secret", "secret", () => CompleteGuideStep(GuideStepExplore)));
+            Bind("nav-secret", () => OpenFeature("secret", "secret", () => CompleteGuideStep(GuideStepSecret)));
             Bind("nav-tower", () => OpenFeature("tower", "tower"));
 
             Bind("realm-button", () => Open("codex"));
@@ -2457,7 +2495,7 @@ namespace Game.UI
 
             if (success)
             {
-                CompleteGuideStep(GuideStepBreakthrough);
+                CompleteGuideStep(GuideStepRealm);
                 ShowDialog(
                     "突破成功",
                     $"你已晋入 {_session.Realms.DisplayName}\n" +
@@ -2543,7 +2581,7 @@ namespace Game.UI
         {
             if (outcome.Victory)
             {
-                CompleteGuideStep(GuideStepBreakthrough);
+                CompleteGuideStep(GuideStepRealm);
                 RealmRow newRealm = _session.Realms.Current;
                 ShowDialog(
                     "突破成功",
@@ -2568,14 +2606,14 @@ namespace Game.UI
         {
             if (_session == null) return;
 
-            // Sub-realm tier change -> Qi Refining auto tier-up happened (silent, no popup); advance tutorial step 3.
+            // Sub-realm tier change -> Qi Refining auto tier-up happened (silent, no popup); advance the realm tutorial step.
             // A successful breakthrough (9 -> 1) also passes here, but CompleteGuideStep only applies while the guide is on that step, so repeats are harmless.
             int seenSubLevel = _session.Realms.SubLevel;
             if (_lastSeenSubLevel < 0) _lastSeenSubLevel = seenSubLevel;
             else if (seenSubLevel != _lastSeenSubLevel)
             {
                 _lastSeenSubLevel = seenSubLevel;
-                CompleteGuideStep(GuideStepBreakthrough);
+                CompleteGuideStep(GuideStepRealm);
             }
 
             // Realm order change = a breakthrough happened (auto-advance is silent and raises no event); play the breakthrough sound here.
@@ -2627,6 +2665,9 @@ namespace Game.UI
             // Settlement particle target follows the badge's actual position (works across panel scale / resolution changes).
             if (_moteVfx != null && _badgeCultivation != null && _badgeStone != null)
                 _moteVfx.SetBadgeTargets(_badgeCultivation.worldBound.center, _badgeStone.worldBound.center);
+
+            // 粒子频率按大境界分档；SetRealmOrder 内部判等，只有突破时才重算快照
+            if (_moteVfx != null) _moteVfx.SetRealmOrder(_session.Realms.Order);
 
             // Combat power = DPS used in battle settlement (secret realm / tower estimated time is computed from it).
             if (_powerLabel != null)

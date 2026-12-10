@@ -146,18 +146,17 @@
 
 /* ---------- ① 顶部信息条 ---------- */
 
-/* 顶部信息条：整条一块青玉石牌底图（Assets/_Project/Art/UI/Panels/ui_top_bar.png）
-   左右 padding 按石牌两端龙首纹宽度预留，正文只落在中间平坦区 */
+/* 顶部信息条：缩短居中 + 高清重采样背景图 ui_top_bar_short.png（880x68）。
+   不再横贯全屏，两侧对称留白更聚焦；两端龙首等比缩放、中间石纹重采样并轻度锐化，
+   避免原 4:1 大图塞进扁顶栏被纵向压扁成扁球。（settings 按钮已移到灵石框下方，不在本栏） */
 .top-bar {
     flex-direction: row;
     align-items: center;
-    padding: 8px 110px 8px 110px;
-    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_top_bar.png?fileID=2800000&guid=c74e5e542fffeb648bd499cf8fafc2b0&type=3");
+    width: 880px;
+    align-self: center;
+    padding: 8px 76px 8px 76px;
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_top_bar_short.png?fileID=2800000&guid=cdf1c0f0721057c40bd4f9b6230bc64e&type=3");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 150;
-    -unity-slice-right: 150;
-    -unity-slice-top: 30;
-    -unity-slice-bottom: 30;
 }
 
 /* 境界名：与修炼槽进度数字同一套嵌金效果（暖金填充 + 深描边 + 投影），字号保持标题层级 */
@@ -246,13 +245,13 @@
     -unity-background-scale-mode: stretch-to-fill;
 }
 
-/* 设置：全局按钮，太极八卦石牌图标，absolute 固定在屏幕右上角石牌装饰区，不占顶栏 flex 空间 */
+/* 设置：全局按钮，太极八卦石牌图标；absolute 紧贴灵石徽章下方右侧，排在点击区之后保证可点 */
 .icon-button {
     position: absolute;
-    top: 4px;
-    right: 2px;
-    width: 64px;
-    height: 64px;
+    top: 280px;
+    right: 0px;
+    width: 80px;
+    height: 80px;
     font-size: 0px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
@@ -292,12 +291,13 @@
     margin-bottom: 6px;
 }
 
-/* 广告接入测试按钮：第三枚灵石徽章正下方居中（.screen 内容区两侧各内缩 28px，97=66+31 运行态校准值） */
+/* 广告加成：absolute 贴到底栏背景右上角（底边与底栏背景顶边齐平），不占顶部信息区排布 */
 .ad-test-button {
-    align-self: flex-end;
+    position: absolute;
+    top: 2124px;
+    right: 0px;
     width: 190px;
     height: 44px;
-    margin: 0 97px 6px 0;
     font-size: 20px;
     color: rgb(255, 231, 168);
     background-color: rgba(10, 14, 24, 0.62);
@@ -1773,35 +1773,22 @@
     background-color: rgb(16, 20, 32);
 }
 
-/* 秘境 7 阶行框：按境界分档的九宫格长条卡片底图（炼气青玉/筑基铁蓝/结丹赤焰/元婴玄冰/
+/* 秘境 7 阶行框：按境界分档的卡片底图（炼气青玉/筑基铁蓝/结丹赤焰/元婴玄冰/
    化神幽冥/炼虚罡金/合体混沌），替换 .upgrade-row 的纯色描边卡片 ——
-   同优先级声明后者胜出，必须写在 .upgrade-row 之后；边框角/端头装饰已在落盘时压平中段 */
-.secret-row-1 {
-    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_1.png?fileID=2800000&guid=bf27b3bcad59f734db57ded328e4a761&type=3");
-    -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 170;
-    -unity-slice-right: 170;
-    -unity-slice-top: 45;
-    -unity-slice-bottom: 45;
-    /* 原始 .upgrade-row 卡片整体隐藏：底色置透明，边框/圆角归零，只留新框底图 */
-    background-color: rgba(0, 0, 0, 0);
-    border-width: 0;
-    border-radius: 0;
-    /* 统一行高 340 = 新框源图 1000x340 1:1，端头装饰零拉伸；
-       左右内收 24px 露出面板背景；文字避开 170px 端头装饰与 45px 边框带 */
-    height: 340px;
-    margin: 0 24px 16px 24px;
-    padding: 50px 180px 46px 180px;
-}
-
-.secret-row-2 {
-    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_2.png?fileID=2800000&guid=1bedb40838f1460439acfea01eb302f5&type=3");
-    -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 170;
-    -unity-slice-right: 170;
-    -unity-slice-top: 45;
-    -unity-slice-bottom: 45;
-    background-color: rgba(0, 0, 0, 0);
+   同优先级声明后者胜出，必须写在 .upgrade-row 之后。
+   源图 1000x340、行渲染 960x340：用等比缩放（scale-to-fit）而非九宫格 +
+   stretch-to-fill —— 团结引擎在 background-size:100% 100% 下会把 slice 按
+   非源图比例压缩，170px 端头装饰被挤成细条（2026-12-10 用户反馈"背景被向下拉伸"）。
+   background-color 取源图深色底，填平等比缩放后上下各约 7px 的空白。 */
+.secret-row-1,
+.secret-row-2,
+.secret-row-3,
+.secret-row-4,
+.secret-row-5,
+.secret-row-6,
+.secret-row-7 {
+    -unity-background-scale-mode: scale-to-fit;
+    background-color: rgb(30, 30, 33);
     border-width: 0;
     border-radius: 0;
     height: 340px;
@@ -1809,80 +1796,24 @@
     padding: 50px 180px 46px 180px;
 }
 
-.secret-row-3 {
-    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_3.png?fileID=2800000&guid=35a6c8a95d6c5e449bfefcec9bca2710&type=3");
-    -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 170;
-    -unity-slice-right: 170;
-    -unity-slice-top: 45;
-    -unity-slice-bottom: 45;
-    background-color: rgba(0, 0, 0, 0);
-    border-width: 0;
-    border-radius: 0;
-    height: 340px;
-    margin: 0 24px 16px 24px;
-    padding: 50px 180px 46px 180px;
-}
-
-.secret-row-4 {
-    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_4.png?fileID=2800000&guid=2061cdd615b60264a900a5243f5e4c3a&type=3");
-    -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 170;
-    -unity-slice-right: 170;
-    -unity-slice-top: 45;
-    -unity-slice-bottom: 45;
-    background-color: rgba(0, 0, 0, 0);
-    border-width: 0;
-    border-radius: 0;
-    height: 340px;
-    margin: 0 24px 16px 24px;
-    padding: 50px 180px 46px 180px;
-}
-
+/* 化神档源图的端头装饰上下各矮 4px，内边距单独收一点 */
 .secret-row-5 {
-    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_5.png?fileID=2800000&guid=ea2ebbf87ebf7cb4184b6f5e59fa3895&type=3");
-    -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 170;
-    -unity-slice-right: 170;
-    -unity-slice-top: 40;
-    -unity-slice-bottom: 40;
-    background-color: rgba(0, 0, 0, 0);
-    border-width: 0;
-    border-radius: 0;
-    height: 340px;
-    margin: 0 24px 16px 24px;
     padding: 46px 180px 42px 180px;
 }
 
-.secret-row-6 {
-    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_6.png?fileID=2800000&guid=1329e314b1c08b640ac5c74ba3ee0e22&type=3");
-    -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 170;
-    -unity-slice-right: 170;
-    -unity-slice-top: 45;
-    -unity-slice-bottom: 45;
-    background-color: rgba(0, 0, 0, 0);
-    border-width: 0;
-    border-radius: 0;
-    height: 340px;
-    margin: 0 24px 16px 24px;
-    padding: 50px 180px 46px 180px;
-}
+.secret-row-1 { background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_1.png?fileID=2800000&guid=bf27b3bcad59f734db57ded328e4a761&type=3"); }
 
-.secret-row-7 {
-    background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_7.png?fileID=2800000&guid=2bedf8592b2323b47a62d37ded19a681&type=3");
-    -unity-background-scale-mode: stretch-to-fill;
-    -unity-slice-left: 170;
-    -unity-slice-right: 170;
-    -unity-slice-top: 45;
-    -unity-slice-bottom: 45;
-    background-color: rgba(0, 0, 0, 0);
-    border-width: 0;
-    border-radius: 0;
-    height: 340px;
-    margin: 0 24px 16px 24px;
-    padding: 50px 180px 46px 180px;
-}
+.secret-row-2 { background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_2.png?fileID=2800000&guid=1bedb40838f1460439acfea01eb302f5&type=3"); }
+
+.secret-row-3 { background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_3.png?fileID=2800000&guid=35a6c8a95d6c5e449bfefcec9bca2710&type=3"); }
+
+.secret-row-4 { background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_4.png?fileID=2800000&guid=2061cdd615b60264a900a5243f5e4c3a&type=3"); }
+
+.secret-row-5 { background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_5.png?fileID=2800000&guid=ea2ebbf87ebf7cb4184b6f5e59fa3895&type=3"); }
+
+.secret-row-6 { background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_6.png?fileID=2800000&guid=1329e314b1c08b640ac5c74ba3ee0e22&type=3"); }
+
+.secret-row-7 { background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_secret_row_7.png?fileID=2800000&guid=2bedf8592b2323b47a62d37ded19a681&type=3"); }
 
 /* Boss 战怪物立绘：BattleScreen.uxml damage 层首子元素（picking-mode Ignore），
    scale-to-fit 透明底全身像，伤害飘字叠在立绘之上；
@@ -1929,23 +1860,34 @@
     background-image: url("project://database/Assets/_Project/Art/UI/Secrets/ui_monster_secret_7.png?fileID=2800000&guid=2953412bd4f05904dbca2100af09e013&type=3");
 }
 
-/* ---- 列表滚动条主题化：替换团结默认灰条样式（所有列表面板共用 name=panel-list） ---- */
+/* ---- 列表滚动条主题化：项目通用古金下拉条（替换团结默认白/灰条） ----
+   已有列表：#panel-list（各面板主列表）、.quest-detail-list（任务分组子集）、
+   .market-inv-scroll（背包）、.artifact-fuse-list（法宝融合）。
+   新列表/下拉框统一挂 .gold-scroll 复用本套样式，禁止留团结默认白条。 */
 
-#panel-list .unity-scroller--vertical {
+#panel-list .unity-scroller--vertical,
+.quest-detail-list .unity-scroller--vertical,
+.gold-scroll .unity-scroller--vertical {
     width: 16px;
 }
 
 /* 默认的上下箭头按钮与新风格不符，隐藏 */
-#panel-list .unity-scroller--vertical .unity-scroller__low-button {
+#panel-list .unity-scroller--vertical .unity-scroller__low-button,
+.quest-detail-list .unity-scroller--vertical .unity-scroller__low-button,
+.gold-scroll .unity-scroller--vertical .unity-scroller__low-button {
     display: none;
 }
 
-#panel-list .unity-scroller--vertical .unity-scroller__high-button {
+#panel-list .unity-scroller--vertical .unity-scroller__high-button,
+.quest-detail-list .unity-scroller--vertical .unity-scroller__high-button,
+.gold-scroll .unity-scroller--vertical .unity-scroller__high-button {
     display: none;
 }
 
 /* 轨道：深色凹槽 + 金边（与列表卡片同族） */
-#panel-list .unity-scroller--vertical .unity-base-slider__tracker {
+#panel-list .unity-scroller--vertical .unity-base-slider__tracker,
+.quest-detail-list .unity-scroller--vertical .unity-base-slider__tracker,
+.gold-scroll .unity-scroller--vertical .unity-base-slider__tracker {
     width: 12px;
     background-color: rgba(10, 14, 22, 0.88);
     border-radius: 6px;
@@ -1954,7 +1896,9 @@
 }
 
 /* 滑块：古金圆条，悬停提亮 */
-#panel-list .unity-scroller--vertical .unity-base-slider__dragger {
+#panel-list .unity-scroller--vertical .unity-base-slider__dragger,
+.quest-detail-list .unity-scroller--vertical .unity-base-slider__dragger,
+.gold-scroll .unity-scroller--vertical .unity-base-slider__dragger {
     width: 12px;
     min-height: 56px;
     background-color: rgb(196, 160, 96);
@@ -1963,7 +1907,9 @@
     border-color: rgb(240, 204, 136);
 }
 
-#panel-list .unity-scroller--vertical .unity-base-slider__dragger:hover {
+#panel-list .unity-scroller--vertical .unity-base-slider__dragger:hover,
+.quest-detail-list .unity-scroller--vertical .unity-base-slider__dragger:hover,
+.gold-scroll .unity-scroller--vertical .unity-base-slider__dragger:hover {
     background-color: rgb(226, 186, 110);
 }
 
@@ -2205,13 +2151,7 @@
     background-color: rgba(56, 46, 22, 0.92);
 }
 
-/* 长按拾取：被拿起的功法格 / 槽位（亮金）与可选槽位（淡金） */
-.skill-bag-cell-picked {
-    border-width: 3px;
-    border-color: rgb(255, 236, 170);
-    background-color: rgba(78, 62, 24, 0.96);
-}
-
+/* 长按拖拽：被拖起的槽位（亮金）与所有可放置槽位（淡金） */
 .skill-slot-picked .skill-slot-frame,
 .skill-slot-picked .skill-slot-empty {
     border-width: 3px;
@@ -2225,6 +2165,20 @@
 
 .skill-slot-target .skill-slot-frame {
     -unity-background-image-tint-color: rgb(255, 246, 214);
+}
+
+/* 长按拖拽：跟随指针的浮层（不参与命中检测） */
+.drag-ghost {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(18, 24, 38, 0.9);
+    border-width: 2px;
+    border-color: rgb(255, 226, 140);
+    border-radius: 14px;
+    opacity: 0.92;
 }
 
 .skill-bag-cell:hover { opacity: 0.9; }
@@ -2814,19 +2768,7 @@
 .artifact-bag-cell:hover { opacity: 0.9; }
 .artifact-bag-cell:active { opacity: 0.8; }
 
-/* 长按拾取：被拿起的法宝格 / 阵位（亮金）与可选阵位（淡金） */
-.artifact-bag-cell-picked {
-    border-width: 3px;
-    border-color: rgb(255, 236, 170);
-    background-color: rgba(78, 62, 24, 0.96);
-}
-
-.artifact-bag-cell-replace {
-    border-width: 3px;
-    border-color: rgb(255, 200, 70);
-    background-color: rgba(56, 46, 22, 0.92);
-}
-
+/* 长按拖拽：被拖起的阵位（亮金）与所有可放置阵位（淡金） */
 .artifact-slot-picked .artifact-slot-frame,
 .artifact-slot-picked .artifact-slot-empty {
     border-width: 3px;
@@ -2843,7 +2785,7 @@
     border-color: rgb(255, 240, 190);
 }
 
-/* 长按拾取提示条：显示被拿起的目标，右侧「取消」退出 */
+/* 长按拖拽提示条：显示被拖动的目标，右侧「取消」退出 */
 .artifact-pickup-hint {
     display: none;
     flex-direction: row;
@@ -3004,6 +2946,41 @@
 .artifact-fuse-list {
     flex-grow: 1;
     margin-top: 6px;
+}
+
+/* 融合界面右侧滚动条：沿用二级面板 #panel-list 的古金圆条，
+   否则素材超屏时右边缘会落回团结默认灰条，与抽屉内的深色石板风格割裂 */
+.artifact-fuse-list .unity-scroller--vertical {
+    width: 16px;
+}
+
+/* 上下箭头按钮与二级面板一致，隐藏 */
+.artifact-fuse-list .unity-scroller--vertical .unity-scroller__low-button,
+.artifact-fuse-list .unity-scroller--vertical .unity-scroller__high-button {
+    display: none;
+}
+
+/* 轨道：深色凹槽 + 金边 */
+.artifact-fuse-list .unity-scroller--vertical .unity-base-slider__tracker {
+    width: 12px;
+    background-color: rgba(10, 14, 22, 0.88);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: rgb(154, 128, 82);
+}
+
+/* 滑块：古金圆条，悬停提亮 */
+.artifact-fuse-list .unity-scroller--vertical .unity-base-slider__dragger {
+    width: 12px;
+    min-height: 56px;
+    background-color: rgb(196, 160, 96);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: rgb(240, 204, 136);
+}
+
+.artifact-fuse-list .unity-scroller--vertical .unity-base-slider__dragger:hover {
+    background-color: rgb(226, 186, 110);
 }
 
 .artifact-fuse-row {

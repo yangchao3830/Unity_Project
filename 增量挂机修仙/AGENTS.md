@@ -62,3 +62,8 @@
   - 移动时把同名 `.meta` 一起移走，避免遗留孤儿 meta。
   - 移动后必须清理仍指向它的引用（USS/UXML 的 `project://database`、C# 的 `AssetDatabase.LoadAssetAtPath` 等），再刷新编辑器，确认 Console 0 error / 0 warning。
 - 判定「闲置」的前提：该资源不在构建依赖闭包内（构建场景 + `Resources` + `StreamingAssets`），且全项目无字符串加载、USS/UXML 引用。破坏性操作前先把清单列给用户确认。
+
+## 11. UI 下拉框 / 滚动条统一规范（项目记忆）
+- 本项目通用下拉框 = `Assets/_Project/UI/Styles/DesignSystem.uss` 中的**古金圆条**（深色轨道 + 金色滑块，隐藏默认上下箭头）。所有 UI 生成滚动列表 / 下拉框必须使用这套样式，禁止保留 UI Toolkit 默认的白色 / 灰色滚动条。
+- 已接入的选择器：`#panel-list`（各面板主列表）、`.quest-detail-list`（任务分组子集）、`.market-inv-scroll`（背包）、`.artifact-fuse-list`（法宝融合）。
+- 新建列表：UXML 或 C# 里给 `ScrollView` 挂 `.gold-scroll` 类即可复用通用样式；已在上述选择器内的列表不要重复挂。生成 UI 前先按本条核对，不要另造一套白条样式。

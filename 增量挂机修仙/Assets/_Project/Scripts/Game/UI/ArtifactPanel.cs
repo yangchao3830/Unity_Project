@@ -4,6 +4,7 @@ using Game.Core;
 using Game.Data;
 using Game.Framework.Numbers;
 using Game.Framework.UI;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Game.UI
@@ -61,24 +62,23 @@ namespace Game.UI
         VisualElement _fixedZone;
         VisualElement _detailOverlay;
 
-        /// <summary>Inventory instance long-pressed and waiting for a slot click (0 = none).</summary>
-        long _pickedArtifactUid;
-
-        /// <summary>Equipped slot long-pressed and waiting for an inventory click (-1 = none).</summary>
-        int _pickedArtifactSlot = -1;
-
-        /// <summary>Pickup banner below the slots; rebuilt by RebuildAll.</summary>
+        /// <summary>Drag banner below the slots; rebuilt by RebuildAll.</summary>
         VisualElement _pickupHint;
         Label _pickupHintLabel;
 
-        /// <summary>Slot roots by index, kept for pickup highlight without rebuilding.</summary>
+        /// <summary>Slot roots by index, kept for drag hit-testing and highlights without rebuilding.</summary>
         readonly Dictionary<int, VisualElement> _slotViews = new Dictionary<int, VisualElement>();
 
-        /// <summary>Inventory cell -> instance uid, kept for pickup highlight without rebuilding.</summary>
-        readonly Dictionary<Button, long> _bagCellUids = new Dictionary<Button, long>();
+        /// <summary>Highlight cache: rebuilds of cell instances clear it so the new elements get restyled.</summary>
+        string _highlightSignature;
 
-        /// <summary>Pickup highlight cache: rebuilds of cell instances clear it so the new elements get restyled.</summary>
-        string _pickupSignature;
+        /// <summary>Drag state: the artifact being dragged and the slot it came from (-1 = inventory).</summary>
+        bool _dragging;
+        long _dragArtifactUid;
+        int _dragFromSlot = -1;
+        int _dragPointerId = -1;
+        VisualElement _dragGhost;
+        Vector3 _dragPosition;
 
         /// <summary>Overlay signature: rebuild only when level / equipped / affix count changes (keeps mouse down and up on the same button instance).</summary>
         string _detailSignature;
@@ -113,8 +113,10 @@ namespace Game.UI
             var secondary = root.Q<Button>("panel-secondary");
             if (secondary != null) secondary.style.display = DisplayStyle.None;
 
-            // Tapping blank space leaves pickup mode, the same way tapping empty ground cancels a held item.
-            _root.RegisterCallback<PointerDownEvent>(OnRootPointerDown);
+            // Long-press starts a drag; the panel root captures the pointer so every move / release lands here.
+            _root.RegisterCallback<PointerMoveEvent>(OnDragMove);
+            _root.RegisterCallback<PointerUpEvent>(OnDragEnd);
+            _root.RegisterCallback<PointerCancelEvent>(OnDragCancel);
         }
 
         public event Action CloseRequested;
@@ -131,7 +133,7 @@ namespace Game.UI
             _fuseConfirm = null;
             _fuseResult = null;
             _inventorySignature = null;
-            ClearPickup();
+            CancelDrag();
             RebuildAll();
         }
 
@@ -144,7 +146,7 @@ namespace Game.UI
             _fuseConfirm = null;
             _fuseResult = null;
             _detailSignature = null;
-            ClearPickup();
+            CancelDrag();
             RemoveDetail();
         }
 
@@ -165,7 +167,7 @@ namespace Game.UI
 
             if (_summaryLabel != null) _summaryLabel.text = BuildSummary();
             RefreshDetail();
-            UpdatePickupHint();
+            UpdateHint();
 
             // Scroll lock must be re-applied in the per-frame poll: the first RebuildAll may run before layout settles (viewport = 0).
             PanelListFitter.Update(_list);
@@ -178,7 +180,6 @@ namespace Game.UI
             if (_list == null) return;
 
             _slotViews.Clear();
-            _bagCellUids.Clear();
 
             RebuildFixedZone();
             RebuildBag();
@@ -186,9 +187,9 @@ namespace Game.UI
             UIFonts.Apply(_list);
             PanelListFitter.Update(_list);
 
-            // New cell instances start unstyled: drop the cache so pickup state is painted onto them.
-            _pickupSignature = null;
-            RefreshPickupHighlight();
+            // New cell instances start unstyled: drop the cache so highlight state is painted onto them.
+            _highlightSignature = null;
+            RefreshSlotHighlight();
             RefreshDetail();
         }
 
@@ -245,9 +246,8 @@ namespace Game.UI
             sub.AddToClassList("artifact-slot-sub");
             box.Add(sub);
 
-            // Click = place the held inventory artifact (when one is picked) or open this slot's detail as before.
-            // Long-press an occupied slot = hold the slot and replace it with an inventory artifact.
-            // Every slot is clickable: empty slots are valid drop targets for a held artifact.
+            // Click opens this slot's detail; long-press an occupied slot starts dragging it to another slot.
+            // Every slot is a drop target while dragging, empty ones included.
             LongPressManipulator longPress = null;
             if (row != null)
             {
@@ -255,7 +255,7 @@ namespace Game.UI
                 mark.AddToClassList("artifact-slot-mark");
                 frame.Add(mark);
 
-                longPress = new LongPressManipulator(() => PickupSlot(slot));
+                longPress = new LongPressManipulator(() => BeginDragFromSlot(slot, longPress, box));
                 box.AddManipulator(longPress);
             }
 
@@ -269,7 +269,7 @@ namespace Game.UI
             return box;
         }
 
-        /// <summary>Pickup banner: held artifact / held slot, plus a cancel button.</summary>
+        /// <summary>Drag banner: dragged artifact / source slot, plus a cancel button.</summary>
         VisualElement BuildPickupHint()
         {
             var box = new VisualElement();
@@ -281,182 +281,198 @@ namespace Game.UI
 
             var cancel = new Button { text = "取消" };
             cancel.AddToClassList("artifact-pickup-cancel");
-            cancel.clicked += ClearPickup;
+            cancel.clicked += CancelDrag;
             box.Add(cancel);
 
             _pickupHint = box;
             _pickupHintLabel = label;
-            UpdatePickupHint();
+            UpdateHint();
             return box;
         }
 
-        /// <summary>Refresh the banner from pickup state; auto-exits when the held instance / slot disappears.</summary>
-        void UpdatePickupHint()
+        /// <summary>Refresh the banner from drag state; auto-exits when the dragged artifact disappears.</summary>
+        void UpdateHint()
         {
             if (_pickupHint == null) return;
 
-            if (_pickedArtifactUid != 0)
+            if (!_dragging)
             {
-                ArtifactInstanceSave picked = _session.GetArtifactInstance(_pickedArtifactUid);
-                ArtifactRow pickedRow = ResolveRow(picked);
-                if (pickedRow == null)
-                {
-                    ClearPickup();
-                }
-                else
-                {
-                    _pickupHint.style.display = DisplayStyle.Flex;
-                    if (_pickupHintLabel != null)
-                        _pickupHintLabel.text = $"已拾取【{pickedRow.name}】· 点击上方阵位上阵 / 替换，点空白取消";
-                    return;
-                }
-            }
-
-            if (_pickedArtifactSlot >= 0)
-            {
-                ArtifactInstanceSave occupant = _session.GetEquippedArtifact(_pickedArtifactSlot);
-                ArtifactRow occupantRow = ResolveRow(occupant);
-                if (occupantRow == null)
-                {
-                    _pickedArtifactSlot = -1;
-                    RefreshPickupHighlight();
-                }
-                else
-                {
-                    _pickupHint.style.display = DisplayStyle.Flex;
-                    if (_pickupHintLabel != null)
-                        _pickupHintLabel.text = $"已拾取【阵位 {_pickedArtifactSlot + 1} · {occupantRow.name}】· 点击下方库存法宝替换，点空白取消";
-                    return;
-                }
-            }
-
-            _pickupHint.style.display = DisplayStyle.None;
-        }
-
-        // ---------------- Long-press pickup ----------------
-
-        /// <summary>Long-press an inventory artifact: hold it, then click a slot to equip / replace. Press again to drop it.</summary>
-        void PickupArtifact(long uid)
-        {
-            if (_session.GetArtifactInstance(uid) == null) return;
-
-            _pickedArtifactSlot = -1; // the two pickup kinds are mutually exclusive
-            _pickedArtifactUid = _pickedArtifactUid == uid ? 0 : uid;
-            UpdatePickupHint();
-            RefreshPickupHighlight();
-        }
-
-        /// <summary>Long-press an occupied slot: hold that slot, then click an inventory artifact to replace it.</summary>
-        void PickupSlot(int slot)
-        {
-            if (_session.GetEquippedArtifact(slot) == null) return;
-
-            _pickedArtifactUid = 0;
-            _pickedArtifactSlot = _pickedArtifactSlot == slot ? -1 : slot;
-            UpdatePickupHint();
-            RefreshPickupHighlight();
-        }
-
-        void ClearPickup()
-        {
-            _pickedArtifactUid = 0;
-            _pickedArtifactSlot = -1;
-            UpdatePickupHint();
-            RefreshPickupHighlight();
-        }
-
-        /// <summary>Slot click: equip the held artifact when one is picked, otherwise open the slot's detail as before.</summary>
-        void OnSlotClicked(int slot)
-        {
-            if (_pickedArtifactUid != 0)
-            {
-                if (_session.TryEquipArtifact(_pickedArtifactUid, slot))
-                {
-                    ClearPickup();
-                    AfterChange();
-                }
-                else
-                {
-                    ClearPickup();
-                }
+                _pickupHint.style.display = DisplayStyle.None;
                 return;
             }
 
+            ArtifactInstanceSave dragged = _session.GetArtifactInstance(_dragArtifactUid);
+            ArtifactRow row = ResolveRow(dragged);
+            if (row == null)
+            {
+                CancelDrag();
+                return;
+            }
+
+            _pickupHint.style.display = DisplayStyle.Flex;
+            if (_pickupHintLabel != null)
+                _pickupHintLabel.text = _dragFromSlot < 0
+                    ? $"拖动【{row.name}】到上方阵位松手：上阵 / 替换，松手空白取消"
+                    : $"拖动【阵位 {_dragFromSlot + 1} · {row.name}】到另一个阵位松手交换，松手空白取消";
+        }
+
+        // ---------------- Long-press drag ----------------
+
+        /// <summary>Long-press an inventory artifact: drag it onto a slot to equip / replace.</summary>
+        void BeginDragFromBag(ArtifactInstanceSave inst, ArtifactRow row, LongPressManipulator press, VisualElement source)
+            => BeginDrag(inst, row, -1, press, source);
+
+        /// <summary>Long-press an occupied slot: drag that slot's artifact onto another slot to swap.</summary>
+        void BeginDragFromSlot(int slot, LongPressManipulator press, VisualElement source)
+        {
             ArtifactInstanceSave inst = _session.GetEquippedArtifact(slot);
-            if (inst != null) OpenDetail(inst.uid);
+            ArtifactRow row = ResolveRow(inst);
+            if (inst == null || row == null) return;
+            BeginDrag(inst, row, slot, press, source);
         }
 
-        /// <summary>Inventory click: replace the held slot when one is picked, otherwise open the detail as before.</summary>
-        void OnBagCellClicked(long uid)
+        void BeginDrag(ArtifactInstanceSave inst, ArtifactRow row, int fromSlot, LongPressManipulator press, VisualElement source)
         {
-            if (_pickedArtifactSlot >= 0)
-            {
-                if (_session.TryEquipArtifact(uid, _pickedArtifactSlot))
-                {
-                    ClearPickup();
-                    AfterChange();
-                }
-                else
-                {
-                    ClearPickup();
-                }
-                return;
-            }
+            CancelDrag();
 
-            if (_pickedArtifactUid != 0)
-            {
-                PickupArtifact(uid); // switch the held artifact
-                return;
-            }
+            _dragging = true;
+            _dragArtifactUid = inst.uid;
+            _dragFromSlot = fromSlot;
+            _dragPointerId = press != null ? press.LastPointerId : -1;
+            _detailUid = 0;
+            RemoveDetail();
 
-            OpenDetail(uid);
+            // Capture on the panel root: the inventory lives inside a ScrollView whose touch-drag would
+            // otherwise steal the pointer and stop the ghost from following the finger.
+            if (_dragPointerId >= 0) _root.CapturePointer(_dragPointerId);
+
+            _dragGhost = new VisualElement { pickingMode = PickingMode.Ignore };
+            _dragGhost.AddToClassList("drag-ghost");
+            var icon = new VisualElement();
+            icon.AddToClassList("artifact-icon");
+            icon.AddToClassList("artifact-bag-icon");
+            icon.AddToClassList("artifact-icon-" + row.id);
+            _dragGhost.Add(icon);
+            _root.Add(_dragGhost);
+
+            _dragPosition = source != null ? (Vector3)source.worldBound.center : Vector3.zero;
+            UpdateDragGhost();
+            RefreshSlotHighlight();
+            UpdateHint();
         }
 
-        /// <summary>Tap on blank space clears both pickup kinds; taps on cells / slots / banners keep them.</summary>
-        void OnRootPointerDown(PointerDownEvent evt)
+        void OnDragMove(PointerMoveEvent evt)
         {
-            if (_pickedArtifactUid == 0 && _pickedArtifactSlot < 0) return;
-            if (evt.target is VisualElement target && IsInsidePickupTarget(target)) return;
-            ClearPickup();
+            if (!_dragging) return;
+            _dragPosition = evt.position;
+            UpdateDragGhost();
         }
 
-        static bool IsInsidePickupTarget(VisualElement element)
+        void OnDragEnd(PointerUpEvent evt)
         {
-            for (VisualElement current = element; current != null; current = current.parent)
-            {
-                if (current.ClassListContains("artifact-bag-cell")
-                    || current.ClassListContains("artifact-slot")
-                    || current.ClassListContains("artifact-detail")
-                    || current.ClassListContains("artifact-pickup-hint"))
-                    return true;
-            }
-            return false;
+            if (!_dragging) return;
+            EndDrag(evt.position);
         }
 
-        /// <summary>
-        /// Pickup highlight (cached by state; RebuildAll resets the cache):
-        /// held artifact = that cell is gold; held slot = the slot is gold and other inventory cells become replace targets.
-        /// </summary>
-        void RefreshPickupHighlight()
+        void OnDragCancel(PointerCancelEvent evt)
         {
-            string signature = $"{_pickedArtifactUid}|{_pickedArtifactSlot}";
-            if (signature == _pickupSignature) return;
-            _pickupSignature = signature;
+            // 拖拽只由 PointerUp 结束：取消事件不应中断正在进行的拖拽。
+        }
 
-            foreach (var pair in _bagCellUids)
+        /// <summary>Drop at a panel position: hit a slot to equip / swap, otherwise cancel.</summary>
+        void EndDrag(Vector2 position)
+        {
+            int targetSlot = HitSlot(position);
+            long uid = _dragArtifactUid;
+            int fromSlot = _dragFromSlot;
+            CancelDrag();
+
+            if (targetSlot < 0 || targetSlot == fromSlot) return;
+
+            bool changed = fromSlot < 0
+                ? _session.TryEquipArtifact(uid, targetSlot)
+                : SwapArtifactSlots(fromSlot, targetSlot);
+
+            if (changed) AfterChange();
+        }
+
+        /// <summary>Swap two equipped slots; an empty target receives the artifact. Nothing is destroyed.</summary>
+        bool SwapArtifactSlots(int from, int to)
+        {
+            ArtifactInstanceSave a = _session.GetEquippedArtifact(from);
+            ArtifactInstanceSave b = _session.GetEquippedArtifact(to);
+            if (a == null) return false;
+            if (b == null) return _session.TryEquipArtifact(a.uid, to);
+
+            // Move a into `to` (b returns to the inventory), then put b into the freed `from`.
+            return _session.TryEquipArtifact(a.uid, to) && _session.TryEquipArtifact(b.uid, from);
+        }
+
+        void CancelDrag()
+        {
+            if (!_dragging) return;
+
+            _dragging = false;
+            _dragArtifactUid = 0;
+            _dragFromSlot = -1;
+
+            if (_dragGhost != null)
             {
-                if (pair.Key == null) continue;
-                pair.Key.EnableInClassList("artifact-bag-cell-picked", pair.Value == _pickedArtifactUid);
-                pair.Key.EnableInClassList("artifact-bag-cell-replace", _pickedArtifactSlot >= 0);
+                _dragGhost.RemoveFromHierarchy();
+                _dragGhost = null;
             }
+
+            if (_dragPointerId >= 0)
+            {
+                if (_root.HasPointerCapture(_dragPointerId)) _root.ReleasePointer(_dragPointerId);
+                _dragPointerId = -1;
+            }
+
+            RefreshSlotHighlight();
+            UpdateHint();
+        }
+
+        void UpdateDragGhost()
+        {
+            if (_dragGhost == null) return;
+            Vector2 local = (Vector2)_dragPosition - _root.worldBound.position;
+            _dragGhost.style.left = local.x - 48f;
+            _dragGhost.style.top = local.y - 48f;
+        }
+
+        int HitSlot(Vector2 position)
+        {
+            foreach (var pair in _slotViews)
+            {
+                if (pair.Value != null && pair.Value.worldBound.Contains(position)) return pair.Key;
+            }
+            return -1;
+        }
+
+        /// <summary>Highlight (cached by state; RebuildAll resets the cache): every slot is a drop target while dragging.</summary>
+        void RefreshSlotHighlight()
+        {
+            string signature = _dragging ? "1" : "0";
+            if (signature == _highlightSignature) return;
+            _highlightSignature = signature;
 
             foreach (var pair in _slotViews)
             {
                 if (pair.Value == null) continue;
-                pair.Value.EnableInClassList("artifact-slot-picked", pair.Key == _pickedArtifactSlot);
-                pair.Value.EnableInClassList("artifact-slot-target", _pickedArtifactUid != 0);
+                pair.Value.EnableInClassList("artifact-slot-picked", _dragging && pair.Key == _dragFromSlot);
+                pair.Value.EnableInClassList("artifact-slot-target", _dragging);
             }
         }
+
+        /// <summary>Slot click keeps its old meaning: open the detail of the equipped artifact.</summary>
+        void OnSlotClicked(int slot)
+        {
+            ArtifactInstanceSave inst = _session.GetEquippedArtifact(slot);
+            if (inst != null) OpenDetail(inst.uid);
+        }
+
+        /// <summary>Inventory click keeps its old meaning: open the detail.</summary>
+        void OnBagCellClicked(long uid) => OpenDetail(uid);
 
         // ---------------- Inventory grid ----------------
 
@@ -517,14 +533,14 @@ namespace Game.UI
             }
 
             long uid = inst.uid;
-            var longPress = new LongPressManipulator(() => PickupArtifact(uid));
+            LongPressManipulator longPress = null;
+            longPress = new LongPressManipulator(() => BeginDragFromBag(inst, row, longPress, cell));
             cell.AddManipulator(longPress);
             cell.clicked += () =>
             {
                 if (longPress.ConsumeClickSuppression()) return;
                 OnBagCellClicked(uid);
             };
-            _bagCellUids[cell] = uid;
             return cell;
         }
 
@@ -1298,10 +1314,10 @@ namespace Game.UI
             return scroll;
         }
 
-        /// <summary>One result row: green ✓ success / red ✗ failure.</summary>
+        /// <summary>One result row: green ✓ success / red × failure.</summary>
         Label BuildFuseResultLine(ArtifactFuseRoll roll)
         {
-            string mark = roll.success ? "✓" : "✗";
+            string mark = roll.success ? "✓" : "×";
             string text;
             switch (roll.kind)
             {

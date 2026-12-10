@@ -383,8 +383,11 @@ namespace Game.Data
 
         public bool vibrationOn = true;
 
-        /// <summary>新手引导进度（0=打坐 1=洞府 2=突破 3=探索 4=已完成）。</summary>
+        /// <summary>新手引导进度（0=打坐 1=秘境 2=洞府/功法 3=丹药 4=法宝 5=境界 6=已完成）。</summary>
         public int guideStep;
+
+        /// <summary>引导流程版本：0=旧档未写入（4 步流程），2=当前 6 步流程。步号含义变过，靠它决定是否按数字续走。</summary>
+        public int guideVersion;
     }
 
     /// <summary>升级等级条目。</summary>

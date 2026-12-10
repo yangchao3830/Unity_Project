@@ -285,6 +285,24 @@ namespace Game.Core
             return true;
         }
 
+        /// <summary>
+        /// 拖拽交换两个槽位（或把一方移到空槽）：只交换槽位引用，不折现、不清零、不触发返还。
+        /// 两侧都为空或槽位非法返回 false。
+        /// </summary>
+        public bool TrySwapSlots(int slotA, int slotB)
+        {
+            if (!IsValidSlot(slotA) || !IsValidSlot(slotB) || slotA == slotB) return false;
+
+            string a = GetEquipped(slotA);
+            string b = GetEquipped(slotB);
+            if (string.IsNullOrEmpty(a) && string.IsNullOrEmpty(b)) return false;
+
+            SetEquipped(slotA, b);
+            SetEquipped(slotB, a);
+            Changed?.Invoke();
+            return true;
+        }
+
         /// <summary>覆盖时把槽中原功法换下：等级清零并返还 80% 累计升级消耗（本体保留）。</summary>
         void RefundAndResetOccupant(int slot, string incomingId)
         {

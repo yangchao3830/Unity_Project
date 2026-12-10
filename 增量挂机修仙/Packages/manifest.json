@@ -10,11 +10,12 @@
   ],
   "dependencies": {
     "cn.tuanjie.ai.generators": "file:../.codely-cli/extensions/TJGenerators/Packages/cn.tuanjie.ai.generators",
-    "cn.tuanjie.codely.bridge": "1.0.96",
+    "cn.tuanjie.codely.bridge": "1.0.97",
     "cn.tuanjie.codely.gql": "file:../.codely-cli/extensions/TJQuery/Packages/cn.tuanjie.codely.gql",
     "cn.tuanjie.create.ui": "file:../.codely-cli/extensions/TJUIBuilder/Packages/cn.tuanjie.create.ui",
     "com.coplaydev.unity-mcp": "10.3.0",
     "com.unity.device-simulator.devices": "1.0.1",
+    "com.unity.instantgame": "1.2.3",
     "com.unity.test-framework": "1.1.33",
     "com.unity.textmeshpro": "3.0.9",
     "com.unity.ugui": "1.0.0",

@@ -14,14 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   ProjectConf:
     Appid: "\u589E\u91CF\u6302\u673A\u4FEE\u4ED9"
-    CDN: 
-    assetLoadType: 1
+    CDN: https://a.unity.cn/client_api/v1/buckets/fe873e0e-3b86-4329-be2f-8d45935b631b/release_by_badge/latest/content
+    assetLoadType: 0
     compressDataPackage: 0
     VideoUrl: 
     DST: "D:/WorkProjects/Build/\u589E\u91CF\u6302\u673A\u4FEE\u4ED9"
     StreamCDN: 
     bundleHashLength: 32
-    bundlePathIdentifier: StreamingAssets;
+    bundlePathIdentifier: StreamingAssets;AS;CUS/CustomAB
     bundleExcludeExtensions: json;
     AssetsUrl: 
     MemorySize: 128
@@ -30,7 +30,7 @@ MonoBehaviour:
     Orientation: 0
     bgImageSrc: Assets/_Project/Art/Icons/game_icon_1024.jpg
     isCoverviewCustomized: 1
-    dataFileSubPrefix: 
+    dataFileSubPrefix: CUS
     maxStorage: 200
     defaultReleaseSize: 31457280
     texturesHashLength: 8

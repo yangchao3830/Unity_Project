@@ -101,12 +101,12 @@ PlayerSettings:
   hideHomeButton: 0
   submitAnalytics: 1
   usePlayerLog: 1
-  autoStreaming: 0
-  useFontStreaming: 0
+  autoStreaming: 1
+  useFontStreaming: 1
   maxCacheSize: 0
   maxConcurrentLoad: 0
-  autoStreamingId: 
-  instantGameAppId: 
+  autoStreamingId: /v1/buckets/fe873e0e-3b86-4329-be2f-8d45935b631b/release_by_badge/latest/content
+  instantGameAppId: f2ee1835-524f-452a-bdf3-533cf3f85a94
   dedicatedServerOptimizations: 0
   bakeCollisionMeshes: 0
   forceSingleInstance: 0

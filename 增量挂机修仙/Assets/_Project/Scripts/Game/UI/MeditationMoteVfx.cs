@@ -22,7 +22,17 @@ namespace Game.UI
         [Tooltip("启动后延迟多少秒再开始生成粒子（留给首帧初始化，降低启动耗时）")]
         [SerializeField] float startDelay = 1.5f;
 
+        [Tooltip("开启后三层生成速率/寿命由当前大境界档位决定，上面的密度滑条仅作手动覆盖用")]
+        [SerializeField] bool realmRateMode = true;
+
+        [Tooltip("境界档位档案；空 = 用代码内默认 8 档")]
+        [SerializeField] MeditationMoteRealmTiers realmTiers;
+
         float _startElapsed;
+        int _realmOrder;                    // 0 = 未设置（退回档案密度）
+        MeditationMoteRealmTiers _defaultTiers;
+        readonly int[] _aliveByLayer = new int[3];
+        readonly int[] _quota = new int[3];
 
         const float CenterX = 540f;      // 设计坐标 1080 宽的中轴（头顶汇聚中心）
         const int LayerGold = 0;         // 金尘（修为）
@@ -130,7 +140,7 @@ namespace Game.UI
 
             _pool.Clear();
             if (_fallback == null) _fallback = ScriptableObject.CreateInstance<MeditationMoteTuning>();
-            (tuning != null ? tuning : _fallback).Resolve(_resolved);
+            RefreshResolved();
             EnsurePool(_resolved.maxAlive);
             _initialized = true;
             return true;
@@ -143,13 +153,50 @@ namespace Game.UI
         {
             tuning = profile;
             if (_fallback == null) _fallback = ScriptableObject.CreateInstance<MeditationMoteTuning>();
-            (profile != null ? profile : _fallback).Resolve(_resolved);
-            if (!_resolved.enabled) { ClearAlive(); _converging = false; _tapWindowLeft = 0f; }
-            if (_initialized) EnsurePool(_resolved.maxAlive);
+            RefreshResolved();
         }
 
         /// <summary>当前生效的快照（自检/面板展示用，勿改）。</summary>
         public MeditationMoteTuning.Resolved ResolvedForInspection => _resolved;
+
+        /// <summary>设置当前大境界序号（1 起）；只有变化时才重算快照，供 controller 每帧调用也安全。</summary>
+        public void SetRealmOrder(int order)
+        {
+            if (!realmRateMode) return;
+            if (_realmOrder == order) return;
+            _realmOrder = Mathf.Clamp(order, 1, MeditationMoteRealmTiers.TierCount);
+            RefreshResolved();
+        }
+
+        /// <summary>把档案 + 当前境界档位重新解析成运行时快照（单一应用路径）。</summary>
+        void RefreshResolved()
+        {
+            var profile = tuning != null ? tuning : _fallback;
+            if (profile == null) return;
+            if (realmRateMode && _realmOrder > 0)
+            {
+                if (_defaultTiers == null) _defaultTiers = ScriptableObject.CreateInstance<MeditationMoteRealmTiers>();
+                var tiers = realmTiers != null ? realmTiers : _defaultTiers;
+                var tier = tiers.Get(_realmOrder);
+                profile.ResolveForRealm(_resolved, tier.goldPerSecond, tier.stonePerSecond,
+                    tier.goldPerSecond * tiers.sparkleRatio, tier.lifetimeScale);
+            }
+            else profile.Resolve(_resolved);
+
+            if (!_resolved.enabled) { ClearAlive(); _converging = false; _tapWindowLeft = 0f; }
+            UpdateQuotas();
+            if (_initialized) EnsurePool(_resolved.maxAlive);
+        }
+
+        /// <summary>按目标同屏占比分配槽位，避免生成最快的金尘把星尘/蓝尘饿死。</summary>
+        void UpdateQuotas()
+        {
+            // 常态 24 槽：金尘 60% / 星尘 12% / 蓝尘 28%；爆发期按 3 倍池同比放大
+            int total = _converging ? _resolved.maxAlive * 3 : _resolved.maxAlive;
+            _quota[0] = Mathf.Max(1, Mathf.RoundToInt(total * 0.60f));
+            _quota[1] = Mathf.Max(1, Mathf.RoundToInt(total * 0.12f));
+            _quota[2] = Mathf.Max(1, Mathf.RoundToInt(total * 0.28f));
+        }
 
         // ---------------- 点击汇聚（controller 调用） ----------------
 
@@ -166,6 +213,7 @@ namespace Game.UI
                 _converging = true;
                 // 点击期爆发密度会让常驻粒子寿命内占满基础池，预留两段式飞行余量
                 EnsurePool(_resolved.maxAlive * 2 + 24);
+                UpdateQuotas();
             }
         }
 
@@ -181,6 +229,7 @@ namespace Game.UI
         void EndConvergeWindow()
         {
             _converging = false;
+            UpdateQuotas();
             if (!_hasBadges) return;
             for (int i = 0; i < _pool.Count; i++)
             {
@@ -221,6 +270,18 @@ namespace Game.UI
             }
         }
 
+        /// <summary>回收爆发期多出来的空闲槽位；在飞的粒子保留，等自然回收后池容量回落。</summary>
+        void ShrinkPool(int target)
+        {
+            for (int i = _pool.Count - 1; i >= target; i--)
+            {
+                var m = _pool[i];
+                if (m.alive) continue;
+                m.el.RemoveFromHierarchy();
+                _pool.RemoveAt(i);
+            }
+        }
+
         // ---------------- 粒子生命周期 ----------------
 
         Mote ClaimFree()
@@ -235,12 +296,14 @@ namespace Game.UI
             if (!_resolved.enabled) return;
             if (layer == 1 && !_resolved.sparklesEnabled) return;
             if (layer == 2 && !_resolved.stoneEnabled) return;
+            if (_aliveByLayer[layer] >= _quota[layer]) return;
             var r = _resolved;
             Mote m = ClaimFree();
             if (m == null) return;
 
             m.layer = layer;
             m.alive = true;
+            _aliveByLayer[layer]++;
             m.t = 0f;
             m.settle = false;
 
@@ -337,6 +400,8 @@ namespace Game.UI
                 s.opacity = m.peakAlpha * fade;
                 s.scale = new Scale(new Vector3(scale, scale, 1f));
             }
+            // 爆发窗口结束后逐步回收多余空闲槽位，严格守住常态 24 的预算
+            if (!_converging && _pool.Count > _resolved.maxAlive) ShrinkPool(_resolved.maxAlive);
         }
 
         int CountOtherAliveSettle(int layer, Mote self)
@@ -355,6 +420,7 @@ namespace Game.UI
             bool wasSettle = m.settle;
             int layer = m.layer;
             m.alive = false;
+            if (layer >= 0 && layer < 3) _aliveByLayer[layer]--;
             m.settle = false;
             m.toBadge = false;
             m.el.style.display = DisplayStyle.None;
@@ -384,6 +450,7 @@ namespace Game.UI
         void OnDestroy()
         {
             if (_fallback != null) Destroy(_fallback);
+            if (_defaultTiers != null) Destroy(_defaultTiers);
         }
     }
 }

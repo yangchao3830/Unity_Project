@@ -147,6 +147,27 @@ namespace Game.UI
             r.color[2] = stoneColor;
         }
 
+        /// <summary>
+        /// 在 Resolve 基础上按大境界档位覆盖三层生成速率与寿命。
+        /// 速率直接换算成间隔（1/速率），不再经过 density 倍率；
+        /// 寿命直接按基准 × 档位倍率求值，不受风格预设的 lifetime 倍率干扰。
+        /// 尺寸/亮度/颜色/轨迹仍沿用 Resolve 的档案值。
+        /// </summary>
+        public void ResolveForRealm(Resolved r, float goldPerSecond, float stonePerSecond,
+            float sparklePerSecond, float lifetimeScale)
+        {
+            Resolve(r);
+            if (goldPerSecond <= 0f) return;
+            float scale = Mathf.Clamp(lifetimeScale, 0.4f, 2.5f);
+            r.interval[0] = 1f / Mathf.Max(0.001f, goldPerSecond);
+            r.interval[1] = 1f / Mathf.Max(0.001f, sparklePerSecond);
+            r.interval[2] = 1f / Mathf.Max(0.001f, stonePerSecond);
+            // 基准寿命：金尘 5.5s / 星尘 3.6s×0.7 / 灵石尘 4.8s（与 Resolve 注释一致）
+            r.baseDuration[0] = 5.5f * scale;
+            r.baseDuration[1] = 3.6f * 0.7f * scale;
+            r.baseDuration[2] = 4.8f * scale;
+        }
+
         /// <summary>风格预设：从交付定档出发覆盖差异项，预设显式打开两层开关（预设不承载关闭语义）。</summary>
         public static void ApplyPreset(MeditationMoteTuning t, string preset)
         {

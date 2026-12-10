@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 71d08b69782f6b145923e89a25294454, type: 3}
+  m_Name: MeditationMoteRealmTiers
+  m_EditorClassIdentifier: 
+  sparkleRatio: 0.43
+  tiers:
+  - name: "\u70BC\u6C14"
+    goldPerSecond: 1
+    stonePerSecond: 1
+    lifetimeScale: 1
+  - name: "\u7B51\u57FA"
+    goldPerSecond: 1.5
+    stonePerSecond: 1.2
+    lifetimeScale: 1
+  - name: "\u7ED3\u4E39"
+    goldPerSecond: 2
+    stonePerSecond: 1.5
+    lifetimeScale: 1
+  - name: "\u5143\u5A74"
+    goldPerSecond: 2.5
+    stonePerSecond: 1.7
+    lifetimeScale: 0.97
+  - name: "\u5316\u795E"
+    goldPerSecond: 3.5
+    stonePerSecond: 2
+    lifetimeScale: 0.73
+  - name: "\u70BC\u865A"
+    goldPerSecond: 4
+    stonePerSecond: 2.5
+    lifetimeScale: 0.62
+  - name: "\u5408\u4F53"
+    goldPerSecond: 5
+    stonePerSecond: 2.7
+    lifetimeScale: 0.52
+  - name: "\u5927\u4E58"
+    goldPerSecond: 5.5
+    stonePerSecond: 3
+    lifetimeScale: 0.47

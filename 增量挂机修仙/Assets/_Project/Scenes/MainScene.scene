@@ -353,6 +353,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   tuning: {fileID: 11400000, guid: ea43c580a80d3f2459492ed78f6a1e3e, type: 2}
   startDelay: 1.5
+  realmRateMode: 1
+  realmTiers: {fileID: 11400000, guid: 2b747708805e31f419c9b55982f1afd7, type: 2}
 --- !u!114 &1966326132
 MonoBehaviour:
   m_ObjectHideFlags: 0

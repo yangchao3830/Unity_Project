@@ -4,21 +4,2203 @@
 AutoStreamingSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  mSearchMode: 15
+  mSearchMode: 7
   mCustomSearchFile: 
   mTextureSearchString: 
   mMeshSearchString: 
-  mTextures: []
-  mAudios: []
+  mTextures:
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: "Assets/_Project/Fonts/Body/\u601D\u6E90\u9ED1\u4F53-Regular SDF Static.asset"
+    assetName: "\u601D\u6E90\u9ED1\u4F53-Regular SDF Static Atlas 0"
+    localFileId: -6913034548174084405
+    rtMem: 4194304
+    warningFlag: 1
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 2048
+    height: 2048
+    abSize: 1312089
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_bg_nofigure_plain_1080x1920.png
+    assetName: ui_main_bg_nofigure_plain_1080x1920
+    localFileId: 2800000
+    rtMem: 262656
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 576
+    height: 1024
+    abSize: 248023
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/VFX/ui_main_fx_aura_ring.png
+    assetName: ui_main_fx_aura_ring
+    localFileId: 2800000
+    rtMem: 116960
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 509
+    abSize: 76439
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure.png
+    assetName: ui_main_meditate_figure
+    localFileId: 2800000
+    rtMem: 100448
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 434
+    abSize: 49234
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_zhuji.png
+    assetName: ui_main_meditate_figure_zhuji
+    localFileId: 2800000
+    rtMem: 100448
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 434
+    abSize: 60035
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_jindan.png
+    assetName: ui_main_meditate_figure_jindan
+    localFileId: 2800000
+    rtMem: 100448
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 434
+    abSize: 69338
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_yuanying.png
+    assetName: ui_main_meditate_figure_yuanying
+    localFileId: 2800000
+    rtMem: 100448
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 434
+    abSize: 71817
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_huashen.png
+    assetName: ui_main_meditate_figure_huashen
+    localFileId: 2800000
+    rtMem: 100448
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 434
+    abSize: 57643
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_lianxu.png
+    assetName: ui_main_meditate_figure_lianxu
+    localFileId: 2800000
+    rtMem: 100448
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 434
+    abSize: 65401
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_heti.png
+    assetName: ui_main_meditate_figure_heti
+    localFileId: 2800000
+    rtMem: 100448
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 434
+    abSize: 59358
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_dacheng.png
+    assetName: ui_main_meditate_figure_dacheng
+    localFileId: 2800000
+    rtMem: 100448
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 434
+    abSize: 53093
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/VFX/ui_fx_mote_soft.png
+    assetName: ui_fx_mote_soft
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 4073
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_top_bar.png
+    assetName: ui_top_bar
+    localFileId: 2800000
+    rtMem: 117648
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 1024
+    height: 256
+    abSize: 111353
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_progress_track.png
+    assetName: ui_progress_track
+    localFileId: 2800000
+    rtMem: 15264
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 634
+    height: 52
+    abSize: 15109
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Panels/ui_progress_fill.png
+    assetName: ui_progress_fill
+    localFileId: 2800000
+    rtMem: 4720
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 354
+    height: 26
+    abSize: 4711
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_chip_stone.png
+    assetName: ui_chip_stone
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 192
+    height: 48
+    abSize: 4155
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_icon_settings.png
+    assetName: ui_icon_settings
+    localFileId: 2800000
+    rtMem: 1936
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 64
+    height: 64
+    abSize: 2028
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_btn_breakthrough.png
+    assetName: ui_btn_breakthrough
+    localFileId: 2800000
+    rtMem: 2880
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 120
+    height: 50
+    abSize: 2979
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_icon_cultivation.png
+    assetName: ui_icon_cultivation
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 95
+    height: 96
+    abSize: 4174
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_icon_power.png
+    assetName: ui_icon_power
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 91
+    height: 96
+    abSize: 3757
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_icon_stone.png
+    assetName: ui_icon_stone
+    localFileId: 2800000
+    rtMem: 3584
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 79
+    height: 96
+    abSize: 3470
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_qinglian.png
+    assetName: ui_codex_qinglian
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7509
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_fentian.png
+    assetName: ui_codex_fentian
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7586
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_juling.png
+    assetName: ui_codex_juling
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7722
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_zixiao.png
+    assetName: ui_codex_zixiao
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7504
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_qiankun.png
+    assetName: ui_codex_qiankun
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7616
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_zhenyue.png
+    assetName: ui_codex_zhenyue
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7596
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_jiuzhuan.png
+    assetName: ui_codex_jiuzhuan
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7564
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_tiancan.png
+    assetName: ui_codex_tiancan
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7694
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_hetu.png
+    assetName: ui_codex_hetu
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7739
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_codex_taixu.png
+    assetName: ui_codex_taixu
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7666
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_talent_insight.png
+    assetName: ui_talent_insight
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7336
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_talent_power.png
+    assetName: ui_talent_power
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7729
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_talent_fortune.png
+    assetName: ui_talent_fortune
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7510
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_talent_daoxin.png
+    assetName: ui_talent_daoxin
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7720
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_talent_void.png
+    assetName: ui_talent_void
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 7734
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Dialogs/ui_btn_jade_9s.png
+    assetName: ui_btn_jade_9s
+    localFileId: 2800000
+    rtMem: 28896
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 125
+    abSize: 27740
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_btn_common_side.png
+    assetName: ui_btn_common_side
+    localFileId: 2800000
+    rtMem: 5120
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 120
+    height: 92
+    abSize: 5225
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_bottom_bar_9s.png
+    assetName: ui_bottom_bar_9s
+    localFileId: 2800000
+    rtMem: 16512
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 69
+    abSize: 15158
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_btn_common_bottom.png
+    assetName: ui_btn_common_bottom
+    localFileId: 2800000
+    rtMem: 10032
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 195
+    height: 112
+    abSize: 10059
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_quest.png
+    assetName: ui_nav_quest
+    localFileId: 2800000
+    rtMem: 5120
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 120
+    height: 92
+    abSize: 5150
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_encounter.png
+    assetName: ui_nav_encounter
+    localFileId: 2800000
+    rtMem: 5120
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 120
+    height: 92
+    abSize: 5181
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_secret.png
+    assetName: ui_nav_secret
+    localFileId: 2800000
+    rtMem: 5120
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 120
+    height: 92
+    abSize: 5197
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_tower.png
+    assetName: ui_nav_tower
+    localFileId: 2800000
+    rtMem: 5120
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 120
+    height: 92
+    abSize: 5176
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_skill.png
+    assetName: ui_nav_skill
+    localFileId: 2800000
+    rtMem: 10032
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 195
+    height: 112
+    abSize: 10061
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_pill.png
+    assetName: ui_nav_pill
+    localFileId: 2800000
+    rtMem: 10032
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 195
+    height: 112
+    abSize: 10036
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_shop.png
+    assetName: ui_nav_shop
+    localFileId: 2800000
+    rtMem: 10032
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 195
+    height: 112
+    abSize: 10078
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_cave.png
+    assetName: ui_nav_cave
+    localFileId: 2800000
+    rtMem: 10032
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 195
+    height: 112
+    abSize: 9930
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_artifact.png
+    assetName: ui_nav_artifact
+    localFileId: 2800000
+    rtMem: 10032
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 195
+    height: 112
+    abSize: 9936
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_nav_ascension.png
+    assetName: ui_nav_ascension
+    localFileId: 2800000
+    rtMem: 10032
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 195
+    height: 112
+    abSize: 10013
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_tower_bg_portrait_1080x1920.png
+    assetName: ui_tower_bg_portrait_1080x1920
+    localFileId: 2800000
+    rtMem: 262656
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 576
+    height: 1024
+    abSize: 244706
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_pill_bg_portrait_720x1280.png
+    assetName: ui_pill_bg_portrait_720x1280
+    localFileId: 2800000
+    rtMem: 410880
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 720
+    height: 1280
+    abSize: 397175
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_cave_bg_portrait_720x1280.png
+    assetName: ui_cave_bg_portrait_720x1280
+    localFileId: 2800000
+    rtMem: 410880
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 720
+    height: 1280
+    abSize: 397732
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_ascension_bg_portrait_720x1280.png
+    assetName: ui_ascension_bg_portrait_720x1280
+    localFileId: 2800000
+    rtMem: 410880
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 720
+    height: 1280
+    abSize: 402159
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Dialogs/ui_btn_chip_stone_9s.png
+    assetName: ui_btn_chip_stone_9s
+    localFileId: 2800000
+    rtMem: 52288
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 227
+    abSize: 47371
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Dialogs/ui_dialog_title_9s.png
+    assetName: ui_dialog_title_9s
+    localFileId: 2800000
+    rtMem: 13760
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 58
+    abSize: 13133
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png
+    assetName: ui_btn_gold_9s
+    localFileId: 2800000
+    rtMem: 28896
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 122
+    abSize: 26544
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Dialogs/ui_btn_dark_9s.png
+    assetName: ui_btn_dark_9s
+    localFileId: 2800000
+    rtMem: 28896
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 122
+    abSize: 26967
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Dialogs/ui_dialog_box_9s.png
+    assetName: ui_dialog_box_9s
+    localFileId: 2800000
+    rtMem: 81184
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 354
+    abSize: 78012
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_hp_track.png
+    assetName: ui_hp_track
+    localFileId: 2800000
+    rtMem: 15264
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 634
+    height: 52
+    abSize: 14876
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Panels/ui_hp_fill.png
+    assetName: ui_hp_fill
+    localFileId: 2800000
+    rtMem: 4720
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 354
+    height: 26
+    abSize: 4722
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Backgrounds/ui_battle_bg_portrait_720x1280.png
+    assetName: ui_battle_bg_portrait_720x1280
+    localFileId: 2800000
+    rtMem: 410880
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 720
+    height: 1280
+    abSize: 393373
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_secret_row_1.png
+    assetName: ui_secret_row_1
+    localFileId: 2800000
+    rtMem: 39904
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 174
+    abSize: 14301
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_secret_row_2.png
+    assetName: ui_secret_row_2
+    localFileId: 2800000
+    rtMem: 39904
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 174
+    abSize: 14955
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_secret_row_3.png
+    assetName: ui_secret_row_3
+    localFileId: 2800000
+    rtMem: 39904
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 174
+    abSize: 14849
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_secret_row_4.png
+    assetName: ui_secret_row_4
+    localFileId: 2800000
+    rtMem: 39904
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 174
+    abSize: 14822
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_secret_row_5.png
+    assetName: ui_secret_row_5
+    localFileId: 2800000
+    rtMem: 39904
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 174
+    abSize: 14378
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_secret_row_6.png
+    assetName: ui_secret_row_6
+    localFileId: 2800000
+    rtMem: 39904
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 174
+    abSize: 15044
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_secret_row_7.png
+    assetName: ui_secret_row_7
+    localFileId: 2800000
+    rtMem: 39904
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 174
+    abSize: 14923
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_1.png
+    assetName: ui_monster_secret_1
+    localFileId: 2800000
+    rtMem: 118336
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 511
+    height: 512
+    abSize: 96542
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Tower/ui_monster_tower.png
+    assetName: ui_monster_tower
+    localFileId: 2800000
+    rtMem: 118336
+    warningFlag: 1
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 512
+    abSize: 93450
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_2.png
+    assetName: ui_monster_secret_2
+    localFileId: 2800000
+    rtMem: 118336
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 511
+    abSize: 89029
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_3.png
+    assetName: ui_monster_secret_3
+    localFileId: 2800000
+    rtMem: 114208
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 498
+    height: 512
+    abSize: 89440
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_4.png
+    assetName: ui_monster_secret_4
+    localFileId: 2800000
+    rtMem: 116960
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 510
+    height: 512
+    abSize: 106562
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_5.png
+    assetName: ui_monster_secret_5
+    localFileId: 2800000
+    rtMem: 99072
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 429
+    height: 512
+    abSize: 72114
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_6.png
+    assetName: ui_monster_secret_6
+    localFileId: 2800000
+    rtMem: 92192
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 400
+    abSize: 75009
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_7.png
+    assetName: ui_monster_secret_7
+    localFileId: 2800000
+    rtMem: 112832
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 512
+    height: 488
+    abSize: 92607
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/skill_frame_quality.png
+    assetName: skill_frame_quality
+    localFileId: 2800000
+    rtMem: 65536
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 128
+    abSize: 26340
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/skill_slot.png
+    assetName: skill_slot
+    localFileId: 2800000
+    rtMem: 82944
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 144
+    height: 144
+    abSize: 52085
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_tuna_auto.png
+    assetName: icon_skill_tuna_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 13689
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_tuna_tap.png
+    assetName: icon_skill_tuna_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 11644
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_tuna_crit.png
+    assetName: icon_skill_tuna_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 11551
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_ningqi_auto.png
+    assetName: icon_skill_ningqi_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 12371
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_ningqi_tap.png
+    assetName: icon_skill_ningqi_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 9747
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_ningqi_crit.png
+    assetName: icon_skill_ningqi_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 8731
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_changchun_auto.png
+    assetName: icon_skill_changchun_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 10849
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_changchun_tap.png
+    assetName: icon_skill_changchun_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 12237
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_changchun_crit.png
+    assetName: icon_skill_changchun_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 10082
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhuangong_auto.png
+    assetName: icon_skill_zhuangong_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 10034
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhuangong_tap.png
+    assetName: icon_skill_zhuangong_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 14741
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhuangong_crit.png
+    assetName: icon_skill_zhuangong_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 10644
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_wuxing_auto.png
+    assetName: icon_skill_wuxing_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 13266
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_wuxing_tap.png
+    assetName: icon_skill_wuxing_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 12939
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_wuxing_crit.png
+    assetName: icon_skill_wuxing_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 15425
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_xuanyang_auto.png
+    assetName: icon_skill_xuanyang_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 19797
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_xuanyang_tap.png
+    assetName: icon_skill_xuanyang_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 14732
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_xuanyang_crit.png
+    assetName: icon_skill_xuanyang_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 17781
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_qingxin_auto.png
+    assetName: icon_skill_qingxin_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 14365
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_qingxin_tap.png
+    assetName: icon_skill_qingxin_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 10995
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_qingxin_crit.png
+    assetName: icon_skill_qingxin_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 15383
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zifu_auto.png
+    assetName: icon_skill_zifu_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 17378
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zifu_tap.png
+    assetName: icon_skill_zifu_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 14922
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zifu_crit.png
+    assetName: icon_skill_zifu_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 19466
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhoutian_auto.png
+    assetName: icon_skill_zhoutian_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 11377
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhoutian_tap.png
+    assetName: icon_skill_zhoutian_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 16524
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhoutian_crit.png
+    assetName: icon_skill_zhoutian_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 9625
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_taishang_auto.png
+    assetName: icon_skill_taishang_auto
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 15217
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_taishang_tap.png
+    assetName: icon_skill_taishang_tap
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 14913
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Skills/icon_skill_taishang_crit.png
+    assetName: icon_skill_taishang_crit
+    localFileId: 2800000
+    rtMem: 36864
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 18095
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/icon_pill_pill_juqi.png
+    assetName: icon_pill_pill_juqi
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 4131
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/icon_pill_pill_jizhu.png
+    assetName: icon_pill_pill_jizhu
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 3840
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/icon_pill_pill_hujie.png
+    assetName: icon_pill_pill_hujie
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 4036
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/icon_pill_pill_xuanbing.png
+    assetName: icon_pill_pill_xuanbing
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 4073
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/icon_pill_pill_youming.png
+    assetName: icon_pill_pill_youming
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 4175
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/icon_pill_pill_liekong.png
+    assetName: icon_pill_pill_liekong
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 4110
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/icon_pill_pill_hundun.png
+    assetName: icon_pill_pill_hundun
+    localFileId: 2800000
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 96
+    abSize: 4048
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_1_cult_auto.png
+    assetName: ui_artifact_1_cult_auto
+    localFileId: 2800000
+    rtMem: 7392
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 121
+    height: 128
+    abSize: 7314
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_1_cult_tap.png
+    assetName: ui_artifact_1_cult_tap
+    localFileId: 2800000
+    rtMem: 5984
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 97
+    height: 128
+    abSize: 5653
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_1_cult_crit.png
+    assetName: ui_artifact_1_cult_crit
+    localFileId: 2800000
+    rtMem: 7040
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 120
+    abSize: 6026
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_1_stone_auto.png
+    assetName: ui_artifact_1_stone_auto
+    localFileId: 2800000
+    rtMem: 7392
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 125
+    height: 128
+    abSize: 7253
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_1_stone_tap.png
+    assetName: ui_artifact_1_stone_tap
+    localFileId: 2800000
+    rtMem: 7040
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 119
+    abSize: 7074
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_1_stone_crit.png
+    assetName: ui_artifact_1_stone_crit
+    localFileId: 2800000
+    rtMem: 6688
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 110
+    height: 128
+    abSize: 6351
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_1_power.png
+    assetName: ui_artifact_1_power
+    localFileId: 2800000
+    rtMem: 7040
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 117
+    height: 128
+    abSize: 6856
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_2_cult_auto.png
+    assetName: ui_artifact_2_cult_auto
+    localFileId: 2800000
+    rtMem: 5632
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 96
+    height: 128
+    abSize: 5413
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_2_cult_tap.png
+    assetName: ui_artifact_2_cult_tap
+    localFileId: 2800000
+    rtMem: 7040
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 115
+    height: 128
+    abSize: 6449
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_2_cult_crit.png
+    assetName: ui_artifact_2_cult_crit
+    localFileId: 2800000
+    rtMem: 7040
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 120
+    height: 128
+    abSize: 6987
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_2_stone_auto.png
+    assetName: ui_artifact_2_stone_auto
+    localFileId: 2800000
+    rtMem: 6336
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 106
+    height: 128
+    abSize: 6123
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_2_stone_tap.png
+    assetName: ui_artifact_2_stone_tap
+    localFileId: 2800000
+    rtMem: 5984
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 98
+    abSize: 5710
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_2_stone_crit.png
+    assetName: ui_artifact_2_stone_crit
+    localFileId: 2800000
+    rtMem: 7392
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 125
+    abSize: 7303
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_2_power.png
+    assetName: ui_artifact_2_power
+    localFileId: 2800000
+    rtMem: 5984
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 99
+    height: 128
+    abSize: 5901
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_3_cult_auto.png
+    assetName: ui_artifact_3_cult_auto
+    localFileId: 2800000
+    rtMem: 7040
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 116
+    abSize: 6824
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_3_cult_tap.png
+    assetName: ui_artifact_3_cult_tap
+    localFileId: 2800000
+    rtMem: 7040
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 116
+    abSize: 6938
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_3_cult_crit.png
+    assetName: ui_artifact_3_cult_crit
+    localFileId: 2800000
+    rtMem: 7040
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 116
+    abSize: 7009
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_3_stone_auto.png
+    assetName: ui_artifact_3_stone_auto
+    localFileId: 2800000
+    rtMem: 7392
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 125
+    height: 128
+    abSize: 7377
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_3_stone_tap.png
+    assetName: ui_artifact_3_stone_tap
+    localFileId: 2800000
+    rtMem: 7392
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 122
+    height: 128
+    abSize: 6834
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_3_stone_crit.png
+    assetName: ui_artifact_3_stone_crit
+    localFileId: 2800000
+    rtMem: 6688
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 114
+    abSize: 6764
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_3_power.png
+    assetName: ui_artifact_3_power
+    localFileId: 2800000
+    rtMem: 7392
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 126
+    abSize: 5738
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_auto.png
+    assetName: ui_artifact_4_cult_auto
+    localFileId: 2800000
+    rtMem: 7040
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 120
+    abSize: 7007
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_tap.png
+    assetName: ui_artifact_4_cult_tap
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 127
+    abSize: 7240
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_crit.png
+    assetName: ui_artifact_4_cult_crit
+    localFileId: 2800000
+    rtMem: 6688
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 114
+    height: 128
+    abSize: 6786
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_auto.png
+    assetName: ui_artifact_4_stone_auto
+    localFileId: 2800000
+    rtMem: 7392
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 125
+    height: 128
+    abSize: 7377
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_tap.png
+    assetName: ui_artifact_4_stone_tap
+    localFileId: 2800000
+    rtMem: 7392
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 125
+    abSize: 7111
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_crit.png
+    assetName: ui_artifact_4_stone_crit
+    localFileId: 2800000
+    rtMem: 7392
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 123
+    abSize: 7467
+  - serializedVersion: 2
+    onDemandDownload: 1
+    assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_power.png
+    assetName: ui_artifact_4_power
+    localFileId: 2800000
+    rtMem: 7744
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 196640
+    width: 128
+    height: 127
+    abSize: 7722
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: check-dash
+    localFileId: -6527069497977903076
+    rtMem: 2304
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 24
+    height: 24
+    abSize: 120
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: check
+    localFileId: -6090568113533005507
+    rtMem: 2304
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 24
+    height: 24
+    abSize: 184
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: arrow-up@2x
+    localFileId: -4528830608231651361
+    rtMem: 9216
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 48
+    height: 48
+    abSize: 465
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: arrow-right
+    localFileId: -4521532143779581420
+    rtMem: 2304
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 24
+    height: 24
+    abSize: 232
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: arrow-left
+    localFileId: -3753015318093942961
+    rtMem: 2304
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 24
+    height: 24
+    abSize: 235
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: arrow-left@2x
+    localFileId: -2236324273849735119
+    rtMem: 9216
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 48
+    height: 48
+    abSize: 363
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: arrow-down@2x
+    localFileId: -1304905567622442630
+    rtMem: 9216
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 48
+    height: 48
+    abSize: 480
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: arrow-right@2x
+    localFileId: -1087164816274819069
+    rtMem: 9216
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 48
+    height: 48
+    abSize: 356
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: arrow-up
+    localFileId: 1169890249420208065
+    rtMem: 2304
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 24
+    height: 24
+    abSize: 272
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: console.infoicon
+    localFileId: 2346436936791262179
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 32
+    height: 32
+    abSize: 1038
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: checkmark
+    localFileId: 3316425174430470091
+    rtMem: 1024
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 16
+    height: 16
+    abSize: 312
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: dropdown-arrow
+    localFileId: 3506167780502562645
+    rtMem: 400
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 10
+    height: 10
+    abSize: 230
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: arrow-down
+    localFileId: 4154780841294389669
+    rtMem: 2304
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 24
+    height: 24
+    abSize: 282
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: check-dash@2x
+    localFileId: 4456449167576933126
+    rtMem: 9216
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 48
+    height: 48
+    abSize: 177
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: Font Texture
+    localFileId: 4561253339802451974
+    rtMem: 65536
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 256
+    height: 256
+    abSize: 55
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: console.warnicon
+    localFileId: 4584671053970592468
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 32
+    height: 32
+    abSize: 566
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: check@2x
+    localFileId: 7433338533053954386
+    rtMem: 9216
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 48
+    height: 48
+    abSize: 269
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: console.erroricon
+    localFileId: 8228938214290033325
+    rtMem: 4096
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 32
+    height: 32
+    abSize: 469
+  - serializedVersion: 2
+    onDemandDownload: 0
+    assetPath: Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+    assetName: dropdown-arrow@2x
+    localFileId: 8300712400058098730
+    rtMem: 1600
+    warningFlag: 0
+    refs:
+    - 0
+    maxPlaceholderSize: 589856
+    width: 20
+    height: 20
+    abSize: 354
+  mAudios:
+  - onDemandDownload: 0
+    assetPath: Assets/_Project/Audio/Music/bgm_cave_meditation_01.wav
+    assetName: bgm_cave_meditation_01
+    localFileId: 8300000
+    rtMem: 489230
+    warningFlag: 0
+    refs:
+    - 0
+  - onDemandDownload: 0
+    assetPath: Assets/_Project/Audio/SFX/UI/ui_click_01.wav
+    assetName: ui_click_01
+    localFileId: 8300000
+    rtMem: 11431
+    warningFlag: 0
+    refs:
+    - 0
+  - onDemandDownload: 0
+    assetPath: Assets/_Project/Audio/SFX/Combat/breakthrough_01.wav
+    assetName: breakthrough_01
+    localFileId: 8300000
+    rtMem: 26541
+    warningFlag: 0
+    refs:
+    - 0
+  - onDemandDownload: 0
+    assetPath: Assets/_Project/Audio/SFX/Combat/attack_swing_01.wav
+    assetName: attack_swing_01
+    localFileId: 8300000
+    rtMem: 11321
+    warningFlag: 0
+    refs:
+    - 0
+  - onDemandDownload: 0
+    assetPath: Assets/_Project/Audio/SFX/Combat/monster_hurt_01.wav
+    assetName: monster_hurt_01
+    localFileId: 8300000
+    rtMem: 11114
+    warningFlag: 0
+    refs:
+    - 0
+  - onDemandDownload: 0
+    assetPath: Assets/_Project/Audio/SFX/Combat/player_hurt_01.wav
+    assetName: player_hurt_01
+    localFileId: 8300000
+    rtMem: 10919
+    warningFlag: 0
+    refs:
+    - 0
+  - onDemandDownload: 0
+    assetPath: Assets/_Project/Audio/SFX/UI/tap_gain_01.wav
+    assetName: tap_gain_01
+    localFileId: 8300000
+    rtMem: 11931
+    warningFlag: 0
+    refs:
+    - 0
   mMeshes: []
   mAnimations: []
-  mScenes: []
+  mScenes:
+  - onDemandDownload: 0
+    assetPath: Assets/_Project/Scenes/MainScene.scene
+    assetName: 
+    localFileId: -1
+    rtMem: 0
+    warningFlag: 0
+    refs: []
   mConfigCCD:
     useCCD: 0
-    uosSecret: 
-    uosAppid: 
-    bucketUuid: 
-    bucketName: 
-    badgeName: 
+    uosSecret: b0a907672ff1415d9514ade56123e83a
+    uosAppid: f2ee1835-524f-452a-bdf3-533cf3f85a94
+    bucketUuid: fe873e0e-3b86-4329-be2f-8d45935b631b
+    bucketName: v1
+    badgeName: latest
     ttAppid: 
     targetPlatfrom: 

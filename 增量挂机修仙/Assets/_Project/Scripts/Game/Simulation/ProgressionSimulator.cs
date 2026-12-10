@@ -123,7 +123,7 @@ namespace Game.Simulation
                 session.Tick(stepSeconds);
                 elapsed += stepSeconds;
 
-                BuyAffordable(session, upgradeIds);
+                BuyAffordable(session, configs, upgradeIds);
 
                 if (profile == SimProfile.Active) ActLikeActivePlayer(session);
 
@@ -172,7 +172,7 @@ namespace Game.Simulation
             return result;
         }
 
-        static void BuyAffordable(GameSession session, List<string> upgradeIds)
+        static void BuyAffordable(GameSession session, GameConfigs configs, List<string> upgradeIds)
         {
             int purchases = 0;
 
@@ -183,8 +183,103 @@ namespace Game.Simulation
                 if (session.Upgrades.IsMaxLevel(id)) continue;
                 if (!session.Upgrades.CanUpgrade(id)) continue;
 
+                // 功法 v2：升级只对已拥有且装备的功法生效。
+                // 策略：先买本体占空槽；槽满后只在「新功法自动线强度 + 可成套收益」明显更高时换装，
+                // 避免模拟器把钱花在永远上不了场的功法上（换来换去会被 80% 返还惩罚，故设阈值）。
+                if (configs.Skills.TryGet(id, out SkillRow skill))
+                {
+                    if (!session.SkillLoadout.IsOwned(id))
+                    {
+                        if (session.SkillLoadout.HasEmptySlot())
+                        {
+                            if (session.SkillLoadout.TryAcquire(skill)) purchases++;
+                            continue;
+                        }
+                        if (!ShouldSwapIn(session, configs, skill)) continue;
+                        if (session.SkillLoadout.TryAcquire(skill) && SwapIntoWeakestSlot(session, configs, skill)) purchases++;
+                        continue;
+                    }
+
+                    // 已拥有但未装备：只在能带来套装或更强自动线时上槽
+                    if (!session.SkillLoadout.IsEquipped(id))
+                    {
+                        if (!ShouldSwapIn(session, configs, skill)) continue;
+                        if (SwapIntoWeakestSlot(session, configs, skill)) purchases++;
+                        continue;
+                    }
+                }
+
                 if (session.Upgrades.TryUpgrade(id)) purchases++;
             }
+        }
+
+        /// <summary>
+        /// 功法对自动产出的当前价值：按已投入等级算（换装会清零等级，不能拿满级潜力当既有收益）。
+        /// 未持有的新功法按 1 级估，保证「明显更强才换」的判断不被满级上限虚高。
+        /// </summary>
+        static double SkillValue(GameSession session, SkillRow row)
+        {
+            if (row == null) return 0;
+            int level = Math.Max(1, session.Upgrades.GetLevel(row.id));
+            double direct = row.effectStatId == StatIds.CultivationPerSec ? row.effectValuePerLevel : row.effectValuePerLevel * 0.1;
+            return direct * level;
+        }
+
+        /// <summary>当前套装收益（只取自动线，战力只看修为秒产）。</summary>
+        static double SetAutoBonus(GameConfigs configs, string setId)
+        {
+            if (string.IsNullOrEmpty(setId) || !configs.SkillSets.TryGet(setId, out var set)) return 0;
+            return set.autoBonus;
+        }
+
+        /// <summary>候选功法是否值得挤掉当前最弱槽：自身价值更高，或能与另两槽凑出更高套装收益。</summary>
+        static bool ShouldSwapIn(GameSession session, GameConfigs configs, SkillRow candidate)
+        {
+            string weakestId = null;
+            double weakest = double.MaxValue;
+            for (int slot = 1; slot <= SkillLoadoutSystem.SlotCount; slot++)
+            {
+                string id = session.SkillLoadout.GetEquipped(slot);
+                if (!configs.Skills.TryGet(id, out var row)) return true; // 空槽由调用方先填，这里不该出现
+                double v = SkillValue(session, row);
+                if (v < weakest) { weakest = v; weakestId = id; }
+            }
+            if (string.IsNullOrEmpty(weakestId)) return true;
+
+            configs.Skills.TryGet(weakestId, out var weakestRow);
+            double gainIfSwap = SkillValue(session, candidate) - SkillValue(session, weakestRow);
+
+            // 成套判断：另外两槽同 setId 且套装自动加成上升
+            string a = session.SkillLoadout.GetEquipped(1);
+            string b = session.SkillLoadout.GetEquipped(2);
+            string c = session.SkillLoadout.GetEquipped(3);
+            string pairSet = null;
+            if (a == weakestId && configs.Skills.TryGet(b, out var rb) && configs.Skills.TryGet(c, out var rc) && rb.setId == rc.setId) pairSet = rb.setId;
+            else if (b == weakestId && configs.Skills.TryGet(a, out var ra) && configs.Skills.TryGet(c, out var rc2) && ra.setId == rc2.setId) pairSet = ra.setId;
+            else if (c == weakestId && configs.Skills.TryGet(a, out var ra2) && configs.Skills.TryGet(b, out var rb2) && ra2.setId == rb2.setId) pairSet = ra2.setId;
+
+            double oldSet = pairSet != null ? SetAutoBonus(configs, pairSet) : 0;
+            double newSet = pairSet != null && pairSet == candidate.setId ? SetAutoBonus(configs, pairSet) : 0;
+            double setGain = (newSet - oldSet) * Math.Max(1, session.Upgrades.GetLevel(candidate.id) + 1) * 10;
+
+            // 换装会清空被换下者等级并返还 80%，要求净收益明显为正才换
+            return gainIfSwap + setGain > 2.0;
+        }
+
+        /// <summary>把候选功法装进价值最低的槽（槽位通用），返回是否成功。</summary>
+        static bool SwapIntoWeakestSlot(GameSession session, GameConfigs configs, SkillRow candidate)
+        {
+            int target = 0;
+            double weakest = double.MaxValue;
+            for (int slot = 1; slot <= SkillLoadoutSystem.SlotCount; slot++)
+            {
+                string id = session.SkillLoadout.GetEquipped(slot);
+                if (string.IsNullOrEmpty(id)) { target = slot; break; }
+                if (!configs.Skills.TryGet(id, out var row)) { target = slot; break; }
+                double v = SkillValue(session, row);
+                if (v < weakest) { weakest = v; target = slot; }
+            }
+            return target != 0 && session.SkillLoadout.TryEquip(candidate, target);
         }
 
         /// <summary>

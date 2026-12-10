@@ -205,17 +205,64 @@ namespace Game.Tools.UITools
                 try { text = File.ReadAllText(file); }
                 catch { continue; }
 
-                // 去掉注释，只取双引号字面量
-                text = System.Text.RegularExpressions.Regex.Replace(text, @"/\*.*?\*/", " ", System.Text.RegularExpressions.RegexOptions.Singleline);
-                text = System.Text.RegularExpressions.Regex.Replace(text, @"//[^\n]*", " ");
-                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, "\"((?:[^\"\\\\]|\\\\.)*)\""))
+                foreach (char c in ExtractLiteralCharacters(text)) set.Add(c);
+            }
+        }
+
+        /// <summary>按 C# 词法提取字符串字面量里的字符：跳过注释与字符字面量，兼容 @ / $ 前缀和转义。
+        /// 旧版用正则匹配双引号，遇到 '"' 这类字符字面量会打断引号配对，导致后续整段文案（如「危险」）漏收。</summary>
+        static IEnumerable<char> ExtractLiteralCharacters(string source)
+        {
+            int i = 0;
+            while (i < source.Length)
+            {
+                char c = source[i];
+                if (c == '/' && i + 1 < source.Length && source[i + 1] == '/')
                 {
-                    foreach (char c in m.Groups[1].Value)
+                    i += 2;
+                    while (i < source.Length && source[i] != '\n') i++;
+                    continue;
+                }
+                if (c == '/' && i + 1 < source.Length && source[i + 1] == '*')
+                {
+                    i += 2;
+                    while (i + 1 < source.Length && !(source[i] == '*' && source[i + 1] == '/')) i++;
+                    i = System.Math.Min(source.Length, i + 2);
+                    continue;
+                }
+                if (c == '\'')
+                {
+                    i++;
+                    while (i < source.Length)
                     {
-                        if (char.IsControl(c)) continue;
-                        if (char.IsSurrogate(c)) continue;
-                        set.Add(c);
+                        if (source[i] == '\\') { i += 2; continue; }
+                        if (source[i] == '\'') { i++; break; }
+                        i++;
                     }
+                    continue;
+                }
+
+                int prefix = 0;
+                bool verbatim = false;
+                if (c == '@' && i + 1 < source.Length && source[i + 1] == '"') { verbatim = true; prefix = 1; }
+                else if (c == '$' && i + 1 < source.Length && source[i + 1] == '"') { prefix = 1; }
+                else if (c == '$' && i + 2 < source.Length && (source[i + 1] == '@' || source[i + 1] == '$') && source[i + 2] == '"') { verbatim = true; prefix = 2; }
+
+                if (c != '"' && prefix == 0) { i++; continue; }
+
+                i += prefix + 1;
+                while (i < source.Length)
+                {
+                    if (verbatim && source[i] == '"' && i + 1 < source.Length && source[i + 1] == '"')
+                    {
+                        yield return '"';
+                        i += 2;
+                        continue;
+                    }
+                    if (!verbatim && source[i] == '\\' && i + 1 < source.Length) { i += 2; continue; }
+                    if (source[i] == '"') { i++; break; }
+                    if (!char.IsControl(source[i]) && !char.IsSurrogate(source[i])) yield return source[i];
+                    i++;
                 }
             }
         }

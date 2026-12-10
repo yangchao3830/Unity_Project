@@ -56,14 +56,19 @@ namespace Game.UI
         /// <summary>Replace mode: the slot awaiting a skill picked from the inventory (0 = not in replace mode).</summary>
         int _replaceSlot;
 
-        /// <summary>Skill id long-pressed in the inventory and waiting for a slot click (null = none).</summary>
-        string _pickedSkillId;
-
-        /// <summary>Slot roots by index, kept for pickup highlight without rebuilding.</summary>
+        /// <summary>Slot roots by index, kept for drag hit-testing and highlights without rebuilding.</summary>
         readonly Dictionary<int, VisualElement> _slotViews = new Dictionary<int, VisualElement>();
 
-        /// <summary>Pickup highlight cache: rebuilds of cell instances clear it so the new elements get restyled.</summary>
-        string _pickupSignature;
+        /// <summary>Drag state: the skill being dragged and the slot it came from (0 = inventory).</summary>
+        bool _dragging;
+        string _dragSkillId;
+        int _dragFromSlot;
+        int _dragPointerId = -1;
+        VisualElement _dragGhost;
+        Vector3 _dragPosition;
+
+        /// <summary>Highlight cache: rebuilds of cell instances clear it so the new elements get restyled.</summary>
+        string _highlightSignature;
 
         /// <summary>Skill ID whose detail overlay is open; null = closed.</summary>
         string _detailRowId;
@@ -95,8 +100,10 @@ namespace Game.UI
             var secondary = root.Q<Button>("panel-secondary");
             if (secondary != null) secondary.style.display = DisplayStyle.None;
 
-            // Tapping blank space leaves pickup mode, the same way tapping empty ground cancels a held item.
-            _root.RegisterCallback<PointerDownEvent>(OnRootPointerDown);
+            // Long-press starts a drag; the panel root captures the pointer so every move / release lands here.
+            _root.RegisterCallback<PointerMoveEvent>(OnDragMove);
+            _root.RegisterCallback<PointerUpEvent>(OnDragEnd);
+            _root.RegisterCallback<PointerCancelEvent>(OnDragCancel);
         }
 
         public event Action CloseRequested;
@@ -106,7 +113,7 @@ namespace Game.UI
             _root.style.display = DisplayStyle.Flex;
             _detailRowId = null;
             _replaceSlot = 0;
-            _pickedSkillId = null;
+            CancelDrag();
             RebuildAll();
         }
 
@@ -115,7 +122,7 @@ namespace Game.UI
             _root.style.display = DisplayStyle.None;
             _detailRowId = null;
             _replaceSlot = 0;
-            _pickedSkillId = null;
+            CancelDrag();
         }
 
         public void Refresh()
@@ -148,7 +155,7 @@ namespace Game.UI
 
             RefreshLevels();
             RefreshDetail();
-            UpdatePickupHint();
+            UpdateHint();
 
             // Scroll lock must be re-applied in the per-frame poll: the first RebuildAll may run before layout settles (viewport = 0);
             // when content is shorter than one screen this locks the scrollable range and prevents free dragging.
@@ -176,9 +183,9 @@ namespace Game.UI
             UIFonts.Apply(_list);
             PanelListFitter.Update(_list);
 
-            // New cell instances start unstyled: drop the cache so pickup state is painted onto them.
-            _pickupSignature = null;
-            RefreshPickupHighlight();
+            // New cell instances start unstyled: drop the cache so highlight state is painted onto them.
+            _highlightSignature = null;
+            RefreshSlotHighlight();
             RefreshDetail();
         }
 
@@ -224,7 +231,7 @@ namespace Game.UI
             return slotsRow;
         }
 
-        /// <summary>Pickup banner: target slot / inventory skill, refund on replace, plus a cancel button.</summary>
+        /// <summary>Pickup / drag banner: target slot, refund on replace, plus a cancel button.</summary>
         VisualElement BuildPickupHint()
         {
             var box = new VisualElement();
@@ -236,39 +243,39 @@ namespace Game.UI
 
             var cancel = new Button { text = "取消" };
             cancel.AddToClassList("skill-replace-cancel");
-            cancel.clicked += CancelPickup;
+            cancel.clicked += CancelHintMode;
             box.Add(cancel);
 
             _pickupHint = box;
             _pickupHintLabel = label;
-            UpdatePickupHint();
+            UpdateHint();
             return box;
         }
 
         /// <summary>
-        /// Refresh the banner from pickup state; two kinds are mutually exclusive:
-        /// an inventory skill picked by long-press (waiting for a slot) or a slot picked by long-press (waiting for an inventory skill).
-        /// Auto-exits when the target slot is cleared externally.
+        /// Refresh the banner: an active drag takes priority, then the detail overlay's replace mode.
+        /// Auto-exits when the held skill or the replace-mode slot disappears.
         /// </summary>
-        void UpdatePickupHint()
+        void UpdateHint()
         {
             if (_pickupHint == null) return;
 
             var loadout = _session.SkillLoadout;
 
-            if (!string.IsNullOrEmpty(_pickedSkillId))
+            if (_dragging)
             {
-                if (!loadout.IsOwned(_pickedSkillId))
+                if (!loadout.IsOwned(_dragSkillId))
                 {
-                    _pickedSkillId = null;
-                    RefreshPickupHighlight();
+                    CancelDrag();
                 }
                 else
                 {
-                    string pickedName = loadout.TryGetRow(_pickedSkillId, out var picked) ? picked.name : _pickedSkillId;
+                    string dragName = loadout.TryGetRow(_dragSkillId, out var dragged) ? dragged.name : _dragSkillId;
                     _pickupHint.style.display = DisplayStyle.Flex;
                     if (_pickupHintLabel != null)
-                        _pickupHintLabel.text = $"已拾取【{pickedName}】· 点击上方功法槽穿戴 / 替换，点空白取消";
+                        _pickupHintLabel.text = _dragFromSlot == 0
+                            ? $"拖动【{dragName}】到上方功法槽松手：穿戴 / 替换，松手空白取消"
+                            : $"拖动【{SkillLoadoutSystem.SlotName(_dragFromSlot)} · {dragName}】到另一个功法槽松手交换，松手空白取消";
                     return;
                 }
             }
@@ -278,7 +285,7 @@ namespace Game.UI
             if (!active && _replaceSlot != 0)
             {
                 _replaceSlot = 0;
-                RefreshPickupHighlight();
+                RefreshSlotHighlight();
             }
 
             _pickupHint.style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
@@ -296,153 +303,205 @@ namespace Game.UI
         {
             if (string.IsNullOrEmpty(_session.SkillLoadout.GetEquipped(slot))) return;
 
-            _pickedSkillId = null;
+            CancelDrag();
             _replaceSlot = slot;
             _detailRowId = null;
             RefreshDetail();
-            UpdatePickupHint();
-            RefreshPickupHighlight();
+            UpdateHint();
+            RefreshSlotHighlight();
         }
 
-        void CancelPickup()
+        /// <summary>Banner cancel: leave replace mode and drop any active drag.</summary>
+        void CancelHintMode()
         {
-            _pickedSkillId = null;
+            CancelDrag();
             _replaceSlot = 0;
-            UpdatePickupHint();
-            RefreshPickupHighlight();
+            UpdateHint();
+            RefreshSlotHighlight();
         }
 
-        // ---------------- Long-press pickup ----------------
+        // ---------------- Long-press drag ----------------
 
-        /// <summary>Long-press an inventory skill: hold it, then click a slot to equip / replace. Press again to drop it.</summary>
-        void PickupSkill(string skillId)
+        /// <summary>Long-press an inventory skill: drag it onto a slot to equip / replace.</summary>
+        void BeginDragFromBag(SkillRow row, LongPressManipulator press, VisualElement source)
+            => BeginDrag(row, 0, press, source);
+
+        /// <summary>Long-press an occupied slot: drag that slot's skill onto another slot to swap.</summary>
+        void BeginDragFromSlot(int slot, LongPressManipulator press, VisualElement source)
         {
-            if (!_session.SkillLoadout.IsOwned(skillId)) return;
-
-            _replaceSlot = 0; // the two pickup kinds are mutually exclusive
-            _pickedSkillId = _pickedSkillId == skillId ? null : skillId;
-            UpdatePickupHint();
-            RefreshPickupHighlight();
+            var loadout = _session.SkillLoadout;
+            string id = loadout.GetEquipped(slot);
+            if (string.IsNullOrEmpty(id) || !loadout.TryGetRow(id, out var row)) return;
+            BeginDrag(row, slot, press, source);
         }
 
-        /// <summary>Long-press an occupied slot: hold that slot, then click an inventory skill to replace it.</summary>
-        void PickupSlot(int slot)
+        void BeginDrag(SkillRow row, int fromSlot, LongPressManipulator press, VisualElement source)
         {
-            if (string.IsNullOrEmpty(_session.SkillLoadout.GetEquipped(slot))) return;
+            CancelDrag();
 
-            _pickedSkillId = null;
-            _replaceSlot = _replaceSlot == slot ? 0 : slot;
+            _dragging = true;
+            _dragSkillId = row.id;
+            _dragFromSlot = fromSlot;
+            _dragPointerId = press != null ? press.LastPointerId : -1;
+            _replaceSlot = 0;
             _detailRowId = null;
             RefreshDetail();
-            UpdatePickupHint();
-            RefreshPickupHighlight();
+
+            // Capture on the panel root: the inventory lives inside a ScrollView whose touch-drag would
+            // otherwise steal the pointer and stop the ghost from following the finger.
+            if (_dragPointerId >= 0) _root.CapturePointer(_dragPointerId);
+
+            _dragGhost = new VisualElement { pickingMode = PickingMode.Ignore };
+            _dragGhost.AddToClassList("drag-ghost");
+            var icon = new VisualElement();
+            icon.AddToClassList("skill-icon");
+            icon.AddToClassList("skill-icon-" + row.id);
+            _dragGhost.Add(icon);
+            _root.Add(_dragGhost);
+
+            _dragPosition = source != null ? (Vector3)source.worldBound.center : Vector3.zero;
+            UpdateDragGhost();
+            RefreshSlotHighlight();
+            UpdateHint();
         }
 
-        /// <summary>Slot click: place the held skill when one is picked, otherwise open the slot's detail as before.</summary>
-        void OnSlotClicked(int slot)
+        void OnDragMove(PointerMoveEvent evt)
         {
-            if (!string.IsNullOrEmpty(_pickedSkillId))
+            if (!_dragging) return;
+            _dragPosition = evt.position;
+            UpdateDragGhost();
+        }
+
+        void OnDragEnd(PointerUpEvent evt)
+        {
+            if (!_dragging) return;
+            EndDrag(evt.position);
+        }
+
+        void OnDragCancel(PointerCancelEvent evt)
+        {
+            // 拖拽只由 PointerUp 结束：指针移出面板/触摸被系统接管时，取消事件不应中断正在进行的拖拽。
+        }
+
+        /// <summary>Drop at a panel position: hit a slot to equip / swap, otherwise cancel.</summary>
+        void EndDrag(Vector2 position)
+        {
+            int targetSlot = HitSlot(position);
+            string skillId = _dragSkillId;
+            int fromSlot = _dragFromSlot;
+            CancelDrag();
+
+            if (targetSlot == 0 || targetSlot == fromSlot) return;
+
+            var loadout = _session.SkillLoadout;
+            bool changed = fromSlot == 0
+                ? loadout.TryGetRow(skillId, out var row) && loadout.TryEquip(row, targetSlot)
+                : loadout.TrySwapSlots(fromSlot, targetSlot);
+
+            if (!changed) return;
+            _detailRowId = null;
+            Refresh();
+        }
+
+        void CancelDrag()
+        {
+            if (!_dragging) return;
+
+            _dragging = false;
+            _dragSkillId = null;
+            _dragFromSlot = 0;
+
+            if (_dragGhost != null)
             {
-                var loadout = _session.SkillLoadout;
-                if (loadout.TryGetRow(_pickedSkillId, out var row) && loadout.TryEquip(row, slot))
-                {
-                    CancelPickup();
-                    _detailRowId = null;
-                    Refresh();
-                }
-                else
-                {
-                    CancelPickup();
-                }
-                return;
+                _dragGhost.RemoveFromHierarchy();
+                _dragGhost = null;
             }
 
+            if (_dragPointerId >= 0)
+            {
+                if (_root.HasPointerCapture(_dragPointerId)) _root.ReleasePointer(_dragPointerId);
+                _dragPointerId = -1;
+            }
+
+            RefreshSlotHighlight();
+            UpdateHint();
+        }
+
+        void UpdateDragGhost()
+        {
+            if (_dragGhost == null) return;
+            Vector2 local = (Vector2)_dragPosition - _root.worldBound.position;
+            _dragGhost.style.left = local.x - 48f;
+            _dragGhost.style.top = local.y - 48f;
+        }
+
+        int HitSlot(Vector2 position)
+        {
+            foreach (var pair in _slotViews)
+            {
+                if (pair.Value != null && pair.Value.worldBound.Contains(position)) return pair.Key;
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// Highlight (cached by state; RebuildAll resets the cache): while dragging every slot is a drop target;
+        /// in replace mode the target slot is picked and inventory cells become replace targets.
+        /// </summary>
+        void RefreshSlotHighlight()
+        {
+            string signature = $"{_dragging}|{_replaceSlot}";
+            if (signature == _highlightSignature) return;
+            _highlightSignature = signature;
+
+            foreach (var pair in _slotViews)
+            {
+                if (pair.Value == null) continue;
+                pair.Value.EnableInClassList("skill-slot-picked",
+                    (_dragging && _dragFromSlot == pair.Key) || _replaceSlot == pair.Key);
+                pair.Value.EnableInClassList("skill-slot-target", _dragging);
+            }
+
+            string occupantId = _replaceSlot != 0 ? _session.SkillLoadout.GetEquipped(_replaceSlot) : string.Empty;
+            foreach (var pair in _bagCells)
+            {
+                bool replaceTarget = _replaceSlot != 0 && pair.Key != occupantId;
+                foreach (Button cell in pair.Value)
+                {
+                    if (cell != null) cell.EnableInClassList("skill-bag-cell-replace", replaceTarget);
+                }
+            }
+        }
+
+        /// <summary>Slot click keeps its old meaning: open the detail of the equipped skill.</summary>
+        void OnSlotClicked(int slot)
+        {
             string equippedId = _session.SkillLoadout.GetEquipped(slot);
             if (string.IsNullOrEmpty(equippedId)) return;
             _detailRowId = equippedId;
             RefreshDetail();
         }
 
-        /// <summary>Inventory click: replace the held slot when one is held, otherwise open the detail as before.</summary>
+        /// <summary>Inventory click: finish replace mode when active, otherwise open the detail as before.</summary>
         void OnBagCellClicked(SkillRow row)
         {
-            // A held slot: clicking an inventory skill replaces it right away (the banner already says so).
             if (_replaceSlot != 0)
             {
                 if (_session.SkillLoadout.TryEquip(row, _replaceSlot))
                 {
-                    CancelPickup();
+                    CancelHintMode();
                     _detailRowId = null;
                     Refresh();
                 }
                 else
                 {
-                    CancelPickup();
+                    CancelHintMode();
                 }
-                return;
-            }
-
-            // Another skill held: switch the held skill instead of opening details.
-            if (!string.IsNullOrEmpty(_pickedSkillId))
-            {
-                PickupSkill(row.id);
                 return;
             }
 
             _detailRowId = row.id;
             RefreshDetail();
-        }
-
-        /// <summary>Tap on blank space clears both pickup kinds; taps on cells / slots / banners keep them.</summary>
-        void OnRootPointerDown(PointerDownEvent evt)
-        {
-            if (string.IsNullOrEmpty(_pickedSkillId) && _replaceSlot == 0) return;
-            if (evt.target is VisualElement target && IsInsidePickupTarget(target)) return;
-            CancelPickup();
-        }
-
-        static bool IsInsidePickupTarget(VisualElement element)
-        {
-            for (VisualElement current = element; current != null; current = current.parent)
-            {
-                if (current.ClassListContains("skill-bag-cell")
-                    || current.ClassListContains("skill-slot")
-                    || current.ClassListContains("skill-detail")
-                    || current.ClassListContains("skill-replace-hint"))
-                    return true;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// Pickup highlight (cached by state; RebuildAll resets the cache):
-        /// inventory skill held = that cell is gold; slot held = the slot is gold and other cells become replace targets.
-        /// </summary>
-        void RefreshPickupHighlight()
-        {
-            string signature = $"{_pickedSkillId}|{_replaceSlot}";
-            if (signature == _pickupSignature) return;
-            _pickupSignature = signature;
-
-            string occupantId = _replaceSlot != 0 ? _session.SkillLoadout.GetEquipped(_replaceSlot) : string.Empty;
-            foreach (var pair in _bagCells)
-            {
-                bool replaceTarget = _replaceSlot != 0 && pair.Key != occupantId;
-                bool picked = pair.Key == _pickedSkillId;
-                foreach (Button cell in pair.Value)
-                {
-                    if (cell == null) continue;
-                    cell.EnableInClassList("skill-bag-cell-replace", replaceTarget);
-                    cell.EnableInClassList("skill-bag-cell-picked", picked);
-                }
-            }
-
-            foreach (var pair in _slotViews)
-            {
-                if (pair.Value == null) continue;
-                pair.Value.EnableInClassList("skill-slot-picked", _replaceSlot == pair.Key);
-                pair.Value.EnableInClassList("skill-slot-target", !string.IsNullOrEmpty(_pickedSkillId));
-            }
         }
 
         VisualElement BuildSlot(int slotIndex)
@@ -473,13 +532,12 @@ namespace Game.UI
                 frame.Add(hint);
             }
 
-            // Click = place the held inventory skill (when one is picked) or open this slot's detail as before.
-            // Long-press an occupied slot = hold the slot and replace it with an inventory skill.
+            // Click opens this slot's detail; long-press an occupied slot starts dragging it to another slot.
             // Clickable (not ClickEvent) keeps the existing :active press feedback.
             LongPressManipulator longPress = null;
             if (hasSkill)
             {
-                longPress = new LongPressManipulator(() => PickupSlot(slotIndex));
+                longPress = new LongPressManipulator(() => BeginDragFromSlot(slotIndex, longPress, frame));
                 frame.AddManipulator(longPress);
             }
 
@@ -583,7 +641,8 @@ namespace Game.UI
             }
             levelLabels.Add(level);
 
-            var longPress = new LongPressManipulator(() => PickupSkill(row.id));
+            LongPressManipulator longPress = null;
+            longPress = new LongPressManipulator(() => BeginDragFromBag(row, longPress, cell));
             cell.AddManipulator(longPress);
             cell.clicked += () =>
             {
@@ -597,7 +656,7 @@ namespace Game.UI
                 _bagCells[row.id] = cells;
             }
             cells.Add(cell);
-            if (_replaceSlot != 0) RefreshPickupHighlight();
+            if (_replaceSlot != 0) RefreshSlotHighlight();
             return cell;
         }
 
