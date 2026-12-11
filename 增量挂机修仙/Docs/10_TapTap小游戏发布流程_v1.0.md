@@ -71,12 +71,12 @@
 - **上传前先确认包是刚构建的**。构建目录里的 `game.zip` 可能是旧包（本次才发现 12/8 构建、12/10 还在改代码的情况）。
 - 版本号必须高于线上/已有开发版本，否则可能被拒或覆盖语义混乱。
 
-## 6. CLI 自动化（备选，适合反复发版）
+## 6. CLI 自动化（已安装，推荐日常发版）
 
-TapTap 有官方 CLI，可在构建后自动上传，省掉网页操作：
+本机已安装 `@taptap/cli 2026.12.10`（2026-12-11 安装，`upload-mini-app-package --dry-run` 已验证通过）。
 
 ```bash
-# 安装（一次性）
+# 安装（已做过，换机器才需要）
 npm i -g @taptap/cli --registry=https://registry.npmjs.org/
 
 # 登录（浏览器 device code 授权，有效期 5 分钟）
@@ -124,3 +124,29 @@ taptap-cli app analyze-status --dev-id 528403 --app-id 1102257
 - 游戏资质 / 版号 / ICP 备案（个人开发者只能试玩）
 - 生成式 AI 接入声明、适龄分级、隐私检测
 - 提交审核 → 审核通过 → 执行上线（三步分离）
+
+## 9. 子代理 `taptap-publisher`
+
+已封装为 Codely 子代理，日常发版直接派它干活，不用重新解释流程。
+
+- 定义文件：`C:\Users\Administrator\.codely-cli\agents\taptap-publisher.toml`
+- 查看：`codely agents list`（应显示 `taptap-publisher [enabled] (user)`）
+- 模型：`codely-basic`，只跑 CLI，不需要视觉能力
+- 工具：`run_shell_command` / `read_file` / `list_dir` / `glob_file_search` / `grep`
+
+**它能做**：检查 CLI 与登录 → 核对 `game.zip`（超过 24 小时会先问）→ 查当前版本 → `--dry-run` 预演 → `--yes` 上传 → 重新查列表确认新包体。
+
+**它不能做**（已写进硬规则）：
+
+- 不调用 `submit-mini-app-package`，不创建开发版本
+- 不提审、不同意协议、不碰资质
+- 不改工程、不重新构建、不打印 token
+
+**用法示例**：
+
+```text
+用 taptap-publisher 把 game.zip 传到 TapTap，只上传，不要提交开发版本
+```
+
+注意：首次运行会要求你在浏览器完成一次授权（device code 5 分钟内有效），授权结果会保存在 `C:\Users\Administrator\.taptap-cli\taptap.json`，之后复用。
+

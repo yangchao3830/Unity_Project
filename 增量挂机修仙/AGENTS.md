@@ -85,3 +85,5 @@
 - 团结引擎的「自动上传至宿主平台」只对 MiniHost 生效，不会传到 TapTap。
 
 **完整流程与 CLI 备选**：见 `Docs/10_TapTap小游戏发布流程_v1.0.md`。
+
+**子代理**：日常上传直接派 `taptap-publisher`（`~/.codely-cli/agents/taptap-publisher.toml`），它用 `taptap-cli` 只做到「上传 + 列表确认」，不会创建开发版本或提审。本机已装 `@taptap/cli`，首次运行需浏览器授权一次。
