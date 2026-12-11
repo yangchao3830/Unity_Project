@@ -67,3 +67,21 @@
 - 本项目通用下拉框 = `Assets/_Project/UI/Styles/DesignSystem.uss` 中的**古金圆条**（深色轨道 + 金色滑块，隐藏默认上下箭头）。所有 UI 生成滚动列表 / 下拉框必须使用这套样式，禁止保留 UI Toolkit 默认的白色 / 灰色滚动条。
 - 已接入的选择器：`#panel-list`（各面板主列表）、`.quest-detail-list`（任务分组子集）、`.market-inv-scroll`（背包）、`.artifact-fuse-list`（法宝融合）。
 - 新建列表：UXML 或 C# 里给 `ScrollView` 挂 `.gold-scroll` 类即可复用通用样式；已在上述选择器内的列表不要重复挂。生成 UI 前先按本条核对，不要另造一套白条样式。
+
+## 12. TapTap 小游戏发布（项目记忆）
+
+**配置（固定，不要猜）**
+
+- 包体管理页：`https://developer.taptap.cn/v3/528403/app/1102257/store/packages/mini-app`
+- `developer_id = 528403`，`app_id = 1102257`，游戏「超蝶 / 增量挂机修仙」
+- 形态：**Tap 小游戏**（不是 H5、不是 APK），上传 `game.zip`
+- 包体目录：`D:\WorkProjects\Build\增量挂机修仙\`（`game.zip` / `game_wasm_split.zip`）
+
+**发版时必须注意**
+
+- 页面自动填的版本号来自**包体元数据**，不是自动 +1；要指定版本需在提交前改输入框。
+- 「提交包体」后版本号不可改，只能删除重传。
+- 上传前先确认 `game.zip` 是**刚构建**的，构建目录里可能留着几天前的旧包。
+- 团结引擎的「自动上传至宿主平台」只对 MiniHost 生效，不会传到 TapTap。
+
+**完整流程与 CLI 备选**：见 `Docs/10_TapTap小游戏发布流程_v1.0.md`。
