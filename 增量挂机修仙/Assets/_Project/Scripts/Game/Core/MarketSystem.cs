@@ -25,7 +25,8 @@ namespace Game.Core
     ///   manual refresh keeps the streak, only a free refresh resets it;
     /// - Buying a finished item: artifacts create an inventory instance and light up the codex (affixes wired via T3);
     ///   skills go through SkillLoadout.TryBuyCopy — owned skills stay on the shelf and only add a copy (2026-12-06);
-    /// - Exchange: one-way spirit stones -> cultivation, three tiers granting current per-second rate x tier seconds, priced off breakthrough cost, independent cooldown;
+    /// - Exchange: one-way spirit stones -> cultivation, three tiers granting a fixed share of the current realm's
+    ///   breakthrough requirement (2026-12-12 smooth rework; was per-second rate x tier seconds), priced off breakthrough cost, independent cooldown;
     /// - Gacha: single-pull price by realm, four pools + double pity (rare at 10 / finished artifact at 50).
     /// All numbers live in GameConfig.csv (Settings) with fallbacks; state lives in RunData (cleared on ascension).
     /// </summary>
@@ -44,7 +45,6 @@ namespace Game.Core
         readonly CurrencySystem _currencies;
         readonly InventorySystem _inventory;
         readonly RealmSystem _realms;
-        readonly GameStats _stats;
         readonly PillSystem _pills;
         readonly SkillLoadoutSystem _skillLoadout;
         readonly System.Random _random = new System.Random();
@@ -56,7 +56,7 @@ namespace Game.Core
 
         public MarketSystem(GameConfigs configs, RunData run, MetaData meta,
             CurrencySystem currencies, InventorySystem inventory, RealmSystem realms,
-            GameStats stats, PillSystem pills, SkillLoadoutSystem skillLoadout)
+            PillSystem pills, SkillLoadoutSystem skillLoadout)
         {
             _configs = configs ?? throw new ArgumentNullException(nameof(configs));
             _run = run ?? throw new ArgumentNullException(nameof(run));
@@ -64,7 +64,6 @@ namespace Game.Core
             _currencies = currencies ?? throw new ArgumentNullException(nameof(currencies));
             _inventory = inventory ?? throw new ArgumentNullException(nameof(inventory));
             _realms = realms ?? throw new ArgumentNullException(nameof(realms));
-            _stats = stats ?? throw new ArgumentNullException(nameof(stats));
             _pills = pills ?? throw new ArgumentNullException(nameof(pills));
             _skillLoadout = skillLoadout ?? throw new ArgumentNullException(nameof(skillLoadout));
 
@@ -900,22 +899,38 @@ namespace Game.Core
 
         // ---------------- Exchange (one-way: spirit stones -> cultivation) ----------------
 
-        (int seconds, double ratio, double cooldownMinutes) ConvertSpec(int tier)
+        /// <summary>
+        /// 三档兑换参数：价格占突破灵石成本的比 / 收益占当前大境界突破修为需求的比 / 冷却分钟。
+        /// 收益锚定「境界需求」而不是「秒产 × 秒数」：秒产会随功法/丹药膨胀，需求是境界的固定门槛，
+        /// 这样各境界的兑换进度占比恒定，不会在低境界一次兑换直接跳过整个大境界（2026-12-12 改版）。
+        /// </summary>
+        (double costRatio, double gainRatio, double cooldownMinutes) ConvertSpec(int tier)
         {
             switch (tier)
             {
-                case 0: return ((int)Pos(P.marketConvertSmallSeconds, 60), Pos(P.marketConvertSmallCostRatio, 0.01), Pos(P.marketConvertSmallCooldownMinutes, 0));
-                case 1: return ((int)Pos(P.marketConvertMidSeconds, 600), Pos(P.marketConvertMidCostRatio, 0.08), Pos(P.marketConvertMidCooldownMinutes, 10));
-                default: return ((int)Pos(P.marketConvertLargeSeconds, 3600), Pos(P.marketConvertLargeCostRatio, 0.4), Pos(P.marketConvertLargeCooldownMinutes, 60));
+                case 0: return (Pos(P.marketConvertSmallCostRatio, 0.01), Pos(P.marketConvertSmallGainRatio, 0.0025), Pos(P.marketConvertSmallCooldownMinutes, 0));
+                case 1: return (Pos(P.marketConvertMidCostRatio, 0.08), Pos(P.marketConvertMidGainRatio, 0.025), Pos(P.marketConvertMidCooldownMinutes, 10));
+                default: return (Pos(P.marketConvertLargeCostRatio, 0.4), Pos(P.marketConvertLargeGainRatio, 0.15), Pos(P.marketConvertLargeCooldownMinutes, 60));
             }
         }
 
         static double Pos(double value, double fallback) => value > 0 ? value : fallback;
 
         public BigNumber GetConvertCost(int tier)
-            => new BigNumber(RealmCost().ToDouble() * ConvertSpec(tier).ratio).Rounded();
+            => new BigNumber(RealmCost().ToDouble() * ConvertSpec(tier).costRatio).Rounded();
 
-        public int GetConvertSeconds(int tier) => ConvertSpec(tier).seconds;
+        /// <summary>档位收益比例（0.15 = 当前大境界突破需求的 15%），UI 用它显示百分比。</summary>
+        public double GetConvertGainRatio(int tier)
+            => tier >= 0 && tier <= 2 ? ConvertSpec(tier).gainRatio : 0;
+
+        /// <summary>本档可获得修为 = 当前大境界突破修为需求 × 档位比例；最高境界需求为 0（不可兑换）。</summary>
+        public BigNumber GetConvertGain(int tier)
+        {
+            if (tier < 0 || tier > 2) return BigNumber.Zero;
+            BigNumber requirement = _realms.GetBreakthroughRequirement();
+            if (requirement.IsZero) return BigNumber.Zero;
+            return (requirement * new BigNumber(ConvertSpec(tier).gainRatio)).Rounded();
+        }
 
         public long GetConvertReadyTicks(int tier)
         {
@@ -939,17 +954,20 @@ namespace Game.Core
 
         public bool ConvertOnCooldown(int tier) => DateTime.UtcNow.Ticks < GetConvertReadyTicks(tier);
 
-        /// <summary>Spirit stones -> cultivation (one-way): grants current per-second rate x tier seconds immediately; each tier has its own cooldown.</summary>
+        /// <summary>Spirit stones -> cultivation (one-way): grants a fixed share of the current realm's breakthrough requirement; each tier has its own cooldown.</summary>
         public bool TryConvert(int tier, out BigNumber gain)
         {
             gain = BigNumber.Zero;
             if (tier < 0 || tier > 2) return false;
             if (ConvertOnCooldown(tier)) return false;
 
-            (int seconds, double ratio, double cooldownMinutes) = ConvertSpec(tier);
+            BigNumber expected = GetConvertGain(tier);
+            if (expected.IsZero) return false; // 最高境界没有突破需求，兑换无意义，直接拒绝而不是白扣灵石
+
+            double cooldownMinutes = ConvertSpec(tier).cooldownMinutes;
             if (!_currencies.TrySpend(CurrencyIds.SpiritStone, GetConvertCost(tier))) return false;
 
-            gain = _stats.CultivationPerSec * seconds;
+            gain = expected;
             _currencies.Add(CurrencyIds.Cultivation, gain);
             SetConvertReady(tier, DateTime.UtcNow.Ticks + TimeSpan.FromMinutes(cooldownMinutes).Ticks);
             Touch();

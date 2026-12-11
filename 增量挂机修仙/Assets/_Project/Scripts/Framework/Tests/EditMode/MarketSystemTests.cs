@@ -203,20 +203,33 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void Convert_Small_GrantsCultivation_AtCurrentRate()
+        public void Convert_Small_GrantsRequirementShare_AtCurrentRealm()
         {
             var session = NewSession();
             session.Currencies.Set(CurrencyIds.SpiritStone, 1000);
 
-            double cps = session.Stats.CultivationPerSec.ToDouble();
+            double requirement = session.Realms.GetBreakthroughRequirement().ToDouble();
             double cultivationBefore = session.Currencies.Get(CurrencyIds.Cultivation).ToDouble();
 
             Assert.That(session.Market.TryConvert(0, out BigNumber gain), Is.True);
-            Assert.That(gain.ToDouble(), Is.EqualTo(cps * 60).Within(cps * 60 * 1e-6), "小额档 = 修为秒产 × 60");
+            Assert.That(gain.ToDouble(), Is.EqualTo(requirement * 0.0025).Within(1), "小额档 = 当前大境界突破需求 × 0.25%");
             Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(),
                 Is.EqualTo(cultivationBefore + gain.ToDouble()).Within(1e-6));
             Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(),
                 Is.EqualTo(1000 - 30).Within(1e-6), "小额档花费 = 突破成本 3000 × 1%");
+        }
+
+        [Test]
+        public void Convert_SharesAreStable_AcrossRealms()
+        {
+            var session = NewSession();
+            session.Currencies.Set(CurrencyIds.SpiritStone, 1000000000);
+
+            // 低境界与高境界的大额档都应严格等于各自突破需求的 15%，不再随秒产漂移。
+            session.Realms.SetRealm("realm_01");
+            Assert.That(session.Market.GetConvertGain(2).ToDouble(), Is.EqualTo(3000 * 0.15).Within(1));
+            session.Realms.SetRealm("realm_06");
+            Assert.That(session.Market.GetConvertGain(2).ToDouble(), Is.EqualTo(2680000 * 0.15).Within(1));
         }
 
         [Test]

@@ -160,14 +160,17 @@ namespace Game.Data
         /// <summary>随机丹药槽溢价上限（×炼制价）；未配置按 2.5。</summary>
         public double marketPillPriceRatioMax;
 
-        /// <summary>灵石→修为三档：秒数 / 价格占突破成本比例 / 冷却分钟（小额无冷却）。</summary>
-        public double marketConvertSmallSeconds;
+        /// <summary>
+        /// 灵石→修为三档：收益占「当前大境界突破修为需求」的比例 / 价格占突破灵石成本比例 / 冷却分钟（小额无冷却）。
+        /// 收益按需求比例而非秒产×秒数，跨境界占比恒定；原 seconds 字段已废弃（2026-12-12 平滑改版）。
+        /// </summary>
+        public double marketConvertSmallGainRatio;
         public double marketConvertSmallCostRatio;
         public double marketConvertSmallCooldownMinutes;
-        public double marketConvertMidSeconds;
+        public double marketConvertMidGainRatio;
         public double marketConvertMidCostRatio;
         public double marketConvertMidCooldownMinutes;
-        public double marketConvertLargeSeconds;
+        public double marketConvertLargeGainRatio;
         public double marketConvertLargeCostRatio;
         public double marketConvertLargeCooldownMinutes;
 

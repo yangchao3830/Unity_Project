@@ -1140,8 +1140,14 @@ namespace Game.UI
             info.AddToClassList("market-row-info");
             var name = new Label(ConvertNames[tier]);
             name.AddToClassList("market-row-name");
-            var desc = new Label($"立即获得 当前修为秒产 ×{_session.Market.GetConvertSeconds(tier)} 秒 的修为");
+            var desc = new Label();
             desc.AddToClassList("market-row-desc");
+            // 收益按「当前大境界突破需求 × 比例」结算，随境界/进度实时变化，必须走 Bind 而不是写死文案。
+            // 最高境界没有突破需求，收益为 0，这条途径直接失效（按钮同步禁用），避免玩家白花灵石。
+            Bind(desc, () => _session.Market.GetConvertGain(tier).IsZero
+                ? "已至最高境界，无突破需求，无需兑换"
+                : $"立即获得 {NumberFormatter.Format(_session.Market.GetConvertGain(tier), 0)} 修为"
+                  + $"（当前境界突破需求的 {_session.Market.GetConvertGainRatio(tier) * 100:0.###}%）");
             info.Add(name);
             info.Add(desc);
             row.Add(info);
@@ -1163,6 +1169,7 @@ namespace Game.UI
             Bind(button,
                 () => _session.Market.ConvertOnCooldown(tier) ? CooldownText(_session.Market.GetConvertReadyTicks(tier)) : "兑换",
                 () => !_session.Market.ConvertOnCooldown(tier)
+                      && !_session.Market.GetConvertGain(tier).IsZero
                       && _session.Market.GetConvertCost(tier) <= _session.Currencies.Get(CurrencyIds.SpiritStone));
             row.Add(button);
 

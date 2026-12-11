@@ -51,7 +51,7 @@ namespace Game.Core
             Shop = new ShopSystem(configs, Inventory, Currencies);
 
             // Market (Docs/09): shelves / refresh / gacha / one-way exchange; the artifact-purchase callback is wired in ApplySave.
-            Market = new MarketSystem(configs, save.run, save.meta, Currencies, Inventory, Realms, Stats, Pills, SkillLoadout);
+            Market = new MarketSystem(configs, save.run, save.meta, Currencies, Inventory, Realms, Pills, SkillLoadout);
             Secrets = new SecretRealmSystem(configs, save.run, Currencies, Stats, Realms);
             Tower = new TowerSystem(configs, save.run, Currencies, Stats);
             Quests = new QuestSystem(configs, save.meta, Currencies, Realms);
