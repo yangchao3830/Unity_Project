@@ -86,4 +86,4 @@
 
 **完整流程与 CLI 备选**：见 `Docs/10_TapTap小游戏发布流程_v1.0.md`。
 
-**子代理**：日常上传直接派 `taptap-publisher`（`~/.codely-cli/agents/taptap-publisher.toml`），它用 `taptap-cli` 只做到「上传 + 列表确认」，不会创建开发版本或提审。本机已装 `@taptap/cli`，首次运行需浏览器授权一次。
+**子代理**：日常发版直接派 `taptap-publisher`（`~/.codely-cli/agents/taptap-publisher.toml`），它用 `taptap-cli` 完成「上传 → 解析 → 创建开发版本（提交包体）」，不提审、不上线。版本号：任务里给了直接用，没给就 patch +1 并先确认。本机已装 `@taptap/cli`，首次运行需浏览器授权一次。

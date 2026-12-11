@@ -134,19 +134,22 @@ taptap-cli app analyze-status --dev-id 528403 --app-id 1102257
 - 模型：`codely-basic`，只跑 CLI，不需要视觉能力
 - 工具：`run_shell_command` / `read_file` / `list_dir` / `glob_file_search` / `grep`
 
-**它能做**：检查 CLI 与登录 → 核对 `game.zip`（超过 24 小时会先问）→ 查当前版本 → `--dry-run` 预演 → `--yes` 上传 → 重新查列表确认新包体。
+**它能做**：检查 CLI 与登录 → 核对 `game.zip`（超过 24 小时会先问）→ 查当前版本 → `--dry-run` 预演 → `--yes` 上传 → 轮询解析状态 → 创建开发版本（提交包体）→ 重新查列表复核。
 
 **它不能做**（已写进硬规则）：
 
-- 不调用 `submit-mini-app-package`，不创建开发版本
-- 不提审、不同意协议、不碰资质
+- 不提审、不上线、不同意协议、不碰资质
 - 不改工程、不重新构建、不打印 token
+
+**版本号规则**：任务里给了就直接用；没给就取最新版本 patch +1（如 0.1.0 → 0.1.1）并先向你确认。提交后不可改，只能删包重传。
 
 **用法示例**：
 
 ```text
-用 taptap-publisher 把 game.zip 传到 TapTap，只上传，不要提交开发版本
+用 taptap-publisher 把 game.zip 传到 TapTap 并提交开发版本，版本号 0.1.1
 ```
+
+也可以省略版本号，子代理会提议一个递增版本再等你确认。
 
 注意：首次运行会要求你在浏览器完成一次授权（device code 5 分钟内有效），授权结果会保存在 `C:\Users\Administrator\.taptap-cli\taptap.json`，之后复用。
 
