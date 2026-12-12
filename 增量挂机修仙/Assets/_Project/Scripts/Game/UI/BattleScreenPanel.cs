@@ -88,6 +88,7 @@ namespace Game.UI
             ApplyPortrait(outcome.BossId);
             if (_hv()) UpdateHud(1f);
 
+            GameAudio.BattleBgm();
             ClearFloats();
             _playing = true;
         }
@@ -163,8 +164,8 @@ namespace Game.UI
             if (progress >= 1f)
             {
                 _playing = false;
-                // 战败演出结束 = 玩家被 Boss 磨死，播角色受伤音（胜利走正常结算不播）
-                if (!_outcome.Victory) GameAudio.PlayerHurt();
+                // 战败演出结束 = 玩家被 Boss 磨死，播失败落音（胜利走正常结算，由结算弹窗播胜利音）
+                if (!_outcome.Victory) GameAudio.PlaySfx(SfxId.BattleDefeat);
                 Finished?.Invoke();
             }
         }
@@ -178,6 +179,8 @@ namespace Game.UI
             _hitTimer = 0f;
             if (_portrait != null) _portrait.transform.position = Vector3.zero;
             ClearFloats();
+            // 战斗界面关闭即离开秘境/镇妖塔战斗，切回洞府 BGM
+            GameAudio.MainBgm();
         }
 
         void UpdateHud(float hpRemaining)

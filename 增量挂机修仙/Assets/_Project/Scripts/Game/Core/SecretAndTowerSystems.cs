@@ -10,9 +10,9 @@ using Game.Framework.Systems;
 namespace Game.Core
 {
     /// <summary>
-    /// 秘境：7 阶资源向 Boss，炼气即可挑战；挑战只受共享次数约束（每 1 分钟恢复 1 次，上限 3）。
-    /// 有次数就能挑战任意已解锁的秘境 Boss，没有每只怪的独立刷新冷却。
-    /// 复用 BattleSystem 的纯计算结算，胜负与奖励都在这里落账。
+    /// 秘境：7 阶资源向 Boss，炼气即可挑战。
+    /// 2026-12-10 起每阶独立计数：上限 secretMaxAttempts（默认 3）、每 secretRecoverMinutes 分钟回 1，
+    /// 时间戳按阶互不共享——打光高阶不影响低阶剩余次数。复用 BattleSystem 纯计算结算。
     /// </summary>
     public sealed class SecretRealmSystem
     {
@@ -29,9 +29,10 @@ namespace Game.Core
             _currencies = currencies ?? throw new ArgumentNullException(nameof(currencies));
             _stats = stats ?? throw new ArgumentNullException(nameof(stats));
             _realms = realms ?? throw new ArgumentNullException(nameof(realms));
+            EnsureAttemptEntries();
         }
 
-        /// <summary>次数上限（配置 secretMaxAttempts，默认 3）。</summary>
+        /// <summary>每阶次数上限（配置 secretMaxAttempts，默认 3）。</summary>
         public int MaxAttempts
         {
             get
@@ -42,7 +43,7 @@ namespace Game.Core
             }
         }
 
-        /// <summary>兼容旧命名：秘境次数上限。</summary>
+        /// <summary>兼容旧命名：每阶次数上限。</summary>
         public int DailyLimit => MaxAttempts;
 
         /// <summary>恢复 1 次需要的分钟数（配置 secretRecoverMinutes，默认 1；2026-11 由 30 调快）。</summary>
@@ -55,57 +56,100 @@ namespace Game.Core
             }
         }
 
-        public int AttemptsLeft => Math.Max(0, MaxAttempts - _run.secretAttemptsUsed);
-
-        /// <summary>距离下一次恢复还有多少秒（满次数返回 0）。</summary>
-        public double SecondsToNextAttempt
+        /// <summary>按 Boss 表建各阶条目；老档只有全局次数时，把旧值一次性铺到全部 7 阶。</summary>
+        void EnsureAttemptEntries()
         {
-            get
+            if (_run.secretAttempts == null) _run.secretAttempts = new List<SecretAttemptEntry>();
+
+            bool migrateLegacy = _run.secretAttempts.Count == 0
+                && (_run.secretAttemptsUsed > 0 || _run.secretLastRecoverUtcTicks > 0);
+
+            foreach (BossRow boss in GetAllBosses())
             {
-                if (AttemptsLeft >= MaxAttempts) return 0;
-                if (_run.secretLastRecoverUtcTicks <= 0) return RecoverMinutes * 60;
+                if (string.IsNullOrEmpty(boss.id) || FindEntry(boss.id) != null) continue;
 
-                long elapsed = DateTime.UtcNow.Ticks - _run.secretLastRecoverUtcTicks;
-                if (elapsed <= 0) return RecoverMinutes * 60;
-
-                double minutes = elapsed / (double)TimeSpan.TicksPerMinute;
-                double remain = RecoverMinutes - (minutes % RecoverMinutes);
-                return remain * 60;
+                var entry = new SecretAttemptEntry { bossId = boss.id };
+                if (migrateLegacy)
+                {
+                    entry.used = Math.Min(_run.secretAttemptsUsed, MaxAttempts);
+                    entry.lastRecoverUtcTicks = _run.secretLastRecoverUtcTicks;
+                }
+                _run.secretAttempts.Add(entry);
             }
+
+            if (!migrateLegacy) return;
+            _run.secretAttemptsUsed = 0;
+            _run.secretLastRecoverUtcTicks = 0;
         }
 
-        /// <summary>
-        /// 按时间恢复次数：每 RecoverMinutes 分钟回 1，used 降到 0 即停（不把多余时间存起来）。
-        /// 启动、定时器与挑战前都会调；老档没有时间戳时补写当前时间。
-        /// </summary>
+        SecretAttemptEntry FindEntry(string bossId)
+        {
+            if (string.IsNullOrEmpty(bossId) || _run.secretAttempts == null) return null;
+            foreach (SecretAttemptEntry entry in _run.secretAttempts)
+            {
+                if (entry != null && entry.bossId == bossId) return entry;
+            }
+            return null;
+        }
+
+        SecretAttemptEntry FindEntry(BossRow boss) => boss == null ? null : FindEntry(boss.id);
+
+        /// <summary>该阶剩余次数；配置新增但还没有存档条目时按满次数处理。</summary>
+        public int AttemptsLeft(BossRow boss)
+        {
+            SecretAttemptEntry entry = FindEntry(boss);
+            return entry == null ? MaxAttempts : Math.Max(0, MaxAttempts - entry.used);
+        }
+
+        /// <summary>该阶距离下一次恢复还有多少秒（满次数返回 0）。</summary>
+        public double SecondsToNextAttempt(BossRow boss)
+        {
+            SecretAttemptEntry entry = FindEntry(boss);
+            if (entry == null || AttemptsLeft(boss) >= MaxAttempts) return 0;
+            if (entry.lastRecoverUtcTicks <= 0) return RecoverMinutes * 60;
+
+            long elapsed = DateTime.UtcNow.Ticks - entry.lastRecoverUtcTicks;
+            if (elapsed <= 0) return RecoverMinutes * 60;
+
+            double minutes = elapsed / (double)TimeSpan.TicksPerMinute;
+            return (RecoverMinutes - (minutes % RecoverMinutes)) * 60;
+        }
+
+        /// <summary>逐阶按时间恢复：每 RecoverMinutes 分钟回 1，used 降到 0 即停（不囤时间）。</summary>
         public void RefreshAttempts(long nowUtcTicks)
         {
-            if (nowUtcTicks <= 0) return;
+            if (nowUtcTicks <= 0 || _run.secretAttempts == null) return;
+            foreach (SecretAttemptEntry entry in _run.secretAttempts)
+                RefreshEntry(entry, nowUtcTicks);
+        }
 
-            if (_run.secretLastRecoverUtcTicks <= 0)
+        void RefreshEntry(SecretAttemptEntry entry, long nowUtcTicks)
+        {
+            if (entry == null) return;
+
+            if (entry.lastRecoverUtcTicks <= 0)
             {
-                _run.secretLastRecoverUtcTicks = nowUtcTicks;
+                entry.lastRecoverUtcTicks = nowUtcTicks;
                 return;
             }
 
-            // 满次数不囤时间：保持时间戳跟着 now，避免下次一次性回满
-            if (_run.secretAttemptsUsed <= 0)
+            // 满次数不囤时间：时间戳跟着 now 走，避免下次一次性回满
+            if (entry.used <= 0)
             {
-                _run.secretLastRecoverUtcTicks = nowUtcTicks;
+                entry.lastRecoverUtcTicks = nowUtcTicks;
                 return;
             }
 
-            long elapsed = nowUtcTicks - _run.secretLastRecoverUtcTicks;
+            long elapsed = nowUtcTicks - entry.lastRecoverUtcTicks;
             if (elapsed <= 0) return;
 
             double elapsedMinutes = elapsed / (double)TimeSpan.TicksPerMinute;
             int recovered = (int)(elapsedMinutes / RecoverMinutes);
             if (recovered <= 0) return;
 
-            _run.secretAttemptsUsed = Math.Max(0, _run.secretAttemptsUsed - recovered);
-            _run.secretLastRecoverUtcTicks += (long)(recovered * RecoverMinutes * TimeSpan.TicksPerMinute);
-
-            if (_run.secretAttemptsUsed <= 0) _run.secretLastRecoverUtcTicks = nowUtcTicks;
+            entry.used = Math.Max(0, entry.used - recovered);
+            entry.lastRecoverUtcTicks += (long)(recovered * RecoverMinutes * TimeSpan.TicksPerMinute);
+            if (entry.used <= 0) entry.lastRecoverUtcTicks = nowUtcTicks;
         }
 
         /// <summary>全部秘境 Boss，按解锁境界从低到高排序（UI 7 阶列表用）。</summary>
@@ -147,8 +191,8 @@ namespace Game.Core
             return _configs.Realms.TryGet(boss.unlockRealm, out RealmRow realm) ? realm.order : 0;
         }
 
-        /// <summary>能否挑战：已解锁且有剩余次数（秘境只看次数，没有单怪冷却）。</summary>
-        public bool CanChallenge(BossRow boss) => boss != null && IsUnlocked(boss) && AttemptsLeft > 0;
+        /// <summary>能否挑战：已解锁且该阶还有次数（阶与阶之间互不共享）。</summary>
+        public bool CanChallenge(BossRow boss) => boss != null && IsUnlocked(boss) && AttemptsLeft(boss) > 0;
 
         public double EstimateSeconds(BossRow boss)
         {
@@ -170,16 +214,17 @@ namespace Game.Core
         /// <summary>最近一次挑战的实发奖励（UI 结算弹窗用）。</summary>
         public BigNumber LastReward { get; private set; }
 
-        /// <summary>挑战：消耗一次次数，正常结算胜负与奖励。次数用完返回 null。</summary>
+        /// <summary>挑战：只消耗该阶一次次数；该阶用完返回 null，其它阶不受影响。</summary>
         public BattleOutcome? Challenge(BossRow boss)
         {
             if (boss == null) return null;
 
             RefreshAttempts(DateTime.UtcNow.Ticks);
-            if (AttemptsLeft <= 0) return null;
+            SecretAttemptEntry entry = FindEntry(boss);
+            if (entry == null || AttemptsLeft(boss) <= 0) return null;
 
-            _run.secretAttemptsUsed++;
-            if (_run.secretAttemptsUsed >= MaxAttempts) _run.secretLastRecoverUtcTicks = DateTime.UtcNow.Ticks;
+            entry.used++;
+            if (AttemptsLeft(boss) <= 0) entry.lastRecoverUtcTicks = DateTime.UtcNow.Ticks;
 
             BattleOutcome outcome = BattleSystem.Resolve(_stats.CombatPower, boss);
 
@@ -195,17 +240,33 @@ namespace Game.Core
             return outcome;
         }
 
-        /// <summary>补秘境次数（奇遇「秘境裂隙」用）：回退已用次数，不超过上限。</summary>
+        /// <summary>补秘境次数（奇遇「秘境裂隙」）：各阶各回 count 次，不超过每阶上限。</summary>
         public void AddAttempts(int count)
         {
-            if (count <= 0) return;
-            _run.secretAttemptsUsed = Math.Max(0, _run.secretAttemptsUsed - count);
-            if (_run.secretAttemptsUsed <= 0) _run.secretLastRecoverUtcTicks = DateTime.UtcNow.Ticks;
+            if (count <= 0 || _run.secretAttempts == null) return;
+
+            RefreshAttempts(DateTime.UtcNow.Ticks);
+            foreach (SecretAttemptEntry entry in _run.secretAttempts)
+            {
+                if (entry == null) continue;
+                entry.used = Math.Max(0, entry.used - count);
+                if (entry.used <= 0) entry.lastRecoverUtcTicks = DateTime.UtcNow.Ticks;
+            }
         }
 
-        /// <summary>飞升重置：次数回满、恢复计时归零。</summary>
+        /// <summary>飞升重置：所有阶次数回满、恢复计时归零。</summary>
         public void ResetForAscension(long nowUtcTicks)
         {
+            if (_run.secretAttempts != null)
+            {
+                foreach (SecretAttemptEntry entry in _run.secretAttempts)
+                {
+                    if (entry == null) continue;
+                    entry.used = 0;
+                    entry.lastRecoverUtcTicks = nowUtcTicks;
+                }
+            }
+
             _run.secretAttemptsUsed = 0;
             _run.secretLastRecoverUtcTicks = nowUtcTicks;
         }

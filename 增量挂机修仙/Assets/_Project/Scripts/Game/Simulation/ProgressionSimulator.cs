@@ -296,10 +296,12 @@ namespace Game.Simulation
             if (session.Unlocks.IsUnlocked("tower") && session.Tower.CanWinCurrentFloor)
                 session.ChallengeTower();
 
-            if (session.Secrets.AttemptsLeft > 0)
+            // 每阶次数独立：活跃画像仍打当前可挑战的最高阶，但次数要按该阶自己判断
+            List<BossRow> bosses = session.Secrets.GetAvailableBosses();
+            if (bosses.Count > 0)
             {
-                List<BossRow> bosses = session.Secrets.GetAvailableBosses();
-                if (bosses.Count > 0) session.ChallengeSecret(bosses[bosses.Count - 1]);
+                BossRow highest = bosses[bosses.Count - 1];
+                if (session.Secrets.CanChallenge(highest)) session.ChallengeSecret(highest);
             }
 
             CaveExpansionRow nextCave = session.CaveExpansionNext;

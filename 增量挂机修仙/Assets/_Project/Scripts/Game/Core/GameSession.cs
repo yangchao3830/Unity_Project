@@ -20,6 +20,9 @@ namespace Game.Core
     {
         readonly System.Random _random = new System.Random();
 
+        /// <summary>开局礼包独立随机源：不复用 RandomSource，避免改变暴击/突破等判定的随机序列。</summary>
+        readonly System.Random _starterRandom = new System.Random();
+
         /// <summary>One-off success bonus for sub-realm breakthrough (legacy foundation-pill mechanic; no pill uses it now, dormant). Cleared after one breakthrough.</summary>
         public double BreakthroughBonus { get; private set; }
 
@@ -315,6 +318,8 @@ namespace Game.Core
             Save.EnsureMarketState();
             // 老档只有 soundOn：拆成背景音乐/音效两个独立开关后再进 UI 与音频播放。
             Save.EnsureAudioSettings();
+            // 秘境分段次数：老档缺字段时补空列表，条目由 SecretRealmSystem 按 Boss 表建立。
+            Save.EnsureSecretAttempts();
             Market.ArtifactAcquired += OnMarketArtifactAcquired;
             Market.ItemPurchased += () => Quests.Advance(QuestMetrics.Shop);
 
@@ -544,8 +549,11 @@ namespace Game.Core
 
         // ---------------- Encounters ----------------
 
-        /// <summary>Manually trigger the given encounter (subject to the manual cooldown).</summary>
+        /// <summary>Manually trigger the given encounter (debug / tests; subject to the manual cooldown).</summary>
         public bool TryTriggerEncounter(string encounterId) => Encounters.TryTrigger(encounterId);
+
+        /// <summary>Manually sense a random encounter from the current pool (panel sense button).</summary>
+        public bool TryTriggerRandomEncounter() => Encounters.TryTriggerRandom();
 
         /// <summary>Whether the last option had a risk roll or combat resolution (UI decides whether to show a result popup).</summary>
         public bool LastEncounterOptionWasRisky { get; private set; }
@@ -1147,7 +1155,7 @@ namespace Game.Core
         /// Unified artifact-instance grant entry (T6): add the uid to inventory + roll affixes via the T3 generator + light up the codex.
         /// Secret-realm drops / quest / encounter rewards all go through here (the market uses MarketSystem.GrantArtifact with the same affix roll).
         /// </summary>
-        ArtifactInstanceSave GrantArtifactInstance(string artifactId)
+        ArtifactInstanceSave GrantArtifactInstance(string artifactId, Func<double> randomSource = null)
         {
             var inst = new ArtifactInstanceSave
             {
@@ -1155,9 +1163,10 @@ namespace Game.Core
                 id = artifactId,
             };
 
+            Func<double> roll = randomSource ?? RandomSource;
             if (Configs.Artifacts.TryGet(artifactId, out ArtifactRow row) && Configs.ArtifactAffixTiers != null)
                 inst.affixes.AddRange(ArtifactAffixGenerator.Generate(
-                    row.qualityTier, Configs.ArtifactAffixTiers, () => RandomSource()));
+                    row.qualityTier, Configs.ArtifactAffixTiers, () => roll()));
 
             Save.meta.artifactInstances.Add(inst);
             if (!Save.meta.seenArtifacts.Contains(artifactId)) Save.meta.seenArtifacts.Add(artifactId);
@@ -1169,6 +1178,37 @@ namespace Game.Core
         /// <summary>Collected (dropped) artifacts.</summary>
         public bool IsArtifactCollected(string artifactId)
             => Save.meta.seenArtifacts != null && Save.meta.seenArtifacts.Contains(artifactId);
+
+        /// <summary>
+        /// 开局/飞升赠送（2026-12-10）：凡品功法与凡阶法宝各随机一件，功法按授予规则进首个空槽、法宝入库存（不自动上阵）。
+        /// 只在真·新档（GameBootstrap 无存档）与飞升重置后由调用方触发，读老档不重复发放。
+        /// </summary>
+        public void GrantStarterKit()
+        {
+            var skills = new List<SkillRow>();
+            foreach (SkillRow row in Configs.Skills.Rows)
+            {
+                if (row != null && row.quality == 1 && SkillLoadout.IsRealmUnlocked(row)) skills.Add(row);
+            }
+            if (skills.Count > 0)
+            {
+                SkillRow picked = skills[_starterRandom.Next(skills.Count)];
+                SkillLoadout.GrantOwned(picked.id);
+            }
+
+            var artifacts = new List<ArtifactRow>();
+            foreach (ArtifactRow row in Configs.Artifacts.Rows)
+            {
+                if (row != null && row.qualityTier == 1) artifacts.Add(row);
+            }
+            if (artifacts.Count > 0)
+            {
+                ArtifactRow picked = artifacts[_starterRandom.Next(artifacts.Count)];
+                GrantArtifactInstance(picked.id, () => _starterRandom.NextDouble());
+            }
+
+            RebuildStats();
+        }
 
         // ---------------- Artifact equip slots (T9: three equipped slots, equip / unequip) ----------------
 
@@ -1932,6 +1972,9 @@ namespace Game.Core
             Save.EnsureMarketState();
             Save.run.tapCounter = 0;
             Save.run.subFailStreak = 0;
+
+            // 飞升后按开局口径重新发放一套凡品起步资源（功法/法宝已在上方清空）。
+            GrantStarterKit();
             RebuildStats();
             Unlocks.Refresh();
 

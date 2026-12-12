@@ -279,7 +279,9 @@ namespace Game.UI
 
         void OnUpgradeClicked(string upgradeId)
         {
-            if (_session.Upgrades.TryUpgrade(upgradeId)) Refresh();
+            bool ok = _session.Upgrades.TryUpgrade(upgradeId);
+            GameAudio.PlaySfx(ok ? SfxId.Upgrade : SfxId.ActionFail);
+            if (ok) Refresh();
         }
 
         void OnPrimaryClicked()
@@ -298,6 +300,7 @@ namespace Game.UI
             }
 
             if (any) Refresh();
+            GameAudio.PlaySfx(any ? SfxId.Upgrade : SfxId.ActionFail);
             _onPrimary?.Invoke();
         }
 

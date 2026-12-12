@@ -68,7 +68,11 @@ namespace Game.Core
                 }
             }
 
+            bool isNewGame = !_saveManager.HasSave || save == null;
             Session = GameSession.Create(Configs, save);
+
+            // 首次进入游戏发一套凡品起步资源；读档不重复发放，飞升由 GameSession.Ascend 负责再发。
+            if (isNewGame) Session.GrantStarterKit();
 
             // 恢复秘境挑战次数（挑战次数按真实时间回复）
             Session.RefreshSecretAttempts();

@@ -161,8 +161,9 @@ namespace Game.Framework.Tests
             session.Ascend();
 
             Assert.That(session.Upgrades.GetLevel("skill_tuna_auto"), Is.EqualTo(0), "飞升后功法等级清零");
-            Assert.That(session.SkillLoadout.IsOwned("skill_tuna_auto"), Is.False, "飞升后功法本体清空");
-            Assert.That(session.SkillLoadout.GetEquipped(1), Is.Empty, "飞升后槽位清空");
+            Assert.That(session.Save.run.skillCopies.FindAll(c => c != null && c.value > 0), Has.Count.EqualTo(1),
+                "飞升后重发一本凡品功法");
+            Assert.That(session.SkillLoadout.GetEquippedIds(), Has.Count.EqualTo(1), "新功法自动进空槽");
         }
 
         [Test]
@@ -180,8 +181,10 @@ namespace Game.Framework.Tests
             session.Save.run.towerPowerLog = new List<double> { 1d, 2d, 3d };
             session.Save.run.towerChestClaimedFloor = 10;
 
-            // 秘境：已用次数
-            session.Save.run.secretAttemptsUsed = 2;
+            // 秘境：打光第一阶的次数（只影响这一阶）
+            BossRow secretBoss = session.Configs.Bosses.Get("boss_secret_01");
+            for (int i = 0; i < session.Secrets.MaxAttempts; i++) session.ChallengeSecret(secretBoss);
+            Assert.That(session.Secrets.AttemptsLeft(secretBoss), Is.Zero);
 
             // 奇遇：抛一条待处理
             session.Encounters.Tick(session.Encounters.Interval + 1);
@@ -197,8 +200,8 @@ namespace Game.Framework.Tests
             Assert.That(session.Quests.Claim("quest_ach_tap2000"), Is.False, "成就奖励不可重复领取");
             Assert.That(session.Save.meta.ascensionCount, Is.EqualTo(1));
 
-            // 秘境：次数回满
-            Assert.That(session.Secrets.AttemptsLeft, Is.EqualTo(session.Secrets.MaxAttempts));
+            // 秘境：所有阶次数回满
+            Assert.That(session.Secrets.AttemptsLeft(secretBoss), Is.EqualTo(session.Secrets.MaxAttempts));
 
             // 镇妖塔：层数/快照/里程碑归零
             Assert.That(session.Tower.ClearedFloor, Is.EqualTo(0), "飞升后镇妖塔层数清零");
@@ -219,8 +222,8 @@ namespace Game.Framework.Tests
             Assert.That(session.Talents.TryUpgrade("talent_insight"), Is.True,
                 "天赋点足够时应该能买悟性");
 
-            // 悟性每级 +15% 修为产出
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before * 1.15).Within(1e-6));
+            // 悟性每级 +2% 修为产出
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before * 1.02).Within(1e-6));
         }
 
         [Test]
@@ -266,11 +269,11 @@ namespace Game.Framework.Tests
             double before = session.Stats.CultivationPerSec.ToDouble();
 
             session.Currencies.Set(CurrencyIds.TalentPoints, 10000);
-            Assert.That(session.AscensionCodex.TryPurchase("codex_qinglian"), Is.True, "修为产出 +10%");
-            Assert.That(session.AscensionCodex.TryPurchase("codex_jiuzhuan"), Is.True, "修为产出 ×1.25");
+            Assert.That(session.AscensionCodex.TryPurchase("codex_qinglian"), Is.True, "修为产出 +5%");
+            Assert.That(session.AscensionCodex.TryPurchase("codex_jiuzhuan"), Is.True, "修为产出 +15%");
             session.RebuildStats();
 
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before * 1.375).Within(1e-6));
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(before * 1.2).Within(1e-6));
         }
 
         [Test]

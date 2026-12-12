@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!28 &2800000
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ui_ascension_bg_portrait_720x1280.png-2800000
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_ForcedFallbackFormat: 4
+  m_DownscaleFallback: 0
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 18
+  m_Height: 32
+  m_CompleteImageSize: 288
+  m_MipsStripped: 0
+  m_WebStreaming: 0
+  m_StreamingEntry:
+    guid: 00000000000000000000000000000000
+    hash:
+      serializedVersion: 2
+      Hash: 00000000000000000000000000000000
+    formats: 
+  m_TextureFormat: 50
+  m_MipCount: 1
+  m_IsReadable: 0
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 0
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 1
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 1
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 0
+  m_ColorSpace: 1
+  m_PlatformBlob: 
+  image data: 288
+  _typelessdata: 63c16888acbea8aa928058004bffd4bee10269e1e083746eb65c2211292200247e88e7042f69650aaa2a644ba007168508a988c4b2ec8a21300814e0a1959aaa6f00175cb4c3a5d854d922e5cf5fd86a73c11c94436d6f4cfc82fb0e6e2ea0fd73c1e0b485dfac4d6bd50960994052035103e9c969c33f8171eee44af685bc7e73c1a0a4485b495b63bf6c63217bc8346ea842d1dcab7feabb62463570c019eb4103cd37fc5437fa9ef2247a0b9077047129c9c102470d05070974a628a08103f288034cb5f86294900a5c68d884b56b5269562c5ffd0c61cbb4dbf5e538368ee268022393e16fb8df2740827fe86baf53218d04237b45a523958e542a5272c152893603e5c6ca9b8d1c8147c01154122203a996894618c6e07326e0734a98fb
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+  m_OriginalWidth: 0
+  m_OriginalHeight: 0
+  m_OriginalAssetGuid: 00000000000000000000000000000000

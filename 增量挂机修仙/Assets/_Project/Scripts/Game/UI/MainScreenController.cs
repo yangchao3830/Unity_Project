@@ -90,18 +90,21 @@ namespace Game.UI
         bool _questBannerVisible;
         const float QuestBannerVisibleSeconds = 2.6f;
 
-        // Tutorial steps (0 = tap, 1 = secret realm, 2 = cave/skill, 3 = pills, 4 = artifacts, 5 = realm, 6 = done).
+        // Tutorial steps: 0 = tap, 1 = secret realm, 2 = cave, 3 = skill loadout, 4 = market,
+        // 5 = pills, 6 = artifacts, 7 = realm, 8 = done.
         // Order follows the real economy: cultivation -> first secret run (the first spirit stones) -> invest -> consume.
         const int GuideStepTap = 0;
         const int GuideStepSecret = 1;
         const int GuideStepUpgrade = 2;
-        const int GuideStepPill = 3;
-        const int GuideStepArtifact = 4;
-        const int GuideStepRealm = 5;
-        const int GuideStepDone = 6;
+        const int GuideStepSkill = 3;
+        const int GuideStepMarket = 4;
+        const int GuideStepPill = 5;
+        const int GuideStepArtifact = 6;
+        const int GuideStepRealm = 7;
+        const int GuideStepDone = 8;
 
-        /// <summary>引导流程版本：v1 是旧版 4 步（0=打坐 1=洞府 2=突破 3=探索），v2 是当前 6 步。步号含义已变，老档不能按数字续走。</summary>
-        const int GuideFlowVersion = 2;
+        /// <summary>引导流程版本：v1 旧版 4 步，v2 六步，v3 当前 8 步（新增功法/坊市）。步号含义已变，老档不能按数字续走。</summary>
+        const int GuideFlowVersion = 3;
 
         /// <summary>旧版 4 步流程的「已完成」步号，仅用于老档迁移判定。</summary>
         const int LegacyGuideDone = 4;
@@ -118,6 +121,8 @@ namespace Game.UI
         /// <summary>Realm order seen at the previous Refresh (-1 = uninitialized). An order change means a breakthrough happened; plays the breakthrough sound.</summary>
         int _lastSeenRealmOrder = -1;
         Button _navCaveButton;
+        Button _navSkillButton;
+        Button _navShopButton;
         Button _navSecretButton;
         Button _navPillButton;
         Button _navArtifactButton;
@@ -131,6 +136,10 @@ namespace Game.UI
         const float SheetEnterSeconds = 0.24f;
         const float SheetExitSeconds = 0.2f;
         const float SheetOffscreenY = 2200f;
+        // 广告按钮默认 top 与 USS .ad-test-button 的 top 保持一致；抬升后与抽屉上沿留出的间距。
+        const float AdButtonDrawerGap = 10f;
+        const float AdButtonDefaultTop = 2124f;
+        float _adButtonAppliedTop = float.NaN;
         readonly Dictionary<string, VisualElement> _sheetRoots = new Dictionary<string, VisualElement>();
         VisualElement _bottomBar;
         string _openSheetId;
@@ -224,6 +233,7 @@ namespace Game.UI
             // Secondary / battle panels are created at this point; apply safe-area padding again so they get it too.
             GetComponent<SafeAreaFitter>()?.Apply();
             BindNavigation();
+            InstallButtonSfx(root);
 
             if (_session != null)
             {
@@ -428,11 +438,11 @@ namespace Game.UI
 
         int CountWinnableSecrets()
         {
-            if (_session.Secrets.AttemptsLeft <= 0) return 0;
-
             int count = 0;
             foreach (BossRow boss in _session.Secrets.GetAvailableBosses())
             {
+                // 每阶次数独立：只统计该阶还有次数且打得赢的
+                if (!_session.Secrets.CanChallenge(boss)) continue;
                 if (_session.Secrets.EstimateSeconds(boss) <= boss.timeLimitSeconds) count++;
             }
             return count;
@@ -453,7 +463,7 @@ namespace Game.UI
         // ---------------- Tutorial ----------------
 
         /// <summary>
-        /// First-run step-by-step guide: tap -> secret realm -> cave/skill -> pills -> artifacts -> realm.
+        /// First-run step-by-step guide: tap -> secret -> cave -> skill -> market -> pills -> artifacts -> realm.
         /// Highlight + bubble only; the scrim does not eat clicks, so the highlighted button still works;
         /// each step writes Save.settings.guideStep, so quitting mid-way resumes next time.
         /// </summary>
@@ -478,9 +488,9 @@ namespace Game.UI
             _guideStep = saved < GuideStepTap || saved > GuideStepDone ? GuideStepDone : saved;
 
             var skip = _guideLayer.Q<Button>("guide-skip");
-            if (skip != null) skip.clicked += () => { GameAudio.Click(); EndGuide(); };
+            if (skip != null) skip.clicked += () => EndGuide();
             var next = _guideLayer.Q<Button>("guide-next");
-            if (next != null) next.clicked += () => { GameAudio.Click(); AdvanceGuide(); };
+            if (next != null) next.clicked += () => AdvanceGuide();
 
             UpdateGuide();
         }
@@ -538,24 +548,36 @@ namespace Game.UI
 
                 case GuideStepUpgrade:
                     title = "第三步 · 灵石投资";
-                    text = "秘境给的灵石别只攒着：去「洞府」升级灵脉建筑，或进「功法」上阵功法。产出越高，升层和打 Boss 越快。";
+                    text = "秘境给的灵石别只攒着：去「洞府」升级灵脉建筑，挂机产出和灵石都会涨。产出越高，升层和打 Boss 越快。";
                     target = _navCaveButton;
                     break;
 
+                case GuideStepSkill:
+                    title = "第四步 · 功法";
+                    text = "「功法」有 3 个通用槽位，任意功法都能上阵，重复的本可用来升级。三槽戴上同一套功法，还会激活套装加成。";
+                    target = _navSkillButton;
+                    break;
+
+                case GuideStepMarket:
+                    title = "第五步 · 坊市";
+                    text = "「坊市」分丹药、法宝、功法、兑换四页：灵石能直接买成品，兑换页把灵石换成修为；货架每 10 分钟免费刷新一次。";
+                    target = _navShopButton;
+                    break;
+
                 case GuideStepPill:
-                    title = "第四步 · 丹药";
+                    title = "第六步 · 丹药";
                     text = "「丹药」用灵石直接炼成，服一颗拿 30 分钟加成（修为、灵石或战力）。吃完进入 1 小时冷却，打 Boss 前吃一颗更稳。";
                     target = _navPillButton;
                     break;
 
                 case GuideStepArtifact:
-                    title = "第五步 · 本命法宝";
-                    text = "秘境掉落的本命法宝会进「法宝」：3 个本命位，主属性外加随机词条，重复的可融合提升。同一只 Boss 最多 10 次必出一件。";
+                    title = "第七步 · 本命法宝";
+                    text = "秘境掉落或坊市买到的本命法宝会进「法宝」：3 个本命位，主属性外加随机词条，重复的可融合提升。同一只 Boss 最多 10 次必出一件。";
                     target = _navArtifactButton;
                     break;
 
                 case GuideStepRealm:
-                    title = "第六步 · 境界与日常";
+                    title = "第八步 · 境界与日常";
                     // Qi Refining auto tier-ups; breakthrough is not open yet, so the guide points at the bar (target falls back to the bar when the button is hidden).
                     text = "炼气十三层会自动升层，进入筑基后改为手动「突破」。左侧任务与奇遇、右侧镇妖塔（筑基开放）会陆续开放，慢慢逛。";
                     target = _breakthroughButton != null &&
@@ -639,6 +661,8 @@ namespace Game.UI
             _dotAscension = root.Q<Label>("dot-ascension");
 
             _navCaveButton = root.Q<Button>("nav-cave");
+            _navSkillButton = root.Q<Button>("nav-skill");
+            _navShopButton = root.Q<Button>("nav-shop");
             _navSecretButton = root.Q<Button>("nav-secret");
             _navPillButton = root.Q<Button>("nav-pill");
             _navArtifactButton = root.Q<Button>("nav-artifact");
@@ -650,6 +674,9 @@ namespace Game.UI
             _guideText = root.Q<Label>("guide-text");
             _overlay = root.Q<VisualElement>("overlay-container");
             _bottomBar = root.Q<VisualElement>("bottom-bar");
+            // 分辨率/安全区变化会移动底栏，抽屉打开时按钮的“贴抽屉上沿”位置要跟着重算。
+            if (_bottomBar != null)
+                _bottomBar.RegisterCallback<GeometryChangedEvent>(_ => UpdateAdButtonForSheet());
 
             _questAchievedLayer = root.Q<VisualElement>("quest-achieved-layer");
             _questAchievedBanner = root.Q<Button>("quest-achieved-banner");
@@ -1049,7 +1076,9 @@ namespace Game.UI
 
         void OnCaveExpandClicked()
         {
-            if (!_session.TryExpandCave())
+            bool expanded = _session.TryExpandCave();
+            GameAudio.PlaySfx(expanded ? SfxId.Upgrade : SfxId.ActionFail);
+            if (!expanded)
             {
                 ShowDialog("洞府扩建", "灵石不足，无法扩建。", "确定", null);
                 return;
@@ -1063,7 +1092,6 @@ namespace Game.UI
             var rows = new List<ActionListPanel.RowModel>();
             _session.Secrets.RefreshAttempts(System.DateTime.UtcNow.Ticks);
 
-            int left = _session.Secrets.AttemptsLeft;
             int limit = _session.Secrets.MaxAttempts;
 
             // List all 7 tiers: locked ones show "unlocks at X" so players can see future goals.
@@ -1087,19 +1115,23 @@ namespace Game.UI
                     continue;
                 }
 
+                int left = _session.Secrets.AttemptsLeft(target);
                 double estimate = _session.Secrets.EstimateSeconds(target);
                 bool win = estimate <= target.timeLimitSeconds;
                 BigNumber reward = _session.Secrets.GetReward(target);
 
-                // 只按共享次数：有次数就能挑战任意已解锁的怪
+                // 每阶独立次数：只用这一阶的次数判断能否挑战
                 bool canChallenge = _session.Secrets.CanChallenge(target);
 
                 string dropLine = BuildSecretDropLine(target);
+                string attemptText = left > 0
+                    ? $"剩余 {left}/{limit}"
+                    : $"剩余 0/{limit} · {System.TimeSpan.FromSeconds(_session.Secrets.SecondsToNextAttempt(target)).ToString(@"mm\:ss")} 后恢复";
 
                 rows.Add(new ActionListPanel.RowModel
                 {
                     Name = target.name,
-                    Extra = $"剩余 {left}/{limit}",
+                    Extra = attemptText,
                     Desc = $"血量 {NumberFormatter.Format(target.hpBase, 0)} · 预估 {(double.IsInfinity(estimate) ? "∞" : estimate.ToString("F1"))}s / 限时 {target.timeLimitSeconds}s · 奖励 ◆{NumberFormatter.Format(reward, 0)}{dropLine}",
                     Cost = win ? "胜算：充足" : "胜算：不足",
                     RowClass = SecretRowClass(target.id),
@@ -1140,15 +1172,17 @@ namespace Game.UI
         string BuildSecretFooter()
         {
             _session.Secrets.RefreshAttempts(System.DateTime.UtcNow.Ticks);
-            int left = _session.Secrets.AttemptsLeft;
             int limit = _session.Secrets.MaxAttempts;
+            string text = $"秘境各阶独立 {limit} 次 · 每 {_session.Secrets.RecoverMinutes:0} 分钟回 1";
 
-            string text = $"秘境次数 {left}/{limit} · 每 {_session.Secrets.RecoverMinutes:0} 分钟恢复 1 次";
+            List<BossRow> available = _session.Secrets.GetAvailableBosses();
+            if (available.Count == 0) return text;
+
+            BossRow current = available[available.Count - 1];
+            int left = _session.Secrets.AttemptsLeft(current);
+            text += $" · 当前阶 {left}/{limit}";
             if (left < limit)
-            {
-                double seconds = _session.Secrets.SecondsToNextAttempt;
-                text += " · 下次恢复 " + System.TimeSpan.FromSeconds(seconds).ToString(@"mm\:ss");
-            }
+                text += " · 恢复 " + System.TimeSpan.FromSeconds(_session.Secrets.SecondsToNextAttempt(current)).ToString(@"mm\:ss");
             return text;
         }
 
@@ -1200,34 +1234,46 @@ namespace Game.UI
 
             bool pending = encounters.HasPending;
             double manualCooldown = encounters.SecondsToManual;
+            bool canSense = !pending && manualCooldown <= 0;
+
+            // 顶部统一「随机感应」入口：手动感应不给定向，玩家只能祈祷。
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = "机缘感应",
+                Extra = pending ? "待抉择" : (canSense ? "可感应" : $"冷却 {manualCooldown:0}s"),
+                Desc = "以神识探查周遭因果，随机牵引一条机缘（不指定内容）",
+                Cost = canSense ? "消耗一次手动感应" : "手动感应冷却中",
+                PrimaryText = "感应",
+                PrimaryEnabled = canSense,
+                OnPrimary = () => { if (_session.TryTriggerRandomEncounter()) RefreshAll(); }
+            });
 
             foreach (EncounterRow row in encounters.GetRows())
             {
                 EncounterRow target = row;
-                bool unlocked = encounters.IsUnlocked(target);
                 double cooldown = encounters.CooldownRemaining(target);
+                // 没见过就遮住：真名 / 描述 / 效果摘要全部隐藏，只留「？？？」，把惊喜留给弹窗。
+                bool discovered = _session.Codex.IsEncounterDiscovered(target.id);
 
                 string state;
                 if (pending && encounters.Pending != null && encounters.Pending.id == target.id) state = "待抉择";
-                else if (!unlocked) state = "未解锁";
+                else if (!discovered) state = "未测";
                 else if (cooldown > 0) state = $"冷却 {cooldown:0}s";
-                else state = "可感应";
+                else state = "已收录";
 
-                bool hasOptions = encounters.HasOptions(target);
                 rows.Add(new ActionListPanel.RowModel
                 {
-                    // Star prefix for rare and above (common / fine hidden to avoid list noise).
-                    Name = unlocked ? EncounterRarity.Stars(target.rarity) + target.name : "？？？",
+                    // 稀有度星只在遇见过后显示，未测条目连稀有度都不泄露。
+                    Name = discovered ? EncounterRarity.Stars(target.rarity) + target.name : "？？？",
                     Extra = state,
-                    Desc = unlocked
+                    Desc = discovered
                         ? DescribeEncounterDesc(target)
-                        : $"境界达到第 {target.minRealmOrder} 重后开启",
-                    Cost = unlocked
-                        ? (hasOptions ? DescribeEncounterOptions(target) : DescribeEncounterEffect(target))
-                        : "尚未开启",
-                    PrimaryText = unlocked ? "感应" : null,
-                    PrimaryEnabled = unlocked && cooldown <= 0 && !pending && manualCooldown <= 0,
-                    OnPrimary = () => { if (_session.TryTriggerEncounter(target.id)) RefreshAll(); }
+                        : "尚未测出因果 · 遇见过才会显形",
+                    Cost = discovered
+                        ? (encounters.HasOptions(target) ? DescribeEncounterOptions(target) : DescribeEncounterEffect(target))
+                        : "？？？",
+                    // 每行不再给定向感应按钮：想复现某条只能等它自己再来。
+                    PrimaryText = null
                 });
             }
 
@@ -1631,7 +1677,7 @@ namespace Game.UI
             BattleOutcome? outcome = _session.ChallengeSecret(boss);
             if (outcome == null)
             {
-                ShowSecretAttemptsExhausted();
+                ShowSecretAttemptsExhausted(boss);
                 return;
             }
 
@@ -1651,17 +1697,18 @@ namespace Game.UI
             BattleOutcome? outcome = _session.ChallengeSecret(boss);
             if (outcome == null)
             {
-                ShowSecretAttemptsExhausted();
+                ShowSecretAttemptsExhausted(boss);
                 return;
             }
 
             ShowSecretResult(outcome.Value, boss);
         }
 
-        void ShowSecretAttemptsExhausted()
+        void ShowSecretAttemptsExhausted(BossRow boss)
         {
-            double minutes = _session.Secrets.SecondsToNextAttempt / 60.0;
-            ShowDialog("秘境", $"秘境次数已用完，约 {(minutes < 1 ? "1" : minutes.ToString("0"))} 分钟后恢复 1 次", "确定", null);
+            double seconds = _session.Secrets.SecondsToNextAttempt(boss);
+            int minutes = System.Math.Max(1, (int)System.Math.Ceiling(seconds / 60.0));
+            ShowDialog("秘境", $"「{boss.name}」这一阶的次数已用完，约 {minutes} 分钟后恢复 1 次（其它阶不受影响）", "确定", null);
         }
 
         void ShowSecretResult(BattleOutcome outcome, BossRow boss)
@@ -2004,11 +2051,11 @@ namespace Game.UI
             // Entries with a realm gate go through OpenFeature: show "requires X realm" instead of opening an empty panel.
             // Gates (Realm.csv unlockFeatures): gongfa / cave / artifact / secret = from the start, tower = Foundation Establishment.
             Bind("nav-cave", () => OpenFeature("dongfu", "cave", () => CompleteGuideStep(GuideStepUpgrade)));
-            Bind("nav-skill", () => OpenFeature("gongfa", "skill", () => CompleteGuideStep(GuideStepUpgrade)));
+            Bind("nav-skill", () => OpenFeature("gongfa", "skill", () => CompleteGuideStep(GuideStepSkill)));
             Bind("nav-artifact", () => OpenFeature("artifact", "artifact", () => CompleteGuideStep(GuideStepArtifact)));
             Bind("nav-pill", () => { Open("pill"); CompleteGuideStep(GuideStepPill); });
             // Market re-attached: 4x price as an emergency channel (restore the entry once herbs are differentiated, checklist 07 D6).
-            Bind("nav-shop", () => Open("shop"));
+            Bind("nav-shop", () => { Open("shop"); CompleteGuideStep(GuideStepMarket); });
             Bind("nav-ascension", () => Open("ascension"));
             Bind("nav-quest", () => Open("quest"));
             Bind("nav-encounter", () => Open("encounter"));
@@ -2051,7 +2098,45 @@ namespace Game.UI
         {
             if (_overlay == null) return;
             var button = _document.rootVisualElement.Q<Button>(buttonName);
-            if (button != null) button.clicked += () => { GameAudio.Click(); action(); };
+            if (button != null) button.clicked += () => action();
+        }
+
+        /// <summary>
+        /// 按钮音统一收口：整棵 UI 树只挂一个捕获阶段监听，所有面板（含运行时新建的按钮）都覆盖，
+        /// 不用在每个面板里逐个写 PlaySfx。打坐按钮自带收益音，这里跳过以免叠两层。
+        /// </summary>
+        void InstallButtonSfx(VisualElement root)
+        {
+            root.RegisterCallback<ClickEvent>(evt =>
+            {
+                var target = evt.target as VisualElement;
+                var button = target as Button ?? target?.GetFirstAncestorOfType<Button>();
+                if (button == null) return;
+
+                SfxId id = ResolveButtonSfx(button);
+                if (id != SfxId.None) GameAudio.PlaySfx(id);
+            }, TrickleDown.TrickleDown);
+        }
+
+        static SfxId ResolveButtonSfx(Button button)
+        {
+            string name = button.name ?? string.Empty;
+
+            // 打坐点击每次都播 TapGain，再叠点击音会糊成一片
+            if (name.IndexOf("tap", System.StringComparison.OrdinalIgnoreCase) >= 0) return SfxId.None;
+
+            if (button.ClassListContains("dialog-primary")) return SfxId.UiConfirm;
+            if (button.ClassListContains("dialog-secondary") || button.ClassListContains("dialog-extra")) return SfxId.UiCancel;
+
+            if (ContainsAny(name, "back", "close", "exit", "cancel", "return")) return SfxId.UiBack;
+            return SfxId.UiClick;
+        }
+
+        static bool ContainsAny(string value, params string[] keys)
+        {
+            for (int i = 0; i < keys.Length; i++)
+                if (value.IndexOf(keys[i], System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
         }
 
         void Open(string panelId)
@@ -2095,6 +2180,10 @@ namespace Game.UI
                 if (evt.target is VisualElement tapped && drawer != null && drawer.Contains(tapped)) return;
                 CollapseSheet(panelId);
             });
+            // 安全区/分辨率变化会改变抽屉高度，按钮的贴顶位置要跟着重算。
+            var drawerElement = element.Q("panel-root");
+            if (drawerElement != null)
+                drawerElement.RegisterCallback<GeometryChangedEvent>(_ => UpdateAdButtonForSheet());
         }
 
         VisualElement SheetRoot(string panelId)
@@ -2166,6 +2255,7 @@ namespace Game.UI
 
             float sheetHeight = FitSheetAboveBar(element);
             _openSheetId = panelId;
+            UpdateAdButtonForSheet();
 
             // Teleport below the screen with the transition off first, then enable it next frame to slide up (avoids a visible initial slide-down).
             float offY = sheetHeight > 0f ? sheetHeight + 60f : SheetOffscreenY;
@@ -2176,6 +2266,8 @@ namespace Game.UI
                 if (_openSheetId != panelId || !_ui.IsOpen(panelId)) return;
                 SetTransitionDuration(element, SheetEnterSeconds);
                 element.style.translate = new Translate(0f, 0f);
+                // 抽屉此时已完成一次布局，按真实高度重算按钮位置。
+                UpdateAdButtonForSheet();
             }).StartingIn(16);
         }
 
@@ -2193,6 +2285,7 @@ namespace Game.UI
 
             _openSheetId = null;
             _closingSheetId = panelId;
+            UpdateAdButtonForSheet();
             SetTransitionDuration(element, SheetExitSeconds);
             element.style.translate = new Translate(0f, element.layout.height + 40f);
             _sheetCloseSchedule = element.schedule
@@ -2210,6 +2303,7 @@ namespace Game.UI
             }
             _closingSheetId = null;
             _openSheetId = panelId;
+            UpdateAdButtonForSheet();
 
             VisualElement element = SheetRoot(panelId);
             if (element == null) return;
@@ -2226,6 +2320,7 @@ namespace Game.UI
             }
             if (_closingSheetId == panelId) _closingSheetId = null;
             if (_openSheetId == panelId) _openSheetId = null;
+            UpdateAdButtonForSheet();
 
             VisualElement element = SheetRoot(panelId);
             if (element != null)
@@ -2252,6 +2347,7 @@ namespace Game.UI
             if (change.IsOpen)
             {
                 _openSheetId = change.PanelId;
+                UpdateAdButtonForSheet();
                 return;
             }
 
@@ -2265,12 +2361,49 @@ namespace Game.UI
                     _sheetCloseSchedule = null;
                 }
             }
+            UpdateAdButtonForSheet();
         }
 
         static void SetTransitionDuration(VisualElement element, float seconds)
             => element.style.transitionDuration = new List<TimeValue> { new TimeValue(seconds, TimeUnit.Second) };
 
-        /// <summary>Debug: trigger a specific encounter immediately (same as tapping Sense in the encounter panel).</summary>
+        /// <summary>
+        /// 「看广告加成」按钮跟随二级抽屉顶部：抽屉打开时抬到抽屉上沿之上，关闭时回到底栏上沿。
+        /// 抽屉贴底栏顶边，按钮已挂在根节点末尾并绝对定位，因此只需切换 top，不需要 reparent。
+        /// 高度必须读抽屉真实布局：.overlay-panel 的 700px 是内容高度，叠加内边距与安全区底部留白后
+        /// 实际更高（实测约 820），用常量会算低一截；飞升抽屉 1000px 也能自动适配。
+        /// 过渡时长在设置 top 前按抽屉当前进出场时长动态切换，保证展开/收回时按钮与抽屉同速。
+        /// </summary>
+        void UpdateAdButtonForSheet()
+        {
+            if (_adBonusButton == null) return;
+
+            float target = AdButtonDefaultTop;
+            VisualElement parent = _adBonusButton.parent;
+            VisualElement drawer = _openSheetId != null ? SheetRoot(_openSheetId)?.Q("panel-root") : null;
+
+            if (drawer != null && parent != null && _bottomBar != null)
+            {
+                // layout 不受 translate 动画影响；布局未就绪时直接跳过，等下一帧 / GeometryChanged 再算，避免用错值跳一下。
+                float drawerHeight = drawer.layout.height;
+                if (!(drawerHeight > 1f)) return;
+
+                // 底栏顶边换算到按钮父级（根节点）本地坐标，再减去抽屉高度得到抽屉上沿。
+                // 根节点无缩放/平移，直接用 worldBound 相减，与 FitSheetAboveBar 的换算方式保持一致。
+                float barTop = _bottomBar.worldBound.yMin - parent.worldBound.yMin;
+                float buttonHeight = _adBonusButton.resolvedStyle.height;
+                if (float.IsNaN(buttonHeight) || buttonHeight <= 0f) buttonHeight = 44f; // 布局未就绪时按 USS 高度兜底
+                target = Mathf.Max(24f, barTop - drawerHeight - AdButtonDrawerGap - buttonHeight);
+            }
+
+            if (!float.IsNaN(_adButtonAppliedTop) && Mathf.Approximately(_adButtonAppliedTop, target)) return;
+            // 过渡时长跟随抽屉当前进出场时长，保证按钮与抽屉同速：展开 0.24s / 收回 0.2s。
+            SetTransitionDuration(_adBonusButton, _openSheetId != null ? SheetEnterSeconds : SheetExitSeconds);
+            _adButtonAppliedTop = target;
+            _adBonusButton.style.top = target;
+        }
+
+        /// <summary>Debug: force a specific encounter (panel Sense is random now; this stays for targeted verification).</summary>
         public void DebugTriggerEncounter(string encounterId) => _session?.TryTriggerEncounter(encounterId);
 
         /// <summary>Debug: show the breakthrough confirmation dialog.</summary>
@@ -2495,6 +2628,7 @@ namespace Game.UI
 
             if (success)
             {
+                GameAudio.PlaySfx(SfxId.BreakthroughSmall);
                 CompleteGuideStep(GuideStepRealm);
                 ShowDialog(
                     "突破成功",
@@ -2504,6 +2638,7 @@ namespace Game.UI
             }
             else
             {
+                GameAudio.PlaySfx(SfxId.BreakthroughFail);
                 ShowDialog(
                     "突破失败",
                     $"气机紊乱，损失部分修为（境界与层数未掉）\n当前：{_session.Realms.DisplayName}\n" +
@@ -2581,6 +2716,7 @@ namespace Game.UI
         {
             if (outcome.Victory)
             {
+                GameAudio.PlaySfx(SfxId.BattleVictory);
                 CompleteGuideStep(GuideStepRealm);
                 RealmRow newRealm = _session.Realms.Current;
                 ShowDialog(
@@ -2590,6 +2726,8 @@ namespace Game.UI
             }
             else
             {
+                // 有战斗演出时失败音已在 BattleScreenPanel 播过，这里只补无演出的直接结算路径
+                if (_battle == null) GameAudio.PlaySfx(SfxId.BattleDefeat);
                 // Key design loop: after a loss, offer reinforcement entries directly (artifact + pill).
                 ShowDialog(
                     "雷劫化身遁走了",
@@ -2656,7 +2794,8 @@ namespace Game.UI
 
             if (_cultivationLabel != null) _cultivationLabel.text = NumberFormatter.Format(shownCultivation, Decimals);
             if (_perSecondLabel != null) _perSecondLabel.text = NumberFormatter.FormatPerSecond(_session.Stats.CultivationPerSec, Decimals);
-            if (_stoneRateLabel != null) _stoneRateLabel.text = NumberFormatter.FormatPerSecond(_session.Stats.SpiritStonePerSec, Decimals);
+            // 顶栏灵石框的每秒加成按整数显示：Rounded() 对 0.5 进位，再以 0 位小数输出
+            if (_stoneRateLabel != null) _stoneRateLabel.text = NumberFormatter.FormatPerSecond(_session.Stats.SpiritStonePerSec.Rounded(), 0);
             if (_stoneButton != null) _stoneButton.text = NumberFormatter.Format(shownStone, 0);
 
             // Ad boost button always shows a countdown (remaining time while boosted, entry text otherwise).

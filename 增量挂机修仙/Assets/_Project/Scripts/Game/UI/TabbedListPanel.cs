@@ -71,8 +71,13 @@ namespace Game.UI
             _bulkButton = root.Q<Button>("panel-bulk");
             // 徽章样式有底色：没有 buildStatus 时留空会渲染成空胶囊，直接隐藏
             if (_statusLabel != null && _buildStatus == null) _statusLabel.style.display = DisplayStyle.None;
-            // 没有批量操作的页签（图鉴）整颗按钮隐藏，不留空位
-            if (_bulkButton != null && _buildBulk == null) _bulkButton.style.display = DisplayStyle.None;
+            // 没有批量操作的页签（图鉴）整颗按钮连同顶部操作行一起隐藏，不留空位
+            if (_buildBulk == null)
+            {
+                if (_bulkButton != null) _bulkButton.style.display = DisplayStyle.None;
+                VisualElement bulkRow = root.Q("panel-top-actions");
+                if (bulkRow != null) bulkRow.style.display = DisplayStyle.None;
+            }
 
             var titleLabel = root.Q<Label>("panel-title");
             if (titleLabel != null) titleLabel.text = title;

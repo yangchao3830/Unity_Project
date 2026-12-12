@@ -146,16 +146,16 @@
 
 /* ---------- ① 顶部信息条 ---------- */
 
-/* 顶部信息条：缩短居中 + 高清重采样背景图 ui_top_bar_short.png（880x68）。
-   不再横贯全屏，两侧对称留白更聚焦；两端龙首等比缩放、中间石纹重采样并轻度锐化，
-   避免原 4:1 大图塞进扁顶栏被纵向压扁成扁球。（settings 按钮已移到灵石框下方，不在本栏） */
+/* 顶部信息条：缩短居中 + 按 880x68 比例重制的背景图 ui_top_bar_refit.png（1760x136，2x）。
+   两端龙首/蓝宝石保持自然比例、中间石纹横向延展；图片比例与盒子一致，stretch-to-fill 不再二次形变。
+   旧 short/flat 图由原 4:1 大图直接纵向压扁，端头被压成扁片，保留仅供回退。（settings 按钮已移到灵石框下方，不在本栏） */
 .top-bar {
     flex-direction: row;
     align-items: center;
     width: 880px;
     align-self: center;
     padding: 8px 76px 8px 76px;
-    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_top_bar_short.png?fileID=2800000&guid=cdf1c0f0721057c40bd4f9b6230bc64e&type=3");
+    background-image: url("project://database/Assets/_Project/Art/UI/Panels/ui_top_bar_refit.png?fileID=2800000&guid=6b0500440a3672f4ab27cbdfd51efebe&type=3");
     -unity-background-scale-mode: stretch-to-fill;
 }
 
@@ -291,11 +291,14 @@
     margin-bottom: 6px;
 }
 
-/* 广告加成：absolute 贴到底栏背景右上角（底边与底栏背景顶边齐平），不占顶部信息区排布 */
+/* 广告加成：absolute 贴到底栏背景右上角（底边与底栏背景顶边齐平），不占顶部信息区排布。
+   二级抽屉打开时 MainScreenController 会把 top 抬到抽屉上沿之上；过渡时长由 C# 按抽屉当前
+   进出场时长动态设置（展开 0.24s / 收回 0.2s），保证按钮与抽屉同速，因此这里不再写死 duration */
 .ad-test-button {
     position: absolute;
     top: 2124px;
     right: 0px;
+    transition-property: top;
     width: 190px;
     height: 44px;
     font-size: 20px;
@@ -1088,6 +1091,40 @@
     -unity-slice-right: 50;
     -unity-slice-top: 48;
     -unity-slice-bottom: 48;
+}
+
+/* 顶部批量操作行（任务「全部领取」）：贴状态徽章下方右对齐，长列表不用滚到底才能一键领取 */
+.panel-top-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+}
+
+/* 顶部小号主操作：与底部 .panel-primary 同款金底图，但更矮更窄，不占掉半屏列表 */
+.panel-bulk-top {
+    min-width: 260px;
+    min-height: 68px;
+    padding: 0 30px;
+    font-size: 30px;
+    color: rgb(28, 24, 16);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    background-image: url("project://database/Assets/_Project/Art/UI/Dialogs/ui_btn_gold_9s.png?fileID=2800000&guid=683ad8acd3cb6554684b3f58cf76b80e&type=3");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 90;
+    -unity-slice-right: 90;
+    -unity-slice-top: 30;
+    -unity-slice-bottom: 30;
+}
+
+.panel-bulk-top:disabled {
+    background-image: none;
+    background-color: rgb(50, 55, 68);
+    color: rgb(128, 133, 146);
+    border-width: 1px;
+    border-color: rgb(82, 89, 106);
+    border-radius: 10px;
+    opacity: 1;
 }
 
 .panel-primary {
@@ -2211,11 +2248,13 @@
 
 .skill-detail {
     position: absolute;
-    top: 150px;
-    bottom: 170px;
+    /* 详情正文放大一档后纵向空间吃紧：上沿压到标题栏下、下沿贴抽屉底，
+       与 .artifact-detail 的几何保持一致，正文超长交给内部滚动区 */
+    top: 132px;
+    bottom: 12px;
     left: 24px;
     right: 24px;
-    background-color: rgba(14, 18, 30, 0.97);
+    background-color: rgb(14, 18, 30);
     border-color: rgb(168, 140, 90);
     border-width: 2px;
     border-radius: 18px;
@@ -2229,21 +2268,22 @@
 }
 
 .skill-detail-titlebox { flex-grow: 1; padding-left: 14px; }
-.skill-detail-title { font-size: 28px; }
-.skill-detail-subtitle { color: rgb(180, 174, 156); font-size: 20px; margin-top: 4px; }
+.skill-detail-title { font-size: 32px; color: rgb(240, 232, 210); }
+.skill-detail-subtitle { color: rgb(180, 174, 156); font-size: 23px; margin-top: 4px; }
 
-.skill-detail-body { flex-grow: 1; }
+/* 正文字号整体上调一档（用户反馈信息框文字偏小）；flex-basis 0 + min-height 0 让滚动区可收缩 */
+.skill-detail-body { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
 
 .skill-detail-line {
     color: rgb(216, 210, 190);
-    font-size: 20px;
+    font-size: 24px;
     white-space: normal;
     margin-bottom: 10px;
 }
 
 .skill-detail-note {
     color: rgb(150, 145, 130);
-    font-size: 18px;
+    font-size: 21px;
     white-space: normal;
 }
 
@@ -2396,7 +2436,8 @@
 }
 
 .market-row-info { flex-grow: 1; padding-left: 8px; }
-.market-row-name { font-size: 22px; -unity-font-style: bold; }
+/* 行标题必须显式给浅色：兑换行的档位名没有品级类（market-q*），会继承主题深色，深底上看不清 */
+.market-row-name { font-size: 22px; color: rgb(240, 228, 196); text-shadow: 0 1px 3px rgba(6, 8, 14, 0.9); -unity-font-style: bold; }
 .market-row-desc { color: rgb(175, 172, 158); font-size: 17px; white-space: normal; }
 .market-row-price { font-size: 21px; color: rgb(255, 216, 130); -unity-font-style: bold; margin: 0 10px; }
 
@@ -2858,7 +2899,7 @@
     bottom: 12px;
     left: 24px;
     right: 24px;
-    background-color: rgba(14, 18, 30, 0.98);
+    background-color: rgb(14, 18, 30);
     border-color: rgb(168, 140, 90);
     border-width: 2px;
     border-radius: 18px;
@@ -2874,8 +2915,8 @@
 }
 
 .artifact-detail-titlebox { margin-left: 14px; flex-shrink: 1; }
-.artifact-detail-title { font-size: 26px; -unity-font-style: bold; color: rgb(240, 232, 210); }
-.artifact-detail-subtitle { font-size: 19px; color: rgb(180, 174, 156); margin-top: 2px; }
+.artifact-detail-title { font-size: 32px; -unity-font-style: bold; color: rgb(240, 232, 210); }
+.artifact-detail-subtitle { font-size: 23px; color: rgb(180, 174, 156); margin-top: 2px; }
 
 .artifact-quality-text-1 { color: rgb(230, 230, 230); }
 .artifact-quality-text-2 { color: rgb(110, 170, 255); }
@@ -2883,17 +2924,17 @@
 .artifact-quality-text-4 { color: rgb(255, 200, 70); }
 
 .artifact-detail-body { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
-.artifact-detail-line { font-size: 20px; color: rgb(224, 216, 196); margin: 2px 0; white-space: normal; }
+.artifact-detail-line { font-size: 24px; color: rgb(224, 216, 196); margin: 2px 0; white-space: normal; }
 
 /* 词条档位配色：普通白 / 优秀绿 / 完美金 */
-.artifact-affix-line { font-size: 20px; margin: 2px 0; }
+.artifact-affix-line { font-size: 24px; margin: 2px 0; }
 .artifact-affix-1 { color: rgb(230, 230, 230); }
 .artifact-affix-2 { color: rgb(120, 220, 140); }
 .artifact-affix-3 { color: rgb(255, 200, 70); -unity-font-style: bold; }
-.artifact-affix-empty { font-size: 19px; color: rgb(126, 122, 110); margin: 2px 0; }
+.artifact-affix-empty { font-size: 22px; color: rgb(126, 122, 110); margin: 2px 0; }
 
 .artifact-detail-note {
-    font-size: 18px;
+    font-size: 21px;
     color: rgb(150, 145, 130);
     margin-top: 8px;
     white-space: normal;

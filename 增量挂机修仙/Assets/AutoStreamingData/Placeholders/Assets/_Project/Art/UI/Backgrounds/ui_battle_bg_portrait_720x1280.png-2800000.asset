@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!28 &2800000
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ui_battle_bg_portrait_720x1280.png-2800000
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_ForcedFallbackFormat: 4
+  m_DownscaleFallback: 0
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 18
+  m_Height: 32
+  m_CompleteImageSize: 288
+  m_MipsStripped: 0
+  m_WebStreaming: 0
+  m_StreamingEntry:
+    guid: 00000000000000000000000000000000
+    hash:
+      serializedVersion: 2
+      Hash: 00000000000000000000000000000000
+    formats: 
+  m_TextureFormat: 50
+  m_MipCount: 1
+  m_IsReadable: 0
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 0
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 1
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 1
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 6
+  m_ColorSpace: 1
+  m_PlatformBlob: 
+  image data: 288
+  _typelessdata: 7201512055e012f0950f00122914240163c14c5e76e20052c3a2a76f496a404ee1c2942e59627d05802d90a4cd8f6f4742b1c10c6a22e48512a35daaf8e0f7a75ec85e8c609c1452e4dd4af1604c182851c3248b4b4c5df6dd44841e41b06b23f3000b0db914ab96f8892a2575947b137fc0208ccebf786fdc255a2c4b21c100e102371835468a51b362963b445c90be73087f9113366c2cebd70ddc117275475e284bcc3ccdb8afbc3475c24844470e72a99652bb7a31a83e802b52a54a29cd73c1d49b89e838d91a27b27843b12d255f00e9aed551539c60939199c6bbab3d43e9284c6f41f3e714943ce72dab6f6d6f20254525ab19000360000c8001782552e9252beeaacb508f25eba97af2721a6fc0527cac5495ced2593a4b67e9142d
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+  m_OriginalWidth: 0
+  m_OriginalHeight: 0
+  m_OriginalAssetGuid: 00000000000000000000000000000000

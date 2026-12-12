@@ -196,8 +196,10 @@ namespace Game.Framework.Tests
 
             Assert.That(session.Ascend(), Is.Not.Null);
 
-            Assert.That(session.SkillLoadout.IsOwned("skill_tuna_auto"), Is.False);
-            Assert.That(session.SkillLoadout.GetEquipped(1), Is.Empty);
+            Assert.That(session.Upgrades.GetLevel("skill_tuna_auto"), Is.EqualTo(0), "旧功法等级清零");
+            Assert.That(session.Save.run.skillCopies.FindAll(c => c != null && c.value > 0), Has.Count.EqualTo(1),
+                "飞升后重发一本凡品功法");
+            Assert.That(session.SkillLoadout.GetEquippedIds(), Has.Count.EqualTo(1), "新功法自动进空槽");
         }
     }
 }

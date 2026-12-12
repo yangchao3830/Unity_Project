@@ -272,7 +272,9 @@ namespace Game.UI
 
             var refresh = new Button(() =>
             {
-                if (!_session.Market.TryManualRefresh())
+                bool refreshed = _session.Market.TryManualRefresh();
+                GameAudio.PlaySfx(refreshed ? SfxId.Refresh : SfxId.ActionFail);
+                if (!refreshed)
                     ShowInfo("灵石不足", "手动刷新需要更多灵石，稍后再试。");
                 RebuildAll();
             });
@@ -341,7 +343,9 @@ namespace Game.UI
 
                 var buy = new Button(() =>
                 {
-                    if (!_session.Market.TryBuy(_activeTab, item.Slot))
+                    bool bought = _session.Market.TryBuy(_activeTab, item.Slot);
+                    GameAudio.PlaySfx(bought ? SfxId.Buy : SfxId.ActionFail);
+                    if (!bought)
                         ShowInfo("无法购买", "灵石不足、背包已满或商品已售出。");
                     RebuildAll();
                 });
@@ -742,7 +746,9 @@ namespace Game.UI
         {
             var buy = new Button(() =>
             {
-                if (!_session.Market.TryBuy(_activeTab, item.Slot))
+                bool bought = _session.Market.TryBuy(_activeTab, item.Slot);
+                GameAudio.PlaySfx(bought ? SfxId.Buy : SfxId.ActionFail);
+                if (!bought)
                 {
                     ShowInfo("无法购买", "灵石不足、背包已满或商品已售出。");
                     UpdateDetailBuyButton();
@@ -812,9 +818,15 @@ namespace Game.UI
             head.Add(titleBox);
             overlay.Add(head);
 
-            body = new VisualElement();
-            body.AddToClassList("skill-detail-body");
-            overlay.Add(body);
+            // 正文改为滚动区：字号放大后，功法套装说明 / 法宝词条可能超出一屏，交给滚动而不是压住按钮行
+            var bodyScroll = new ScrollView { mode = ScrollViewMode.Vertical };
+            bodyScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            bodyScroll.verticalScrollerVisibility = ScrollerVisibility.Auto;
+            bodyScroll.AddToClassList("skill-detail-body");
+            bodyScroll.AddToClassList("gold-scroll");
+            overlay.Add(bodyScroll);
+
+            body = bodyScroll.contentContainer;
 
             actions = new VisualElement();
             actions.AddToClassList("skill-detail-actions");
@@ -849,6 +861,7 @@ namespace Game.UI
                     _sellArmReset?.Pause();
                     _sellArmReset = null;
                     bool ok = doSell();
+                    GameAudio.PlaySfx(ok ? SfxId.Sell : SfxId.ActionFail);
                     if (ok)
                     {
                         CloseDetail();
@@ -911,6 +924,7 @@ namespace Game.UI
             double cooldown = _session.Pills.CooldownRemaining(pillId);
             if (cooldown > 0)
             {
+                GameAudio.PlaySfx(SfxId.ActionFail);
                 ShowInfo("无法服用", $"丹药仍在冷却中，还需 {cooldown:0} 秒。");
                 UpdateDetailUseButton();
                 return;
@@ -918,6 +932,7 @@ namespace Game.UI
 
             if (_session.Inventory.Get(pillId) <= 0)
             {
+                GameAudio.PlaySfx(SfxId.ActionFail);
                 ShowInfo("无法服用", "背包里已经没有这颗丹药了。");
                 CloseDetail();
                 RebuildAll();
@@ -926,11 +941,13 @@ namespace Game.UI
 
             if (!_session.UsePill(pillId))
             {
+                GameAudio.PlaySfx(SfxId.ActionFail);
                 ShowInfo("无法服用", "服用失败，请稍后再试。");
                 UpdateDetailUseButton();
                 return;
             }
 
+            GameAudio.PlaySfx(SfxId.PillUse);
             bool stillOwned = _session.Inventory.Get(pillId) > 0;
             RebuildAll();
             if (stillOwned) OpenItemDetail(MarketEntryKind.Pill, pillId);
@@ -1159,7 +1176,9 @@ namespace Game.UI
 
             var button = new Button(() =>
             {
-                if (_session.Market.TryConvert(tier, out BigNumber gain))
+                bool converted = _session.Market.TryConvert(tier, out BigNumber gain);
+                GameAudio.PlaySfx(converted ? SfxId.Buy : SfxId.ActionFail);
+                if (converted)
                     DialogRequested?.Invoke("兑换成功", $"获得 {NumberFormatter.Format(gain, 0)} 修为。", "确定", null);
                 else
                     ShowInfo("无法兑换", "灵石不足或兑换仍在冷却中。");
@@ -1189,10 +1208,12 @@ namespace Game.UI
             MarketSystem.GachaResult result = _session.Market.TryGacha();
             if (result == null)
             {
+                GameAudio.PlaySfx(SfxId.ActionFail);
                 ShowInfo("灵石不足", "摸奖需要更多灵石。");
                 return;
             }
 
+            GameAudio.PlaySfx(result.IsRarePlus ? SfxId.GachaRare : SfxId.GachaCommon);
             string message = result.Detail;
             if (result.StoneGain > BigNumber.Zero)
                 message += $"\n获得 ◇{NumberFormatter.Format(result.StoneGain, 0)}。";

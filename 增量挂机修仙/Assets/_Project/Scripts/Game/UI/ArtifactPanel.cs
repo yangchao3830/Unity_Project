@@ -738,7 +738,8 @@ namespace Game.UI
                 unequip.AddToClassList("skill-action-button");
                 unequip.clicked += () =>
                 {
-                    _session.TryUnequipArtifact(equipSlot);
+                    bool ok = _session.TryUnequipArtifact(equipSlot);
+                    GameAudio.PlaySfx(ok ? SfxId.ArtifactEquip : SfxId.ActionFail);
                     AfterChange();
                 };
                 actions.Add(unequip);
@@ -753,7 +754,8 @@ namespace Game.UI
                 equip.AddToClassList("primary");
                 equip.clicked += () =>
                 {
-                    _session.TryEquipArtifact(inst.uid, empty);
+                    bool ok = _session.TryEquipArtifact(inst.uid, empty);
+                    GameAudio.PlaySfx(ok ? SfxId.ArtifactEquip : SfxId.ActionFail);
                     AfterChange();
                 };
                 actions.Add(equip);
@@ -768,7 +770,8 @@ namespace Game.UI
                 replace.AddToClassList("skill-action-button");
                 replace.clicked += () =>
                 {
-                    _session.TryEquipArtifact(inst.uid, target);
+                    bool ok = _session.TryEquipArtifact(inst.uid, target);
+                    GameAudio.PlaySfx(ok ? SfxId.ArtifactEquip : SfxId.ActionFail);
                     AfterChange();
                 };
                 actions.Add(replace);
@@ -1168,6 +1171,8 @@ namespace Game.UI
             ArtifactFuseResult result = _session.FuseArtifact(
                 request.mainUid, request.materialUid, request.swapSource, request.swapTarget);
 
+            GameAudio.PlaySfx(result != null && result.successCount > 0 ? SfxId.FuseSuccess : SfxId.FuseFail);
+
             _fuseConfirm = null;
             _fusePicking = false;
             ResetSwapState();
@@ -1381,7 +1386,9 @@ namespace Game.UI
 
         void DoDecompose(long uid)
         {
-            if (!_session.TryDecomposeArtifact(uid)) return;
+            bool ok = _session.TryDecomposeArtifact(uid);
+            GameAudio.PlaySfx(ok ? SfxId.Sell : SfxId.ActionFail);
+            if (!ok) return;
             if (_detailUid == uid)
             {
                 _detailUid = 0;

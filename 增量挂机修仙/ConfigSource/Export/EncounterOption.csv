@@ -1,6 +1,6 @@
 id,encounterId,order,label,desc,costId,costCount,costTimeSeconds,kind,statId,effectKind,effectValue,durationSeconds,rewardId,rewardCount,rewardTimeSeconds,successChance,failDesc,failPenaltyId,failPenaltyCount,failPenaltyTimeSeconds,costPercent
-opt_lingqi_steady,enc_lingqi_tide,0,顺势打坐,稳住道心，修为产出 ×1.2 持续 30 秒,,0,0,1,CultivationPerSec,3,1.2,30,,0,0,0,,,0,0,0
-opt_lingqi_gamble,enc_lingqi_tide,1,引潮入体,冒险引动灵潮，修为产出 ×1.4 持续 30 秒,spirit_stone,40,0,1,CultivationPerSec,3,1.4,30,,0,0,0,,,0,0,0
+opt_lingqi_steady,enc_lingqi_tide,0,顺势打坐,稳住道心，修为产出 ×1.1 持续 30 秒,,0,0,1,CultivationPerSec,3,1.1,30,,0,0,0,,,0,0,0
+opt_lingqi_gamble,enc_lingqi_tide,1,引潮入体,冒险引动灵潮，修为产出 ×1.15 持续 30 秒,,0,0,1,CultivationPerSec,3,1.15,30,,0,0,0,,,0,0,0
 opt_stone_keep,enc_stone_rain,0,收下灵石,天边灵光坠落，灵石直接入账,,0,0,2,,0,0,0,spirit_stone,0,30,0,,,0,0,0
 opt_stone_refine,enc_stone_rain,1,以石炼道,耗 200 灵石换取修为,spirit_stone,200,0,2,,0,0,0,cultivation,0,30,0,,,0,0,0
 opt_cave_force,enc_chain_cave_2,0,强破阵眼,强攻阵眼，成则大悟，败则反噬,,0,0,2,,0,0,0,cultivation,0,30,0.6,阵纹反噬，修为受损,cultivation,0,30,0
@@ -15,7 +15,7 @@ opt_heart_face,enc_risk_heartdemon,0,直面心魔,以道心硬撼心魔，成则
 opt_heart_guard,enc_risk_heartdemon,1,守心不动,收束心神，稳稳压住心魔,,0,0,1,CultivationPerSec,3,1.1,30,,0,0,0,,,0,0,0
 opt_merchant_pill,enc_merchant_wander,0,买聚气丹,以六十灵石换一枚聚气丹,spirit_stone,60,0,4,,0,0,0,pill_juqi,1,0,0,,,0,0,0
 opt_merchant_herb,enc_merchant_wander,1,买灵草,以二十灵石换两株聚气草,spirit_stone,20,0,4,,0,0,0,herb_juqi,2,0,0,,,0,0,0
-opt_seclusion_enter,enc_seclusion,0,入定闭关,耗当前修为 1% 入定，修为产出 ×1.3 持续 30 秒,cultivation,0,0,1,CultivationPerSec,3,1.3,30,,0,0,0,,,0,0,0.01
+opt_seclusion_enter,enc_seclusion,0,入定闭关,耗当前修为 1% 入定，修为产出 ×1.2 持续 30 秒,cultivation,0,0,1,CultivationPerSec,3,1.2,30,,0,0,0,,,0,0,0.01
 opt_seclusion_leave,enc_seclusion,1,暂不闭关,不入定，继续赶路,,0,0,0,,0,0,0,,0,0,0,,,0,0,0
-opt_sword_inherit,enc_chain_sword_2,0,承剑意,引剑意入体，修为产出 ×1.4 持续 30 秒,,0,0,1,CultivationPerSec,3,1.4,30,,0,0,0,,,0,0,0
+opt_sword_inherit,enc_chain_sword_2,0,承剑意,引剑意入体，修为产出 ×1.25 持续 30 秒,,0,0,1,CultivationPerSec,3,1.25,30,,0,0,0,,,0,0,0
 opt_sword_stone,enc_chain_sword_2,1,取剑石,不碰剑意，只取剑冢灵石,,0,0,2,,0,0,0,spirit_stone,0,30,0,,,0,0,0

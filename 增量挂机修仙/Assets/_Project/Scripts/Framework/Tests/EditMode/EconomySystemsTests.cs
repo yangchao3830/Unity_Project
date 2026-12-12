@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Game.Core;
 using Game.Data;
 using Game.Framework.Numbers;
@@ -145,22 +146,22 @@ namespace Game.Framework.Tests
             long baseTicks = System.DateTime.UtcNow.Ticks;
             session.Secrets.RefreshAttempts(baseTicks);
 
-            Assert.That(session.Secrets.AttemptsLeft, Is.EqualTo(session.Secrets.MaxAttempts));
-
             var bosses = session.Secrets.GetAvailableBosses();
             Assert.That(bosses.Count, Is.GreaterThan(0), "炼气期就应有可挑战的秘境（7 阶第一阶）");
+            BossRow boss = bosses[0];
+            Assert.That(session.Secrets.AttemptsLeft(boss), Is.EqualTo(session.Secrets.MaxAttempts));
 
             for (int i = 0; i < session.Secrets.MaxAttempts; i++)
             {
-                Assert.That(session.ChallengeSecret(bosses[0]), Is.Not.Null, $"第 {i + 1} 次应能挑战");
+                Assert.That(session.ChallengeSecret(boss), Is.Not.Null, $"第 {i + 1} 次应能挑战");
             }
 
-            Assert.That(session.Secrets.AttemptsLeft, Is.Zero);
-            Assert.That(session.ChallengeSecret(bosses[0]), Is.Null, "次数用完后不能再挑战");
+            Assert.That(session.Secrets.AttemptsLeft(boss), Is.Zero);
+            Assert.That(session.ChallengeSecret(boss), Is.Null, "这一阶次数用完后不能再挑战");
 
             // 1 分钟恢复 1 次：31 分钟远超 3 次恢复所需，应直接回满
             session.Secrets.RefreshAttempts(baseTicks + System.TimeSpan.FromMinutes(31).Ticks);
-            Assert.That(session.Secrets.AttemptsLeft, Is.EqualTo(session.Secrets.MaxAttempts));
+            Assert.That(session.Secrets.AttemptsLeft(boss), Is.EqualTo(session.Secrets.MaxAttempts));
         }
 
         [Test]
@@ -168,11 +169,12 @@ namespace Game.Framework.Tests
         {
             var session = NewSession();
             session.Secrets.RefreshAttempts(System.DateTime.UtcNow.Ticks);
+            BossRow boss = session.Secrets.GetAllBosses()[0];
 
             // 攒 10 小时，也只回满到上限
             session.Secrets.RefreshAttempts(System.DateTime.UtcNow.Ticks + System.TimeSpan.FromHours(10).Ticks);
 
-            Assert.That(session.Secrets.AttemptsLeft, Is.EqualTo(session.Secrets.MaxAttempts));
+            Assert.That(session.Secrets.AttemptsLeft(boss), Is.EqualTo(session.Secrets.MaxAttempts));
         }
 
         [Test]
@@ -193,6 +195,44 @@ namespace Game.Framework.Tests
             }
 
             Assert.That(session.Secrets.CanChallenge(boss), Is.False, "次数用完后不能再挑战");
+        }
+
+        [Test]
+        public void Secret_AttemptsAreCountedPerTier()
+        {
+            var session = NewSession();
+            session.Realms.SetRealm("realm_07");
+            session.Secrets.RefreshAttempts(System.DateTime.UtcNow.Ticks);
+
+            List<BossRow> bosses = session.Secrets.GetAllBosses();
+            Assert.That(bosses.Count, Is.EqualTo(7));
+            BossRow low = bosses[0];
+            BossRow high = bosses[6];
+
+            // 打光第一阶的次数，高阶不应被扣
+            for (int i = 0; i < session.Secrets.MaxAttempts; i++)
+                Assert.That(session.ChallengeSecret(low), Is.Not.Null);
+
+            Assert.That(session.Secrets.AttemptsLeft(low), Is.Zero);
+            Assert.That(session.Secrets.CanChallenge(low), Is.False);
+            Assert.That(session.Secrets.AttemptsLeft(high), Is.EqualTo(session.Secrets.MaxAttempts));
+            Assert.That(session.Secrets.CanChallenge(high), Is.True, "低阶次数用尽不该占用高阶次数");
+            Assert.That(session.ChallengeSecret(high), Is.Not.Null, "高阶仍可挑战");
+        }
+
+        [Test]
+        public void Secret_LegacyGlobalAttempts_MigrateToEveryTier()
+        {
+            var save = new GameSaveData();
+            save.run.secretAttemptsUsed = 2;
+            save.run.secretLastRecoverUtcTicks = System.DateTime.UtcNow.Ticks;
+
+            var session = GameSession.Create(LoadConfigs(), save);
+
+            foreach (BossRow boss in session.Secrets.GetAllBosses())
+                Assert.That(session.Secrets.AttemptsLeft(boss), Is.EqualTo(session.Secrets.MaxAttempts - 2),
+                    $"{boss.id} 应继承老档已用次数");
+            Assert.That(save.run.secretAttemptsUsed, Is.Zero, "迁移后不再写老字段");
         }
 
         // ---------------- 镇妖塔 ----------------

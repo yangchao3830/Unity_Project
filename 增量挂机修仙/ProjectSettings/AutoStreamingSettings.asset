@@ -31,7 +31,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 576
     height: 1024
     abSize: 248023
@@ -44,7 +44,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 509
     abSize: 76439
@@ -57,7 +57,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 434
     abSize: 49234
@@ -161,7 +161,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 4073
@@ -174,7 +174,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 1024
     height: 256
     abSize: 111353
@@ -187,7 +187,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 634
     height: 52
     abSize: 15109
@@ -213,7 +213,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 192
     height: 48
     abSize: 4155
@@ -226,7 +226,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 64
     height: 64
     abSize: 2028
@@ -239,7 +239,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 120
     height: 50
     abSize: 2979
@@ -252,7 +252,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 95
     height: 96
     abSize: 4174
@@ -265,7 +265,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 91
     height: 96
     abSize: 3757
@@ -278,7 +278,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 79
     height: 96
     abSize: 3470
@@ -291,7 +291,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7509
@@ -304,7 +304,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7586
@@ -317,7 +317,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7722
@@ -330,7 +330,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7504
@@ -343,7 +343,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7616
@@ -356,7 +356,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7596
@@ -369,7 +369,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7564
@@ -382,7 +382,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7694
@@ -395,7 +395,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7739
@@ -408,7 +408,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7666
@@ -421,7 +421,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7336
@@ -434,7 +434,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7729
@@ -447,7 +447,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7510
@@ -460,7 +460,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7720
@@ -473,7 +473,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 7734
@@ -486,7 +486,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 125
     abSize: 27740
@@ -512,7 +512,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 69
     abSize: 15158
@@ -538,7 +538,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 120
     height: 92
     abSize: 5150
@@ -551,7 +551,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 120
     height: 92
     abSize: 5181
@@ -564,7 +564,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 120
     height: 92
     abSize: 5197
@@ -577,7 +577,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 120
     height: 92
     abSize: 5176
@@ -590,7 +590,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 195
     height: 112
     abSize: 10061
@@ -603,7 +603,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 195
     height: 112
     abSize: 10036
@@ -616,7 +616,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 195
     height: 112
     abSize: 10078
@@ -629,7 +629,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 195
     height: 112
     abSize: 9930
@@ -642,7 +642,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 195
     height: 112
     abSize: 9936
@@ -655,7 +655,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 195
     height: 112
     abSize: 10013
@@ -681,7 +681,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 720
     height: 1280
     abSize: 397175
@@ -694,7 +694,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 720
     height: 1280
     abSize: 397732
@@ -720,7 +720,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 227
     abSize: 47371
@@ -733,7 +733,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 58
     abSize: 13133
@@ -746,7 +746,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 122
     abSize: 26544
@@ -759,7 +759,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 122
     abSize: 26967
@@ -772,7 +772,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 354
     abSize: 78012
@@ -785,7 +785,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 634
     height: 52
     abSize: 14876
@@ -798,7 +798,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 354
     height: 26
     abSize: 4722
@@ -824,7 +824,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 174
     abSize: 14301
@@ -837,7 +837,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 174
     abSize: 14955
@@ -850,7 +850,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 174
     abSize: 14849
@@ -863,7 +863,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 174
     abSize: 14822
@@ -876,7 +876,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 174
     abSize: 14378
@@ -889,7 +889,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 174
     abSize: 15044
@@ -902,7 +902,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 174
     abSize: 14923
@@ -928,7 +928,7 @@ AutoStreamingSettings:
     warningFlag: 1
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 512
     abSize: 93450
@@ -941,7 +941,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 512
     height: 511
     abSize: 89029
@@ -1019,7 +1019,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 128
     abSize: 26340
@@ -1032,7 +1032,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 144
     height: 144
     abSize: 52085
@@ -1045,7 +1045,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 13689
@@ -1058,7 +1058,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 11644
@@ -1071,7 +1071,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 11551
@@ -1084,7 +1084,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 12371
@@ -1097,7 +1097,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 9747
@@ -1110,7 +1110,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 8731
@@ -1123,7 +1123,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 10849
@@ -1136,7 +1136,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 12237
@@ -1149,7 +1149,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 10082
@@ -1162,7 +1162,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 10034
@@ -1175,7 +1175,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 14741
@@ -1188,7 +1188,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 10644
@@ -1201,7 +1201,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 13266
@@ -1214,7 +1214,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 12939
@@ -1227,7 +1227,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 15425
@@ -1240,7 +1240,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 19797
@@ -1253,7 +1253,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 14732
@@ -1266,7 +1266,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 17781
@@ -1279,7 +1279,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 14365
@@ -1292,7 +1292,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 10995
@@ -1305,7 +1305,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 15383
@@ -1318,7 +1318,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 17378
@@ -1331,7 +1331,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 14922
@@ -1344,7 +1344,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 19466
@@ -1357,7 +1357,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 11377
@@ -1370,7 +1370,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 16524
@@ -1383,7 +1383,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 9625
@@ -1396,7 +1396,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 15217
@@ -1409,7 +1409,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 14913
@@ -1422,7 +1422,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 18095
@@ -1435,7 +1435,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 4131
@@ -1448,7 +1448,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 3840
@@ -1461,7 +1461,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 4036
@@ -1474,7 +1474,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 4073
@@ -1487,7 +1487,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 4175
@@ -1500,7 +1500,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 4110
@@ -1513,7 +1513,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 96
     abSize: 4048
@@ -1526,7 +1526,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 121
     height: 128
     abSize: 7314
@@ -1539,7 +1539,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 97
     height: 128
     abSize: 5653
@@ -1552,7 +1552,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 120
     abSize: 6026
@@ -1565,7 +1565,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 125
     height: 128
     abSize: 7253
@@ -1578,7 +1578,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 119
     abSize: 7074
@@ -1591,7 +1591,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 110
     height: 128
     abSize: 6351
@@ -1604,7 +1604,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 117
     height: 128
     abSize: 6856
@@ -1617,7 +1617,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 96
     height: 128
     abSize: 5413
@@ -1630,7 +1630,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 115
     height: 128
     abSize: 6449
@@ -1643,7 +1643,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 120
     height: 128
     abSize: 6987
@@ -1656,7 +1656,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 106
     height: 128
     abSize: 6123
@@ -1669,7 +1669,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 98
     abSize: 5710
@@ -1682,7 +1682,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 125
     abSize: 7303
@@ -1695,7 +1695,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 99
     height: 128
     abSize: 5901
@@ -1708,7 +1708,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 116
     abSize: 6824
@@ -1721,7 +1721,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 116
     abSize: 6938
@@ -1734,7 +1734,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 116
     abSize: 7009
@@ -1747,7 +1747,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 125
     height: 128
     abSize: 7377
@@ -1760,7 +1760,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 122
     height: 128
     abSize: 6834
@@ -1773,7 +1773,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 114
     abSize: 6764
@@ -1786,7 +1786,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 196640
+    maxPlaceholderSize: 0
     width: 128
     height: 126
     abSize: 5738

@@ -221,8 +221,9 @@ namespace Game.Core
         CodexEntry BuildEncounterEntry(EncounterRow encounter)
         {
             bool discovered = IsEncounterDiscovered(encounter.id);
+            // 奇遇的名字本身就是内容（「古洞遗府」「心魔劫」），未遇见一律遮住，只留境界门槛做收集提示。
             if (!discovered)
-                return new CodexEntry(encounter.id, encounter.name, "尚未遇到（第 " + encounter.minRealmOrder + " 重后可能出现）", false);
+                return new CodexEntry(encounter.id, "？？？", "尚未遇到（第 " + encounter.minRealmOrder + " 重后可能出现）", false);
 
             string desc = encounter.desc;
             if (!string.IsNullOrEmpty(encounter.chainName))

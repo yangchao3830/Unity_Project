@@ -198,7 +198,7 @@ namespace Game.Framework.Tests
 
         static void KillSecret(GameSession session, BossRow boss)
         {
-            session.Save.run.secretAttemptsUsed = 0;
+            session.Secrets.ResetForAscension(System.DateTime.UtcNow.Ticks); // 回满各阶次数再打
             BoostCombat(session);
             BattleOutcome? outcome = session.ChallengeSecret(boss);
             Assert.That(outcome, Is.Not.Null, "应能挑战");

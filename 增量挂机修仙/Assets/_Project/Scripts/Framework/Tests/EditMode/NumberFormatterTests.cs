@@ -82,5 +82,15 @@ namespace Game.Framework.Tests
         {
             Assert.That(NumberFormatter.FormatPerSecond(new BigNumber(1.2, 4)), Is.EqualTo("1.2万/秒"));
         }
+
+        [Test]
+        public void PerSecond_RoundedToInteger_UsesHalfUp()
+        {
+            // 顶栏灵石加成按整数显示：0.5 必须进位，不能依赖 F0 的偶数舍入
+            Assert.That(NumberFormatter.FormatPerSecond(new BigNumber(2.5).Rounded(), 0), Is.EqualTo("3/秒"));
+            Assert.That(NumberFormatter.FormatPerSecond(new BigNumber(2.4).Rounded(), 0), Is.EqualTo("2/秒"));
+            Assert.That(NumberFormatter.FormatPerSecond(new BigNumber(0.5).Rounded(), 0), Is.EqualTo("1/秒"));
+            Assert.That(NumberFormatter.FormatPerSecond(new BigNumber(0.4).Rounded(), 0), Is.EqualTo("0/秒"));
+        }
     }
 }

@@ -16,6 +16,12 @@
             <ui:Label name="panel-status" text="" class="panel-status" />
         </ui:VisualElement>
 
+        <!-- 顶部批量操作（任务「全部领取」）：挂机长列表要滚到底才能领，挪到标题下方常驻；
+             无批量操作的页签（图鉴）由代码整行隐藏 -->
+        <ui:VisualElement name="panel-top-actions" class="panel-top-actions">
+            <ui:Button name="panel-bulk" text="" class="panel-bulk-top" />
+        </ui:VisualElement>
+
         <ui:VisualElement name="panel-tabs" class="segment-bar">
             <ui:Button name="tab-0" text="页签一" class="segment-button selected" />
             <ui:Button name="tab-1" text="页签二" class="segment-button" />
@@ -26,8 +32,5 @@
         <ui:ScrollView name="panel-list" class="upgrade-list" horizontal-scroller-visibility="Hidden" />
 
         <ui:Label name="panel-summary" text="" class="panel-summary" />
-
-        <!-- 常驻批量操作（任务「全部领取」）：默认隐藏，由代码决定是否显示 -->
-        <ui:Button name="panel-bulk" text="" class="panel-primary" />
     </ui:VisualElement>
 </ui:UXML>

@@ -367,7 +367,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3e4c75c472d791b4dac2107b9aea1604, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  catalog: {fileID: 11400000, guid: b819369469e55154f81a35ff44798d52, type: 2}
   bgmClip: {fileID: 8300000, guid: 398a65c9875a43c4facfeea1ccfbe4c0, type: 3}
+  battleBgmClip: {fileID: 8300000, guid: cfa531ce79ffb1e468d337174dab20c2, type: 3}
   clickClip: {fileID: 8300000, guid: ed96da13646dfa345a8025fdc5484560, type: 3}
   breakthroughClip: {fileID: 8300000, guid: 47fcfe98063783c49b47f07de6951a0d, type: 3}
   attackClip: {fileID: 8300000, guid: f6510a03334d1ad4ab35cb60bc50fe96, type: 3}
@@ -375,6 +377,7 @@ MonoBehaviour:
   playerHurtClip: {fileID: 8300000, guid: 0a72875b72e0db843a90fdbfd2d140a8, type: 3}
   tapGainClip: {fileID: 8300000, guid: 68af36f66f8e73a469f532d71c520d66, type: 3}
   bgmVolume: 0.5
+  battleBgmVolume: 0.45
   clickVolume: 0.8
   breakthroughVolume: 0.9
   attackVolume: 0.7

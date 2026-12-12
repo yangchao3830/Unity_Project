@@ -44,13 +44,13 @@ namespace Game.Framework.Tests
             var session = NewSession();
             double powerBefore = session.Stats.CombatPower.ToDouble();
 
-            // 灵气潮汐：修为秒产 ×1.2（乘法区）。秒产 buff 挂在 Rebuild 之后，不进战力基值——
+            // 灵气潮汐：修为秒产 ×1.1（乘法区）。秒产 buff 挂在 Rebuild 之后，不进战力基值——
             // 战斗加成由护劫丹 / 战意沸腾这类 CombatPower buff 专属提供，两条线保持分离
             Assert.That(session.TryTriggerEncounter("enc_lingqi_tide"), Is.True);
             Assert.That(session.AcceptEncounter(), Is.True);
 
             Assert.That(session.Stats.CultivationPerSec.ToDouble(),
-                Is.EqualTo(1.2).Within(1e-6), "秒产 buff 本身生效");
+                Is.EqualTo(1.1).Within(1e-6), "秒产 buff 本身生效");
             Assert.That(session.Stats.CombatPower.ToDouble(),
                 Is.EqualTo(powerBefore).Within(1e-6), "秒产 buff 不外溢到战力");
         }

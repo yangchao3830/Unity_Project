@@ -128,12 +128,29 @@ namespace Game.Core
             Offer(PickWeighted());
         }
 
-        /// <summary>手动感应指定奇遇（奇遇面板的「触发」按钮）。受手动冷却与条目冷却限制。</summary>
+        /// <summary>手动感应指定奇遇（调试 / 测试用）。受手动冷却与条目冷却限制。</summary>
         public bool TryTrigger(string encounterId)
         {
             if (Pending != null || _manualCooldown > 0) return false;
             if (!_configs.Encounters.TryGet(encounterId, out EncounterRow row)) return false;
             if (!IsUnlocked(row) || IsCoolingDown(row)) return false;
+
+            _manualCooldown = ManualCooldownSeconds;
+            Offer(row);
+            return true;
+        }
+
+        /// <summary>
+        /// 手动感应（奇遇面板的「感应」按钮）：随机从当前池抽一条机缘，不指定条目。
+        /// 与自动触发共用权重与保底，受「一次只给一条」与手动冷却限制。
+        /// 面板不再提供定向触发，想复现某条只能等它自己再来。
+        /// </summary>
+        public bool TryTriggerRandom()
+        {
+            if (Pending != null || _manualCooldown > 0) return false;
+
+            EncounterRow row = PickWeighted();
+            if (row == null) return false;
 
             _manualCooldown = ManualCooldownSeconds;
             Offer(row);

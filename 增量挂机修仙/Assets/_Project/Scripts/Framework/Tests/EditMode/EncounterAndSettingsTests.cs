@@ -158,6 +158,31 @@ namespace Game.Framework.Tests
         }
 
         [Test]
+        public void TryTriggerRandom_OffersFromCurrentPool_AndStartsManualCooldown()
+        {
+            Fixture f = Create();
+
+            Assert.That(f.Encounters.TryTriggerRandom(), Is.True);
+            Assert.That(f.Encounters.HasPending, Is.True, "随机感应必须抛出一条机缘");
+            Assert.That(f.Encounters.IsUnlocked(f.Encounters.Pending), Is.True, "只抽当前境界池");
+            Assert.That(f.Encounters.SecondsToManual, Is.EqualTo(f.Encounters.ManualCooldownSeconds).Within(1e-6),
+                "随机感应同样要吃手动冷却");
+
+            f.Encounters.Consume();
+            Assert.That(f.Encounters.TryTriggerRandom(), Is.False, "手动冷却没结束不能再感应");
+        }
+
+        [Test]
+        public void TryTriggerRandom_WhilePending_ReturnsFalse()
+        {
+            Fixture f = Create();
+            f.Encounters.Tick(f.Encounters.Interval);
+            Assert.That(f.Encounters.HasPending, Is.True);
+
+            Assert.That(f.Encounters.TryTriggerRandom(), Is.False, "一次只给一条，等玩家处理完");
+        }
+
+        [Test]
         public void Consume_StartsRowCooldown_AndTickRecovers()
         {
             Fixture f = Create();
@@ -465,12 +490,12 @@ namespace Game.Framework.Tests
             // 先用掉一次挑战次数
             BossRow boss = session.Configs.Bosses.Get("boss_secret_01");
             Assert.That(session.ChallengeSecret(boss), Is.Not.Null);
-            Assert.That(session.Secrets.AttemptsLeft, Is.EqualTo(session.Secrets.MaxAttempts - 1));
+            Assert.That(session.Secrets.AttemptsLeft(boss), Is.EqualTo(session.Secrets.MaxAttempts - 1));
 
             session.TryTriggerEncounter(row.id);
             session.AcceptEncounter();
 
-            Assert.That(session.Secrets.AttemptsLeft, Is.EqualTo(session.Secrets.MaxAttempts));
+            Assert.That(session.Secrets.AttemptsLeft(boss), Is.EqualTo(session.Secrets.MaxAttempts));
         }
 
         [Test]
@@ -509,7 +534,7 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void AcceptOption_DeductsCost_AndAppliesEffect()
+        public void AcceptOption_FreeOption_AppliesEffect()
         {
             var session = NewSession();
             session.Currencies.Set(CurrencyIds.SpiritStone, new BigNumber(1000));
@@ -518,8 +543,9 @@ namespace Game.Framework.Tests
             Assert.That(session.TryTriggerEncounter("enc_lingqi_tide"), Is.True);
             Assert.That(session.AcceptEncounterOption("opt_lingqi_gamble"), Is.True);
 
-            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(960).Within(1e-6));
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate * 1.4).Within(1e-6));
+            Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.EqualTo(1000).Within(1e-6),
+                "引潮入体已改为免费选项");
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate * 1.15).Within(1e-6));
             Assert.That(session.Encounters.HasPending, Is.False);
         }
 
@@ -530,8 +556,9 @@ namespace Game.Framework.Tests
             session.Currencies.Set(CurrencyIds.SpiritStone, BigNumber.Zero);
             double baseRate = session.Stats.CultivationPerSec.ToDouble();
 
-            Assert.That(session.TryTriggerEncounter("enc_lingqi_tide"), Is.True);
-            Assert.That(session.AcceptEncounterOption("opt_lingqi_gamble"), Is.False);
+            // 以石炼道仍收 200 灵石：代价不足时必须拒绝且不结算
+            Assert.That(session.TryTriggerEncounter("enc_stone_rain"), Is.True);
+            Assert.That(session.AcceptEncounterOption("opt_stone_refine"), Is.False);
 
             Assert.That(session.Currencies.Get(CurrencyIds.SpiritStone).ToDouble(), Is.Zero);
             Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate).Within(1e-6));
@@ -733,8 +760,8 @@ namespace Game.Framework.Tests
 
             Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(), Is.EqualTo(990).Within(1e-6),
                 "闭关扣当前修为的 1%");
-            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate * 1.3).Within(1e-6),
-                "闭关 buff：修为产出 ×1.3");
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(baseRate * 1.2).Within(1e-6),
+                "闭关 buff：修为产出 ×1.2");
         }
     }
 

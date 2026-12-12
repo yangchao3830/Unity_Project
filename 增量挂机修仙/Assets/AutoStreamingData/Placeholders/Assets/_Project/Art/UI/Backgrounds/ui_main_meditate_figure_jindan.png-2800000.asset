@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!28 &2800000
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ui_main_meditate_figure_jindan.png-2800000
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_ForcedFallbackFormat: 4
+  m_DownscaleFallback: 0
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 32
+  m_Height: 27
+  m_CompleteImageSize: 480
+  m_MipsStripped: 0
+  m_WebStreaming: 0
+  m_StreamingEntry:
+    guid: 00000000000000000000000000000000
+    hash:
+      serializedVersion: 2
+      Hash: 00000000000000000000000000000000
+    formats: 
+  m_TextureFormat: 50
+  m_MipCount: 1
+  m_IsReadable: 0
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 0
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 1
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 1
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 0
+  m_ColorSpace: 1
+  m_PlatformBlob: 
+  image data: 480
+  _typelessdata: 6e2857059a28dd04f8830bd4020868d572d01445ad7ff689fe4ed965f1df51942dd2b08ccf7dea2f68bf8977edaef74e3e4455f7e0edb3fbf83ebeadba918258c284ad5d1fccfcbccb7e77bb7b632620145143c80ec219ff1480000672bd8d6d7dd02cc3ae0f1841010806393595951de2480133a43989eee68065eac30502054fc817ececaffffb683227c2004c78edf340e938eefefdaff5367914c411b6107db0310947d8cbed1b8018505028c4c36f8000120000000000000000000000806e4808b3720866009400000034b0c00262091e452bd09c16d94b688fffd0091d5ec86d9577cf99ef97803a7bdf2083025ea88331d6ce629d8b3044649080420462e9cff12e10bb3f0814000ff8e00645fcfdffffffffffff00000000000000006181010401e600be0000000000000004f144e36a00cd3a001b001b01bbe693ff42715829fbd5c3ae1a80a16fd29ddfd1f144e32a04d550e690ae9aee7fde53b6146923b3f2c500030000000004022260fcfdffffffffffff0000000000000000fcfdffffffffffff00000000000000006189130d4004c047bbfe011c06412004a344fbbe0c7c733f25c4f99450116a8751b131f43f00a67f78fa018103c13432fcfdffffffffffff0000000000000000fcfdffffffffffff0000000000000000
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+  m_OriginalWidth: 0
+  m_OriginalHeight: 0
+  m_OriginalAssetGuid: 00000000000000000000000000000000

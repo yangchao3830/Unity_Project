@@ -321,7 +321,9 @@ namespace Game.UI
 
         void OnCodexClicked(string codexId)
         {
-            if (_session.AscensionCodex.TryPurchase(codexId))
+            bool ok = _session.AscensionCodex.TryPurchase(codexId);
+            GameAudio.PlaySfx(ok ? SfxId.CodexUnlock : SfxId.ActionFail);
+            if (ok)
             {
                 // 图鉴与天赋同为永久修饰器，必须走 session 统一重算入口
                 _session.RebuildStats();
@@ -371,7 +373,9 @@ namespace Game.UI
 
         void OnTalentClicked(string talentId)
         {
-            if (_session.Talents.TryUpgrade(talentId))
+            bool ok = _session.Talents.TryUpgrade(talentId);
+            GameAudio.PlaySfx(ok ? SfxId.Upgrade : SfxId.ActionFail);
+            if (ok)
             {
                 // 天赋是本轮也生效的永久修饰器，必须重算属性；
                 // 走 session 的统一入口，避免丢掉 buff/塔里程碑/洞府加成（批次⑤）

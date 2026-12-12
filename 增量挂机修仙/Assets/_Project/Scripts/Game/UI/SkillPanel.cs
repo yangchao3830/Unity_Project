@@ -572,7 +572,12 @@ namespace Game.UI
                 {
                     button.text = $"升级 ◇{NumberFormatter.Format(_session.Upgrades.GetNextCost(row.id), 0)}";
                     button.SetEnabled(_session.Upgrades.CanUpgrade(row.id));
-                    button.clicked += () => { _session.Upgrades.TryUpgrade(row.id); Refresh(); };
+                    button.clicked += () =>
+                    {
+                        bool ok = _session.Upgrades.TryUpgrade(row.id);
+                        GameAudio.PlaySfx(ok ? SfxId.Upgrade : SfxId.ActionFail);
+                        Refresh();
+                    };
                 }
                 slot.Add(button);
                 _slotButtons[slotIndex] = button;
@@ -770,8 +775,13 @@ namespace Game.UI
             head.Add(titleBox);
             overlay.Add(head);
 
-            var body = new VisualElement();
-            body.AddToClassList("skill-detail-body");
+            // 正文改为滚动区：字号放大后套装说明易超出一屏，交给滚动而不是压住按钮行
+            var bodyScroll = new ScrollView { mode = ScrollViewMode.Vertical };
+            bodyScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            bodyScroll.verticalScrollerVisibility = ScrollerVisibility.Auto;
+            bodyScroll.AddToClassList("skill-detail-body");
+            bodyScroll.AddToClassList("gold-scroll");
+            VisualElement body = bodyScroll.contentContainer;
 
             string per = row.effectStatId == StatIds.CultivationCritChance
                 ? $"+{row.effectValuePerLevel * 100:0.#}%"
@@ -809,7 +819,7 @@ namespace Game.UI
             note.AddToClassList("skill-detail-note");
             body.Add(note);
 
-            overlay.Add(body);
+            overlay.Add(bodyScroll);
 
             var actions = new VisualElement();
             actions.AddToClassList("skill-detail-actions");
@@ -865,7 +875,9 @@ namespace Game.UI
                 button.text = $"替换到{SkillLoadoutSystem.SlotName(targetSlot)}{refundHint}";
                 button.clicked += () =>
                 {
-                    if (!loadout.TryEquip(row, targetSlot)) return;
+                    bool ok = loadout.TryEquip(row, targetSlot);
+                    GameAudio.PlaySfx(ok ? SfxId.ArtifactEquip : SfxId.ActionFail);
+                    if (!ok) return;
                     _replaceSlot = 0;
                     _detailRowId = null;
                     Refresh();
@@ -878,7 +890,9 @@ namespace Game.UI
                 button.text = "装备";
                 button.clicked += () =>
                 {
-                    if (!loadout.TryEquip(row)) return;
+                    bool ok = loadout.TryEquip(row);
+                    GameAudio.PlaySfx(ok ? SfxId.ArtifactEquip : SfxId.ActionFail);
+                    if (!ok) return;
                     _detailRowId = null;
                     Refresh();
                 };

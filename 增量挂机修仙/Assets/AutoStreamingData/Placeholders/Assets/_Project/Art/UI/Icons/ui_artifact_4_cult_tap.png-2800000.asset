@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!28 &2800000
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ui_artifact_4_cult_tap.png-2800000
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_ForcedFallbackFormat: 4
+  m_DownscaleFallback: 0
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 32
+  m_Height: 32
+  m_CompleteImageSize: 576
+  m_MipsStripped: 0
+  m_WebStreaming: 0
+  m_StreamingEntry:
+    guid: 00000000000000000000000000000000
+    hash:
+      serializedVersion: 2
+      Hash: 00000000000000000000000000000000
+    formats: 
+  m_TextureFormat: 50
+  m_MipCount: 1
+  m_IsReadable: 0
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 0
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 1
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 1
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 6
+  m_ColorSpace: 1
+  m_PlatformBlob: 
+  image data: 576
+  _typelessdata: ef852b771a08f248643c601f5540270862843f561ec8b7fff7bfbb33b36a6accc284335e1ec8f777a7b13344b18bcca46284339657c833b332130000004c004c14890eb47e00a69d40f97359b8f834606f40698d010000400000000000000000c2843f9c3accffcdf47fabffb37577c54103f38ffe64ac6f4926f653b72a04ed7f00311cdd05ef45bec7db9fa46fdb7e5d84b9934deff772dfb3debacf736eb362846b361a88d5ef79dd12930053007b51913134fa21ea36e0fb02ac717b3f406284ab964ec8eac4abe81ade36d6b7666284b35e1ecccea49b8c3343bfb3ffb35284f1c943ebf9f6653a9e0debf3cbba6f80d3ab23ff15b7fb31bfe6ecff4e9cc2843f9e9acdb677c3b6b3cf31f5f737e380abf1de270f042929a5ff576b9032e2c89875560066df4dc00777dc4d1dd962842b561ef804c803c042c04c486e84c284bfd41cc833b3753933ef3c79e7ccf2282335fae690d281bc143fc69fafc441832fdcbc08b6675426e0af6afbea335d0882a35df9f0a017df0fad2d00a8727d885e0558c0a2200080000000060107e2489a754f003a6d12800ef9e49dcfd63285f939c42d5d11c2baee5f26c3fa2ed208ff41fd76cc19591ff78fef0bb09b6381cf8903ff69f9792df5a9a4a59447f3805bde774fe4ffb3ed4a522429da8efcfdffffffffffff00000000000000000841751801000000000000000000d003618983b579a10046967d0d00745dd7f55284dbb54de3d92e253a25aca990fb412e42ebb93f0f446ff0066ff0066f10000409826bbcdd7600792510088220087e
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+  m_OriginalWidth: 0
+  m_OriginalHeight: 0
+  m_OriginalAssetGuid: 00000000000000000000000000000000

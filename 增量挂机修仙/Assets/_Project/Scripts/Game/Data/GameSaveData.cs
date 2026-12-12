@@ -102,6 +102,12 @@ namespace Game.Data
             if (run.marketFreeRefreshUtcTicks == 0)
                 run.marketFreeRefreshUtcTicks = DateTime.UtcNow.Ticks; // 0 视为"从未刷新"，立即允许免费刷新由系统判断
         }
+
+        /// <summary>秘境分段次数兜底：老档缺字段时补空列表，条目由 SecretRealmSystem 按 Boss 表建立。</summary>
+        public void EnsureSecretAttempts()
+        {
+            if (run.secretAttempts == null) run.secretAttempts = new List<SecretAttemptEntry>();
+        }
     }
 
     /// <summary>本轮数据。飞升时整体重置。</summary>
@@ -151,10 +157,14 @@ namespace Game.Data
         /// <summary>镇妖塔已通关最高层（0 表示没打过）。</summary>
         public int towerFloor;
 
-        /// <summary>秘境已用次数（恢复制：每 secretRecoverMinutes 分钟回 1，上限 secretMaxAttempts）。</summary>
+        /// <summary>秘境各阶独立次数：bossId → 已用次数 + 上次恢复时间戳（上限/间隔仍走 GameConfig）。
+        /// 2026-12-10 起每阶一套，取代旧的全局共享次数。</summary>
+        public List<SecretAttemptEntry> secretAttempts = new List<SecretAttemptEntry>();
+
+        /// <summary>[遗留迁移字段] 旧版全局秘境已用次数；新档不再写入，仅由 SecretRealmSystem 一次性铺到各阶。</summary>
         public int secretAttemptsUsed;
 
-        /// <summary>上次结算秘境恢复的时间点（UTC ticks）；0 表示老档/新档，首次 Refresh 时补写。</summary>
+        /// <summary>[遗留迁移字段] 旧版全局恢复时间戳；新档不再写入。</summary>
         public long secretLastRecoverUtcTicks;
 
         /// <summary>旧版跨天日期（保留字段，兼容旧档；新版不再使用）。</summary>
@@ -229,6 +239,20 @@ namespace Game.Data
     {
         public string id;
         public long readyAtUtcTicks;
+    }
+
+    /// <summary>秘境单个阶位的挑战次数状态。7 阶各一套，互不共享。</summary>
+    [Serializable]
+    public class SecretAttemptEntry
+    {
+        /// <summary>秘境 Boss ID，对应 Boss.csv 的 boss_secret_01..07。</summary>
+        public string bossId;
+
+        /// <summary>该阶已用次数（上限取 GameConfig.secretMaxAttempts）。</summary>
+        public int used;
+
+        /// <summary>该阶上次结算恢复的时间点（UTC ticks）；0 表示首次 Refresh 补写。</summary>
+        public long lastRecoverUtcTicks;
     }
 
     /// <summary>一件法宝的运行时实例：模板 ID + 掉落时随机生成的词条（词条数值 T3 按档位表运行时解析，不进存档）。</summary>

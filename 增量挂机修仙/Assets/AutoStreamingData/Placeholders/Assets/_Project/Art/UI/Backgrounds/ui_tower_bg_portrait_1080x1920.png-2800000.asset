@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!28 &2800000
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ui_tower_bg_portrait_1080x1920.png-2800000
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_ForcedFallbackFormat: 4
+  m_DownscaleFallback: 0
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 18
+  m_Height: 32
+  m_CompleteImageSize: 288
+  m_MipsStripped: 0
+  m_WebStreaming: 0
+  m_StreamingEntry:
+    guid: 00000000000000000000000000000000
+    hash:
+      serializedVersion: 2
+      Hash: 00000000000000000000000000000000
+    formats: 
+  m_TextureFormat: 50
+  m_MipCount: 1
+  m_IsReadable: 0
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 0
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 1
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 1
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 0
+  m_ColorSpace: 1
+  m_PlatformBlob: 
+  image data: 288
+  _typelessdata: 6fc07c86a49efc2b29b0c540936a392ce1c264720b8a7ee0d776bf7db43910b26fc08e90ac9ac8f4af0bfc016e206a0073c1988b0bbb09d80b80b604d7092dda6fc0b0a2b0cce484dc540202806ed24c73c19a8b88d255f05f42ad493ab644307fc058838c5aa52fc58dca2bf976e05a5ee80c4cd6aab6c6257fa752d07306006fc0c8e216c7b4bbc48fb6c84cd17b0f5d885ee311bdc1744d791f054da628e96ee837d17032c4893b608a259ae8a10af300a5e1324207640f20212193b42dc7d102e5aac4a75f938c6c3652044c2f127fc0e2bc472aeb267d001a0005800c80d1027fd02ea82d0008015098506104e76fc050648ef63c8007f0001ec00350485fc084a8e8fc008ee1188ee1188ef1c56fc06a82b2f800100002400008000189
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+  m_OriginalWidth: 0
+  m_OriginalHeight: 0
+  m_OriginalAssetGuid: 00000000000000000000000000000000

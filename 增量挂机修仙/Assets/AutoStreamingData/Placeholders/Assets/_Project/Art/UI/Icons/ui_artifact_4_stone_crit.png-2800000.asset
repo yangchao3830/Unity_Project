@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!28 &2800000
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ui_artifact_4_stone_crit.png-2800000
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_ForcedFallbackFormat: 4
+  m_DownscaleFallback: 0
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 32
+  m_Height: 31
+  m_CompleteImageSize: 576
+  m_MipsStripped: 0
+  m_WebStreaming: 0
+  m_StreamingEntry:
+    guid: 00000000000000000000000000000000
+    hash:
+      serializedVersion: 2
+      Hash: 00000000000000000000000000000000
+    formats: 
+  m_TextureFormat: 50
+  m_MipCount: 1
+  m_IsReadable: 0
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 0
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 1
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 1
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 6
+  m_ColorSpace: 1
+  m_PlatformBlob: 
+  image data: 576
+  _typelessdata: e288b823e7d2c3ab5ba0e2a0f5fdff3f5ee855558fd017b781a7bb12a4241b695d84b14de7e2773aff52f79ac63716df3e84e959c52dabdab83667eb894541c14fc85e73fa0b6c009c60004df4de179a71c997f13917c05901807fafadc520005284dbb587e3f9784efc2de7dbb0cb226182cdc062dc822494eab73853a412944d029b3f5a4c123583d4716306cd664d72482670a6457e3d38518ef02582dd7b72b036a5fbccae9b3758d27407826618d2c809b4d60780de551aa4d218e10f206284ab5f1a88df3bef315e01ec24958e4103dd477c50eeaedb94de9225099012e2503cec39cfd5ae934ea880030d18826f00fda043d8c1cfbe7bd35e521b7b61f184bf9c3acd351f3f3a7453723b5a7f62846b361ed8aa3a22b00000ccecddde6284abd62fc8b7423bc87345b3a7776b6ec842e34bc57fd3587df7420b2e74d36f00ddcd1e6cb59454c68a6ccd74ba407288b221bf3ad239fb1ec1b2c0e7ddf9f1843f9e1ac99cff5c7f877fa4939413c284ab5f7acacccc8080a022022b2230b28463d8f40b04fbecc6af0d4bc1edc5218373811ba3ef48f4fbcb399b1800da4fc85ef3fb08e74679abd101f1f6092d7e8077bef7d54e1cb79c7cbd933e3101f184b35f4b8a892249844948f1e5e8e902a92ef8a4dbdd009020832a0000f47f13857388d019c7c7fdaf0a74deff2a431345fd3bcd1ddb88120def8f28d1f8fd028983a3779ddf14a563f811833336631385e3aae905d8382414e3854342309e1383abd7b5be770800b4cfed43ed73fb028101860080007c0000000000000cc0
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+  m_OriginalWidth: 0
+  m_OriginalHeight: 0
+  m_OriginalAssetGuid: 00000000000000000000000000000000

@@ -38,7 +38,7 @@ namespace Game.Framework.Tests
 
         static void KillSecretForced(GameSession session, BossRow boss)
         {
-            session.Save.run.secretAttemptsUsed = 0;
+            session.Secrets.ResetForAscension(System.DateTime.UtcNow.Ticks); // 回满各阶次数再打
             // 秘境已无「必胜门」：用超大战力直接压过任一阶 Boss（合体 2160 万血 / 45 秒限时）
             session.Stats.All.GetOrCreate(StatIds.CombatPower)
                 .AddModifier(StatModifier.FinalMultiply(1e6, "test:secret-boost"));

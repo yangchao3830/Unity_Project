@@ -143,38 +143,55 @@ namespace Game.Core
         }
 
         /// <summary>领取奖励。不满足条件返回 false，且不会改任何状态。</summary>
-        public bool Claim(string questId)
+        public bool Claim(string questId) => Claim(questId, null);
+
+        /// <summary>
+        /// 领取奖励；grants 非空时把实际发放内容并入明细（同类合并），用于领取后提示「获得了什么」。
+        /// 发放与明细共用 TryResolveReward，避免弹窗数字和实际入账不一致。
+        /// </summary>
+        public bool Claim(string questId, List<RewardGrant> grants)
         {
             if (!_configs.Quests.TryGet(questId, out QuestRow row)) return false;
             if (!CanClaim(row)) return false;
 
             ClaimedOf(row).Add(questId);
 
-            if (!string.IsNullOrEmpty(row.rewardId))
+            if (TryResolveReward(row, out string rewardId, out BigNumber amount, out int artifactCount))
             {
-                // 法宝奖励（T8）：rewardId 命中 Artifact.csv 时发实例（默认 1 件，rewardCount 可配多件），不走货币通道
-                if (_configs.Artifacts.TryGet(row.rewardId, out _))
+                // 法宝奖励（T8）：发实例入库存并点亮图鉴，不走货币通道
+                if (artifactCount > 0)
                 {
-                    int count = row.rewardCount > 0 ? (int)row.rewardCount : 1;
-                    for (int i = 0; i < count; i++) ArtifactRewardHandler?.Invoke(row.rewardId);
+                    for (int i = 0; i < artifactCount; i++) ArtifactRewardHandler?.Invoke(rewardId);
                 }
                 else
                 {
-                    BigNumber amount = ComputeReward(row);
-                    if (!amount.IsZero) _currencies.Add(row.rewardId, amount);
+                    _currencies.Add(rewardId, amount);
                 }
+
+                if (grants != null) MergeGrant(grants, rewardId, amount);
             }
 
             return true;
         }
 
+        /// <summary>一键领取时的一条实际发放记录（同类奖励在收集时已合并）。</summary>
+        public struct RewardGrant
+        {
+            public string rewardId;
+            public BigNumber amount;
+        }
+
         /// <summary>一键领取某分类下所有可领奖励，返回实际领取条数。</summary>
-        public int ClaimAll(int category)
+        public int ClaimAll(int category) => ClaimAll(category, null);
+
+        /// <summary>一键领取某分类下所有可领奖励；grants 非空时收集实际发放明细（同类合并）。</summary>
+        public int ClaimAll(int category, List<RewardGrant> grants)
         {
             int claimed = 0;
             foreach (QuestRow row in GetRows(category))
             {
-                if (Claim(row.id)) claimed++;
+                if (!CanClaim(row)) continue;
+                if (Claim(row.id, grants)) claimed++;
             }
             return claimed;
         }
@@ -188,6 +205,50 @@ namespace Game.Core
                 if (IsClaimed(row)) count++;
             }
             return count;
+        }
+
+        /// <summary>
+        /// 解析一条任务实际发放的奖励：货币按领取时刻秒产结算，法宝按件数。
+        /// 发放与明细共用这里，避免「提示写了多少」和「实际到账多少」两套逻辑漂移。
+        /// </summary>
+        bool TryResolveReward(QuestRow row, out string rewardId, out BigNumber amount, out int artifactCount)
+        {
+            rewardId = null;
+            amount = BigNumber.Zero;
+            artifactCount = 0;
+
+            if (row == null || string.IsNullOrEmpty(row.rewardId)) return false;
+
+            if (_configs.Artifacts.TryGet(row.rewardId, out _))
+            {
+                artifactCount = row.rewardCount > 0 ? (int)row.rewardCount : 1;
+                rewardId = row.rewardId;
+                amount = artifactCount;
+                return true;
+            }
+
+            BigNumber computed = ComputeReward(row);
+            if (computed.IsZero) return false;
+
+            rewardId = row.rewardId;
+            amount = computed;
+            return true;
+        }
+
+        /// <summary>把一条奖励并入明细：同一货币/同一法宝累加数量，避免弹窗里出现多行「灵石」。</summary>
+        static void MergeGrant(List<RewardGrant> grants, string rewardId, BigNumber amount)
+        {
+            for (int i = 0; i < grants.Count; i++)
+            {
+                if (!string.Equals(grants[i].rewardId, rewardId, StringComparison.Ordinal)) continue;
+
+                RewardGrant merged = grants[i];
+                merged.amount += amount;
+                grants[i] = merged;
+                return;
+            }
+
+            grants.Add(new RewardGrant { rewardId = rewardId, amount = amount });
         }
 
         /// <summary>结算奖励数量：配了 rewardTimeSeconds 就按「当前秒产 × 秒数」动态定价，否则用固定 rewardCount。四舍五入取整。</summary>
@@ -228,6 +289,36 @@ namespace Game.Core
                         return artifact.name + " ×" + amount;
                     return row.rewardId + " ×" + amount;
             }
+        }
+
+        /// <summary>领取明细文案：同类已合并，如「灵石 ◆650 · 天赋点 ×5 · 紫电青霜剑 ×1」。</summary>
+        public string DescribeGrants(IReadOnlyList<RewardGrant> grants)
+        {
+            if (grants == null || grants.Count == 0) return string.Empty;
+
+            var parts = new List<string>(grants.Count);
+            for (int i = 0; i < grants.Count; i++)
+            {
+                RewardGrant grant = grants[i];
+                string amount = NumberFormatter.Format(grant.amount, 0);
+
+                switch (grant.rewardId)
+                {
+                    case CurrencyIds.SpiritStone: parts.Add("灵石 ◆" + amount); break;
+                    case CurrencyIds.Cultivation: parts.Add("修为 ×" + amount); break;
+                    case CurrencyIds.TalentPoints: parts.Add("天赋点 ×" + amount); break;
+                    default:
+                        // 法宝显示 Artifact.csv 中文名；未知 ID 才退回内部 ID，避免暴露配置键
+                        string name = _configs.Artifacts != null
+                                      && _configs.Artifacts.TryGet(grant.rewardId, out ArtifactRow artifact)
+                            ? artifact.name
+                            : grant.rewardId;
+                        parts.Add(name + " ×" + amount);
+                        break;
+                }
+            }
+
+            return string.Join(" · ", parts);
         }
 
         /// <summary>该货币支持动态定价（有「每秒产出」可查）。</summary>

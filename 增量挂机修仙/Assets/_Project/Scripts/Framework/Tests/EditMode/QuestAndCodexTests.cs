@@ -252,6 +252,94 @@ namespace Game.Framework.Tests
         }
 
         [Test]
+        public void ClaimAll_CollectsGrantDetailsMatchingCurrencyDelta()
+        {
+            Fixture f = Create();
+            f.Quests.Advance(QuestMetrics.Tap, f.Row(EntryTapQuest).target);
+
+            BigNumber before = f.Currencies.Get(CurrencyIds.SpiritStone);
+            var grants = new List<QuestSystem.RewardGrant>();
+            int claimed = f.Quests.ClaimAll(QuestCategories.Achievement, grants);
+            BigNumber after = f.Currencies.Get(CurrencyIds.SpiritStone);
+
+            Assert.That(claimed, Is.GreaterThanOrEqualTo(1));
+            Assert.That(grants, Is.Not.Empty, "领取成功必须给出明细");
+
+            BigNumber granted = BigNumber.Zero;
+            foreach (QuestSystem.RewardGrant grant in grants)
+            {
+                if (grant.rewardId == CurrencyIds.SpiritStone) granted += grant.amount;
+            }
+
+            Assert.That((after - before).ToDouble(), Is.EqualTo(granted.ToDouble()).Within(0.001),
+                "提示的明细合计必须等于实际入账");
+        }
+
+        [Test]
+        public void ClaimAll_MergesSameCurrencyIntoOneGrant()
+        {
+            Fixture f = Create();
+            // tap200 / tap2000 两条同指标成就一起达成，明细里灵石应合并成一条而不是两行
+            f.Quests.Advance(QuestMetrics.Tap, f.Row(AchTapQuest).target);
+
+            var grants = new List<QuestSystem.RewardGrant>();
+            f.Quests.ClaimAll(QuestCategories.Achievement, grants);
+
+            int stoneEntries = 0;
+            BigNumber stoneAmount = BigNumber.Zero;
+            foreach (QuestSystem.RewardGrant grant in grants)
+            {
+                if (grant.rewardId != CurrencyIds.SpiritStone) continue;
+                stoneEntries++;
+                stoneAmount += grant.amount;
+            }
+
+            Assert.That(stoneEntries, Is.EqualTo(1), "同类货币必须合并成一条");
+            Assert.That(stoneAmount.ToDouble(), Is.EqualTo(650).Within(0.001), "150 + 500");
+        }
+
+        [Test]
+        public void ClaimAll_ArtifactReward_IsNamedInSummary()
+        {
+            Fixture f = Create();
+            QuestRow artifactQuest = f.Row("quest_ach_secret25");
+            f.Quests.Advance(QuestMetrics.Secret, artifactQuest.target);
+
+            var grants = new List<QuestSystem.RewardGrant>();
+            f.Quests.ClaimAll(QuestCategories.Achievement, grants);
+
+            Assert.That(f.Quests.DescribeGrants(grants), Does.Contain("紫电青霜剑"),
+                "法宝奖励提示中文名，不暴露内部 ID");
+        }
+
+        [Test]
+        public void ClaimAll_SecondCall_CollectsNothing()
+        {
+            Fixture f = Create();
+            f.Quests.Advance(QuestMetrics.Tap, f.Row(EntryTapQuest).target);
+            f.Quests.ClaimAll(QuestCategories.Achievement);
+
+            var grants = new List<QuestSystem.RewardGrant>();
+            Assert.That(f.Quests.ClaimAll(QuestCategories.Achievement, grants), Is.Zero);
+            Assert.That(grants, Is.Empty, "没有可领任务时不能凭空产生明细");
+        }
+
+        [Test]
+        public void DescribeGrants_FormatsCurrenciesAndArtifactNames()
+        {
+            Fixture f = Create();
+            var grants = new List<QuestSystem.RewardGrant>
+            {
+                new QuestSystem.RewardGrant { rewardId = CurrencyIds.SpiritStone, amount = 650 },
+                new QuestSystem.RewardGrant { rewardId = CurrencyIds.TalentPoints, amount = 5 },
+                new QuestSystem.RewardGrant { rewardId = "artifact_3_power", amount = 1 }
+            };
+
+            Assert.That(f.Quests.DescribeGrants(grants),
+                Is.EqualTo("灵石 ◆650 · 天赋点 ×5 · 紫电青霜剑 ×1"));
+        }
+
+        [Test]
         public void Advance_CrossingTarget_NotifiesOnce()
         {
             Fixture f = Create();

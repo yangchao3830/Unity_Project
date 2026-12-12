@@ -1,10 +1,10 @@
 {
   "version": 2,
   "rows": [
-    {"id":"talent_insight","name":"悟性","maxLevel":10,"baseCost":1,"costGrowth":1.45,"effectStatId":"CultivationPerSec","effectValuePerLevel":0.15,"effectKind":2,"unlockAscension":0},
-    {"id":"talent_power","name":"战意","maxLevel":10,"baseCost":1,"costGrowth":1.45,"effectStatId":"CombatPower","effectValuePerLevel":0.15,"effectKind":2,"unlockAscension":0},
-    {"id":"talent_fortune","name":"财运","maxLevel":10,"baseCost":1,"costGrowth":1.45,"effectStatId":"SpiritStonePerSec","effectValuePerLevel":0.2,"effectKind":2,"unlockAscension":0},
-    {"id":"talent_daoxin","name":"道心","maxLevel":10,"baseCost":4,"costGrowth":1.5,"effectStatId":"CultivationPerSec","effectValuePerLevel":0.25,"effectKind":2,"unlockAscension":3},
-    {"id":"talent_void","name":"虚空之体","maxLevel":10,"baseCost":5,"costGrowth":1.6,"effectStatId":"CultivationPerSec","effectValuePerLevel":1.3,"effectKind":3,"unlockAscension":5}
+    {"id":"talent_insight","name":"悟性","maxLevel":10,"baseCost":1,"costGrowth":1.45,"effectStatId":"CultivationPerSec","effectValuePerLevel":0.02,"effectKind":2,"unlockAscension":0},
+    {"id":"talent_power","name":"战意","maxLevel":10,"baseCost":1,"costGrowth":1.45,"effectStatId":"CombatPower","effectValuePerLevel":0.02,"effectKind":2,"unlockAscension":0},
+    {"id":"talent_fortune","name":"财运","maxLevel":10,"baseCost":1,"costGrowth":1.45,"effectStatId":"SpiritStonePerSec","effectValuePerLevel":0.05,"effectKind":2,"unlockAscension":0},
+    {"id":"talent_daoxin","name":"道心","maxLevel":10,"baseCost":4,"costGrowth":1.5,"effectStatId":"CultivationPerSec","effectValuePerLevel":0.1,"effectKind":2,"unlockAscension":3},
+    {"id":"talent_void","name":"虚空之体","maxLevel":10,"baseCost":5,"costGrowth":1.6,"effectStatId":"SpiritStonePerSec","effectValuePerLevel":0.2,"effectKind":2,"unlockAscension":5}
   ]
 }

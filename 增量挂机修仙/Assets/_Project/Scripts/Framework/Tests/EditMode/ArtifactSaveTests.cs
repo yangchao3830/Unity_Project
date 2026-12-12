@@ -156,8 +156,10 @@ namespace Game.Framework.Tests
 
             session.Ascend();
 
-            Assert.That(session.Save.meta.artifactInstances, Is.Empty, "飞升清空库存实例（连词条与融合幸运值）");
-            Assert.That(session.Save.meta.seenArtifacts, Is.Empty, "飞升清空法宝图鉴收录");
+            Assert.That(session.Save.meta.artifactInstances, Has.Count.EqualTo(1), "飞升清空旧实例后重发一件凡阶起步法宝");
+            Assert.That(session.Save.meta.artifactInstances[0].uid, Is.Not.EqualTo(7), "旧实例不再存在");
+            Assert.That(session.Save.meta.seenArtifacts, Has.Count.EqualTo(1), "只收录新发的起步法宝");
+            Assert.That(session.Save.meta.seenArtifacts, Does.Not.Contain("artifact_2_stone_tap"), "旧法宝收录已清");
             Assert.That(session.Save.meta.artifactDropProgress, Is.Empty, "飞升清空秘境掉落垫刀进度");
             Assert.That(session.Save.run.equippedArtifactIds, Has.All.EqualTo(string.Empty), "装备位回到空槽");
             Assert.That(session.LastArtifactDrop, Is.Null, "上一件掉落提示不跨飞升");

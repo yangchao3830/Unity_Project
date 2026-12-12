@@ -260,8 +260,12 @@ namespace Game.UI
         {
             if (_detail == null || _panel == null) return;
 
+            // 顶部批量操作行在徽章行下方，锚点要取两者中更靠下的那个，否则弹层会盖住「全部领取」
+            VisualElement topActions = _panel.Q("panel-top-actions");
             VisualElement meta = _panel.Q("panel-meta");
-            VisualElement anchor = meta != null && meta.layout.height > 1f ? meta : _panel.Q("panel-header");
+            VisualElement anchor = topActions != null && topActions.layout.height > 1f
+                ? topActions
+                : (meta != null && meta.layout.height > 1f ? meta : _panel.Q("panel-header"));
             if (anchor == null || anchor.layout.height <= 1f) return;
 
             float top = anchor.worldBound.yMax - _panel.worldBound.yMin + 12f;
@@ -341,7 +345,12 @@ namespace Game.UI
                     // 未解锁的行连按钮一起收起，避免留一颗点了没反应的灰按钮
                     PrimaryText = unlocked ? (claimed ? "已领" : "领取") : null,
                     PrimaryEnabled = canClaim,
-                    OnPrimary = () => { if (_session.Quests.Claim(target.id)) RefreshRequested?.Invoke(); }
+                    OnPrimary = () =>
+                    {
+                        bool claimedNow = _session.Quests.Claim(target.id);
+                        GameAudio.PlaySfx(claimedNow ? SfxId.QuestClaim : SfxId.ActionFail);
+                        if (claimedNow) RefreshRequested?.Invoke();
+                    }
                 });
             }
 
@@ -380,11 +389,12 @@ namespace Game.UI
 
         void ClaimAllGroups()
         {
-            int claimed = _session.Quests.ClaimAll(Category);
+            var grants = new List<QuestSystem.RewardGrant>();
+            int claimed = _session.Quests.ClaimAll(Category, grants);
+            GameAudio.PlaySfx(claimed > 0 ? SfxId.QuestClaim : SfxId.ActionFail);
             RefreshRequested?.Invoke();
             Refresh();
-            if (claimed > 0)
-                DialogRequested?.Invoke("任务奖励", $"已领取 {claimed} 项任务奖励。", "确定", null);
+            if (claimed > 0) ShowClaimResult(claimed, grants);
         }
 
         void ClaimDetailGroup()
@@ -394,16 +404,27 @@ namespace Game.UI
             QuestGroup group = FindGroup(_detailMetric);
             if (group == null) return;
 
+            var grants = new List<QuestSystem.RewardGrant>();
             int claimed = 0;
             foreach (QuestRow row in group.Rows)
             {
-                if (_session.Quests.Claim(row.id)) claimed++;
+                if (_session.Quests.Claim(row.id, grants)) claimed++;
             }
 
+            GameAudio.PlaySfx(claimed > 0 ? SfxId.QuestClaim : SfxId.ActionFail);
             RefreshRequested?.Invoke();
             Refresh();
-            if (claimed > 0)
-                DialogRequested?.Invoke("任务奖励", $"已领取 {claimed} 项任务奖励。", "确定", null);
+            if (claimed > 0) ShowClaimResult(claimed, grants);
+        }
+
+        /// <summary>领取后提示具体获得了什么：货币按实际入账数额合并显示，法宝显示中文名。</summary>
+        void ShowClaimResult(int claimed, List<QuestSystem.RewardGrant> grants)
+        {
+            string detail = _session.Quests.DescribeGrants(grants);
+            string message = string.IsNullOrEmpty(detail)
+                ? $"已领取 {claimed} 项任务奖励。"
+                : $"已领取 {claimed} 项任务奖励：\n{detail}";
+            DialogRequested?.Invoke("任务奖励", message, "确定", null);
         }
 
         // ---------------- 标题区状态 ----------------

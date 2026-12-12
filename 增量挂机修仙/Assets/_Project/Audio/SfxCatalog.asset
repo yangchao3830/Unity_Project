@@ -1,0 +1,102 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f34271273508804a91d34837a7bad22, type: 3}
+  m_Name: SfxCatalog
+  m_EditorClassIdentifier: 
+  entries:
+  - id: 1
+    clip: {fileID: 8300000, guid: ed96da13646dfa345a8025fdc5484560, type: 3}
+    volume: 0.8
+  - id: 2
+    clip: {fileID: 8300000, guid: 115af6bd36e332249a1f3912057521d4, type: 3}
+    volume: 0.8
+  - id: 3
+    clip: {fileID: 8300000, guid: 4b1508ec689e9f745a6864c7bb6b68fc, type: 3}
+    volume: 0.8
+  - id: 4
+    clip: {fileID: 8300000, guid: a9a6889187d52d142965083fb768e826, type: 3}
+    volume: 0.85
+  - id: 5
+    clip: {fileID: 8300000, guid: d4a5dec0d5a8b42448d1ed9b4c30a61f, type: 3}
+    volume: 0.8
+  - id: 6
+    clip: {fileID: 8300000, guid: 727d9990444edc543b2e25eaf77141be, type: 3}
+    volume: 0.8
+  - id: 7
+    clip: {fileID: 8300000, guid: a3b7ea50a67f8484089f7d4eb41d58f9, type: 3}
+    volume: 0.7
+  - id: 8
+    clip: {fileID: 8300000, guid: 68af36f66f8e73a469f532d71c520d66, type: 3}
+    volume: 0.65
+  - id: 9
+    clip: {fileID: 8300000, guid: 47fcfe98063783c49b47f07de6951a0d, type: 3}
+    volume: 0.9
+  - id: 10
+    clip: {fileID: 8300000, guid: 4e87d358894ccc040ad73095bbe4162f, type: 3}
+    volume: 0.85
+  - id: 11
+    clip: {fileID: 8300000, guid: 2676e0a15713f4b4cb85993757433169, type: 3}
+    volume: 0.8
+  - id: 12
+    clip: {fileID: 8300000, guid: 323327af15e76b44a9c40e83d49b29ea, type: 3}
+    volume: 0.8
+  - id: 13
+    clip: {fileID: 8300000, guid: 6f189bc7b6d9a104997ea9aec5953636, type: 3}
+    volume: 0.8
+  - id: 14
+    clip: {fileID: 8300000, guid: f6510a03334d1ad4ab35cb60bc50fe96, type: 3}
+    volume: 0.7
+  - id: 15
+    clip: {fileID: 8300000, guid: ff1c775c4e5071142b1d861defcfa842, type: 3}
+    volume: 0.6
+  - id: 16
+    clip: {fileID: 8300000, guid: 0a72875b72e0db843a90fdbfd2d140a8, type: 3}
+    volume: 0.9
+  - id: 17
+    clip: {fileID: 8300000, guid: 1822d7b6be5709d448dd5d365de01a61, type: 3}
+    volume: 0.9
+  - id: 18
+    clip: {fileID: 8300000, guid: 436dca71fff58554ab7fcd4b51baff81, type: 3}
+    volume: 0.85
+  - id: 19
+    clip: {fileID: 8300000, guid: 2e1f39e7b53e6b2448f1c418ed0a0fb1, type: 3}
+    volume: 0.85
+  - id: 20
+    clip: {fileID: 8300000, guid: d8dfca5bca7cd924fabdf94230d4752b, type: 3}
+    volume: 0.8
+  - id: 21
+    clip: {fileID: 8300000, guid: a642fd8f5b6f86e479596600b239c9ce, type: 3}
+    volume: 0.85
+  - id: 22
+    clip: {fileID: 8300000, guid: c9ea0ed414749fc4891c00905266b582, type: 3}
+    volume: 0.75
+  - id: 23
+    clip: {fileID: 8300000, guid: ab7d3dbb1891fb941928d68d2df45eec, type: 3}
+    volume: 0.8
+  - id: 24
+    clip: {fileID: 8300000, guid: e469772e3e091924391544afcb4602d8, type: 3}
+    volume: 0.95
+  - id: 25
+    clip: {fileID: 8300000, guid: 08a7da1c38695e7488c5ec0a854240aa, type: 3}
+    volume: 0.85
+  - id: 26
+    clip: {fileID: 8300000, guid: 3ed53603fd8f3d14b96fbbc8eaa3c326, type: 3}
+    volume: 0.95
+  - id: 27
+    clip: {fileID: 8300000, guid: 2c2368be78689a346aca3af1f70e0223, type: 3}
+    volume: 0.8
+  - id: 28
+    clip: {fileID: 8300000, guid: 562c8edfbba37a04f8c7b0ae23f690b7, type: 3}
+    volume: 0.8
+  - id: 29
+    clip: {fileID: 8300000, guid: 8c0805f4e480f7b4885bf83180480ca6, type: 3}
+    volume: 0.85
