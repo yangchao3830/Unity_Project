@@ -107,6 +107,11 @@ namespace Game.UI
             if (!string.IsNullOrEmpty(bossId) && bossId.StartsWith("tower_")
                 && int.TryParse(bossId.Substring("tower_".Length), out int towerFloor) && towerFloor > 0)
             {
+                // 必须先摘掉上一场秘境留下的 boss-portrait-secret-N：USS 里 secret-2..7 定义在
+                // .boss-portrait-tower 之后，同优先级会盖住塔图，TowerBossPortrait 也会把它当染色源图
+                for (int i = 1; i <= 7; i++)
+                    _portrait.EnableInClassList("boss-portrait-secret-" + i, false);
+
                 TowerBossPortrait.Apply(_portrait, towerFloor);
                 return;
             }

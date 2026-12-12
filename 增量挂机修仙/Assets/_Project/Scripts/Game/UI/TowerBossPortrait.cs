@@ -17,6 +17,9 @@ namespace Game.UI
         const float HueBlend = 0.85f;  // 保留少量原图色相差异，骨饰/金纹不完全同色
         const float SatFloor = 0.28f;  // 灰黑石肤抬到层色饱和度，保证各层染色可辨
 
+        /// <summary>USS .boss-portrait-tower 挂载的源图资源名；只接受它，防止读到上一场战斗的立绘。</summary>
+        const string SourceTextureName = "ui_monster_tower";
+
         static Texture2D _source;
         static Texture2D _tinted;
         static int _tintedFloor;
@@ -58,6 +61,19 @@ namespace Game.UI
             if (portrait == null) return;
             portrait.EnableInClassList("boss-portrait-tower", false);
             portrait.style.backgroundImage = new StyleBackground(StyleKeyword.Null);
+            DropCachedSource();
+        }
+
+        /// <summary>
+        /// 清空静态源图/染色缓存。源图是从 resolvedStyle 读的，若那一刻元素上残留了别的立绘类
+        /// （如上一场秘境的 boss-portrait-secret-N），缓存会被污染，此后所有塔层都固定显示同一只怪。
+        /// </summary>
+        static void DropCachedSource()
+        {
+            if (_tinted != null) Object.Destroy(_tinted);
+            _tinted = null;
+            _tintedFloor = 0;
+            _source = null;
         }
 
         static Texture2D GetTinted(VisualElement portrait, int floor)
@@ -66,9 +82,14 @@ namespace Game.UI
 
             if (_source == null)
             {
-                try { _source = portrait.resolvedStyle.backgroundImage.texture; }
+                Texture2D candidate;
+                try { candidate = portrait.resolvedStyle.backgroundImage.texture; }
                 catch { return null; }
-                if (_source == null) return null;
+
+                // schedule 回调早于本帧样式重算：刚挂上塔类时 resolvedStyle 可能还是上一场秘境图，
+                // 读错并缓存会让整局塔层固定显示同一只秘境怪，所以只接受塔图本身（不合格就继续重试）。
+                if (candidate == null || candidate.name != SourceTextureName) return null;
+                _source = candidate;
             }
 
             float targetHue = TargetHues[(floor - 1) % TargetHues.Length];

@@ -46,6 +46,9 @@ namespace Game.UI
         readonly List<Mote> _pool = new List<Mote>();
         readonly float[] _spawnTimer = { 0.4f, 0.9f, 1.3f };
         bool _initialized;
+        // 设置页「粒子特效」总闸：与档案开关叠加，运行时不写回 ScriptableObject。
+        bool _particlesEnabledBySettings = true;
+        bool _particlesEnabledByProfile = true;
 
         // ---- 点击汇聚状态 ----
         Vector2 _goldTarget, _blueTarget;   // 汇聚中转点：修为/灵石飘字上方（面板坐标）
@@ -156,6 +159,19 @@ namespace Game.UI
             RefreshResolved();
         }
 
+        /// <summary>设置页「粒子特效」总闸：关闭时立即回收在飞粒子，档案开关仍然保留。</summary>
+        public void SetParticlesEnabled(bool on)
+        {
+            _particlesEnabledBySettings = on;
+            _resolved.enabled = _particlesEnabledByProfile && on;
+            if (!on)
+            {
+                ClearAlive();
+                _converging = false;
+                _tapWindowLeft = 0f;
+            }
+        }
+
         /// <summary>当前生效的快照（自检/面板展示用，勿改）。</summary>
         public MeditationMoteTuning.Resolved ResolvedForInspection => _resolved;
 
@@ -182,6 +198,9 @@ namespace Game.UI
                     tier.goldPerSecond * tiers.sparkleRatio, tier.lifetimeScale);
             }
             else profile.Resolve(_resolved);
+
+            _particlesEnabledByProfile = _resolved.enabled;
+            _resolved.enabled = _particlesEnabledByProfile && _particlesEnabledBySettings;
 
             if (!_resolved.enabled) { ClearAlive(); _converging = false; _tapWindowLeft = 0f; }
             UpdateQuotas();

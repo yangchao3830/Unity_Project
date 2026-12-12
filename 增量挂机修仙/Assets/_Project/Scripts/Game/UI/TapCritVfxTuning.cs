@@ -66,7 +66,26 @@ namespace Game.UI
         [Range(5f, 60f), Tooltip("震屏频率（次/秒）：越高越抖、越低越晃")]
         public float shakeFrequency = 26f;
 
-        // ==================== 语义区：飘字弹出 ====================
+        // ==================== 语义区：飘字（点击收益的大数字） ====================
+        [Header("飘字（点击屏幕的 +修为 / +灵石 大数字）")]
+        [Tooltip("飘字动效总开关（关＝文字照常显示，但不弹、不浮、不淡出）")]
+        public bool labelEnabled = true;
+        [Range(32f, 84f), Tooltip("数值字号（设计像素，1080 宽参考基准）：越大越醒目")]
+        public float labelFontSize = 56f;
+        [Range(0.3f, 0.7f), Tooltip("单位字号 = 数值字号 × 该倍率（数值大、单位小，拉开主次）")]
+        public float labelUnitScale = 0.43f;
+        [Range(0f, 40f), Tooltip("上浮距离（像素）：每次点击从下方顶入，再缓缓升到目标高度")]
+        public float labelRisePx = 18f;
+        [Range(0.05f, 0.4f), Tooltip("入场回弹时长（秒）：由小放大到峰值再收回 1.0")]
+        public float labelEnterSeconds = 0.14f;
+        [Range(1f, 2.5f), Tooltip("普通点击的入场放大峰值（每次点击都有回弹，不再只有暴击才有）")]
+        public float labelEnterScale = 1.08f;
+        [Range(0.3f, 2f), Tooltip("驻留时长（秒）：到点开始淡出并隐藏")]
+        public float labelHoldSeconds = 0.9f;
+        [Range(0.05f, 0.6f), Tooltip("淡出时长（秒）：驻留末尾渐隐，避免硬切消失")]
+        public float labelFadeSeconds = 0.22f;
+
+        // ==================== 语义区：飘字暴击弹出 ====================
         [Header("飘字放大弹出（仅暴击，强化暴击与非暴击的区别）")]
         [Tooltip("飘字弹出开关")]
         public bool labelPopEnabled = true;
@@ -112,6 +131,10 @@ namespace Game.UI
             public float critSparkSize, critSparkSeconds, critSparkDistance;
 
             public float shakeStrength, shakeSeconds, shakeFrequency;
+            public bool labelEnabled;
+            public float labelFontSize, labelUnitFontSize, labelRisePx;
+            public float labelEnterSeconds, labelEnterScale;
+            public float labelHoldSeconds, labelFadeSeconds, labelAnchorOffset;
             public float labelPopScale, labelPopSeconds, minInterval;
             public float ringEase, sparkEase;
             public int poolRings, poolGlows, poolSparks;
@@ -147,6 +170,16 @@ namespace Game.UI
             r.shakeSeconds = Mathf.Clamp(shakeSeconds, 0.05f, 0.6f);
             r.shakeFrequency = Mathf.Clamp(shakeFrequency, 5f, 60f);
 
+            r.labelEnabled = labelEnabled;
+            r.labelFontSize = Mathf.Clamp(labelFontSize, 32f, 84f);
+            r.labelUnitFontSize = r.labelFontSize * Mathf.Clamp(labelUnitScale, 0.3f, 0.7f);
+            r.labelRisePx = Mathf.Clamp(labelRisePx, 0f, 40f);
+            r.labelEnterSeconds = Mathf.Clamp(labelEnterSeconds, 0.05f, 0.4f);
+            r.labelEnterScale = Mathf.Clamp(labelEnterScale, 1f, 2.5f);
+            r.labelHoldSeconds = Mathf.Clamp(labelHoldSeconds, 0.3f, 2f);
+            r.labelFadeSeconds = Mathf.Min(Mathf.Clamp(labelFadeSeconds, 0.05f, 0.6f), r.labelHoldSeconds * 0.8f);
+            // 汇聚点要落在「连击提示」与飘字之间的空隙：抬半个字高即可，抬太多会穿过上方那行文字
+            r.labelAnchorOffset = r.labelRisePx + r.labelFontSize * 0.45f;
             r.labelPopEnabled = labelPopEnabled;
             r.labelPopScale = Mathf.Clamp(labelPopScale, 1f, 2.5f);
             r.labelPopSeconds = Mathf.Clamp(labelPopSeconds, 0.05f, 0.5f);
@@ -191,12 +224,14 @@ namespace Game.UI
                     t.critRadius = 420f; t.critSeconds = 0.85f; t.critRingWidth = 16f;
                     t.critGlowScale = 1.5f; t.critSparkCount = 26; t.critSparkSize = 20f;
                     t.shakeStrength = 22f; t.shakeSeconds = 0.3f; t.labelPopScale = 1.75f;
+                    t.labelFontSize = 62f; t.labelEnterScale = 1.12f; t.labelRisePx = 22f;
                     break;
                 case "极简涟漪":
                     t.tapRadius = 56f; t.tapWidth = 2f; t.tapBrightness = 0.7f; t.tapSparkCount = 0;
                     t.critRadius = 200f; t.critSeconds = 0.45f; t.critRingWidth = 6f;
                     t.critGlowScale = 0.7f; t.critSparkCount = 6; t.critSparkSize = 12f;
                     t.shakeStrength = 0f; t.labelPopScale = 1.25f;
+                    t.labelFontSize = 48f; t.labelEnterScale = 1.04f; t.labelRisePx = 12f;
                     break;
                 // "默认·克制" = 交付定档本身
             }
@@ -221,6 +256,12 @@ namespace Game.UI
             dst.shakeEnabled = src.shakeEnabled;
             dst.shakeStrength = src.shakeStrength; dst.shakeSeconds = src.shakeSeconds;
             dst.shakeFrequency = src.shakeFrequency;
+
+            dst.labelEnabled = src.labelEnabled;
+            dst.labelFontSize = src.labelFontSize; dst.labelUnitScale = src.labelUnitScale;
+            dst.labelRisePx = src.labelRisePx;
+            dst.labelEnterSeconds = src.labelEnterSeconds; dst.labelEnterScale = src.labelEnterScale;
+            dst.labelHoldSeconds = src.labelHoldSeconds; dst.labelFadeSeconds = src.labelFadeSeconds;
 
             dst.labelPopEnabled = src.labelPopEnabled;
             dst.labelPopScale = src.labelPopScale; dst.labelPopSeconds = src.labelPopSeconds;

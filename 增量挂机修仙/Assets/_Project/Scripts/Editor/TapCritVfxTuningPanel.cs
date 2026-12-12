@@ -116,10 +116,19 @@ namespace Game.Editor
             Slider("震动时长", ref _editing.shakeSeconds, 0.05f, 0.6f, "持续多久（秒）");
             GUILayout.Space(6);
 
-            GUILayout.Label("飘字弹出（只有暴击会放大）", EditorStyles.boldLabel);
-            bool pop = EditorGUILayout.Toggle(new GUIContent("飘字弹出启用", "暴击时 +修为/+灵石 数字瞬间放大回弹"), _editing.labelPopEnabled);
+            GUILayout.Label("飘字（点击收益的 +修为 / +灵石 大数字）", EditorStyles.boldLabel);
+            bool label = EditorGUILayout.Toggle(new GUIContent("飘字动效启用", "关＝文字照常显示，但不弹、不浮、不淡出"), _editing.labelEnabled);
+            if (label != _editing.labelEnabled) { _editing.labelEnabled = label; ApplyEditing(); }
+            Slider("数值字号", ref _editing.labelFontSize, 32f, 84f, "1080 宽参考下的像素字号：越大越醒目");
+            Slider("单位比例", ref _editing.labelUnitScale, 0.3f, 0.7f, "单位字号 = 数值字号 × 该比例");
+            Slider("上浮距离", ref _editing.labelRisePx, 0f, 40f, "每次点击从下方顶入后向上浮多少像素");
+            Slider("入场回弹", ref _editing.labelEnterSeconds, 0.05f, 0.4f, "从 0.82 放大到峰值的时长（秒）");
+            Slider("普通弹幅", ref _editing.labelEnterScale, 1f, 2.5f, "普通点击的放大峰值");
+            Slider("驻留时长", ref _editing.labelHoldSeconds, 0.3f, 2f, "飘字停留多久（秒），到点淡出隐藏");
+            Slider("淡出时长", ref _editing.labelFadeSeconds, 0.05f, 0.6f, "末段渐隐时长（秒）");
+            bool pop = EditorGUILayout.Toggle(new GUIContent("暴击放大", "暴击时用更大的峰值再弹一次"), _editing.labelPopEnabled);
             if (pop != _editing.labelPopEnabled) { _editing.labelPopEnabled = pop; ApplyEditing(); }
-            Slider("弹出倍率", ref _editing.labelPopScale, 1f, 2.5f, "飘字瞬间放大到的倍率");
+            Slider("暴击倍率", ref _editing.labelPopScale, 1f, 2.5f, "暴击时飘字放大到的倍率");
         }
 
         // ---------------- 专业档：全部语义量 ----------------
@@ -161,11 +170,20 @@ namespace Game.Editor
             Slider("频率", ref _editing.shakeFrequency, 5f, 60f, null);
             GUILayout.Space(6);
 
-            GUILayout.Label("飘字弹出与连点保护", EditorStyles.boldLabel);
-            bool pop = EditorGUILayout.Toggle("飘字弹出", _editing.labelPopEnabled);
+            GUILayout.Label("飘字（点击收益）", EditorStyles.boldLabel);
+            bool label = EditorGUILayout.Toggle("飘字动效启用", _editing.labelEnabled);
+            if (label != _editing.labelEnabled) { _editing.labelEnabled = label; ApplyEditing(); }
+            Slider("数值字号", ref _editing.labelFontSize, 32f, 84f, null);
+            Slider("单位比例", ref _editing.labelUnitScale, 0.3f, 0.7f, null);
+            Slider("上浮距离", ref _editing.labelRisePx, 0f, 40f, null);
+            Slider("入场回弹", ref _editing.labelEnterSeconds, 0.05f, 0.4f, null);
+            Slider("普通弹幅", ref _editing.labelEnterScale, 1f, 2.5f, null);
+            Slider("驻留时长", ref _editing.labelHoldSeconds, 0.3f, 2f, null);
+            Slider("淡出时长", ref _editing.labelFadeSeconds, 0.05f, 0.6f, null);
+            bool pop = EditorGUILayout.Toggle("暴击放大", _editing.labelPopEnabled);
             if (pop != _editing.labelPopEnabled) { _editing.labelPopEnabled = pop; ApplyEditing(); }
-            Slider("弹出倍率", ref _editing.labelPopScale, 1f, 2.5f, null);
-            Slider("回弹时长", ref _editing.labelPopSeconds, 0.05f, 0.5f, null);
+            Slider("暴击倍率", ref _editing.labelPopScale, 1f, 2.5f, null);
+            Slider("暴击回弹时长", ref _editing.labelPopSeconds, 0.05f, 0.5f, null);
             Slider("涟漪最小间隔", ref _editing.minInterval, 0.02f, 0.4f, "连点过快时普通涟漪的节流间隔");
         }
 

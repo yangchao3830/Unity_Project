@@ -200,7 +200,7 @@ namespace Game.Data
         /// <summary>丹药服用冷却（批次④-N4 持久化：关游戏不清冷却）。</summary>
         public List<PillCooldownEntry> pillCooldowns = new List<PillCooldownEntry>();
 
-        /// <summary>广告加成截止（UTC ticks 绝对时间戳）：激励视频三属性 +30%，重复观看累计；0 表示无加成（老档兼容）。</summary>
+        /// <summary>广告加成截止（UTC ticks 绝对时间戳）：期间三属性 +30% 且自动打坐，重复观看累计；0 表示无加成（老档兼容）。</summary>
         public long adBonusUntilUtcTicks;
 
         /// <summary>奇遇事件链进度：chainId → 已完成的最大 chainStep（飞升清零；老档缺字段按空列表处理）。</summary>
@@ -223,7 +223,7 @@ namespace Game.Data
         /// <summary>手动刷新连刷计数（费用递增用，免费刷新重置）。</summary>
         public int marketRefreshStreak;
 
-        /// <summary>摸奖保底计数：距上次珍品以上 / 距上次成品法宝的抽数。</summary>
+        /// <summary>摸奖保底计数：距上次上品功法 / 距上次成品法宝的抽数。</summary>
         public int marketGachaPityRare;
         public int marketGachaPityArtifact;
 
@@ -406,6 +406,9 @@ namespace Game.Data
         public bool audioSplitDone;
 
         public bool vibrationOn = true;
+
+        /// <summary>人物周身金尘/灵石尘的总开关（不含点击涟漪与暴击火花）。</summary>
+        public bool particlesOn = true;
 
         /// <summary>新手引导进度（0=打坐 1=秘境 2=洞府/功法 3=丹药 4=法宝 5=境界 6=已完成）。</summary>
         public int guideStep;

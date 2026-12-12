@@ -56,6 +56,8 @@ namespace Game.UI
         Label _powerLabel;
         Label _tapGainLabel;
         Label _tapStoneLabel;
+        VisualElement _tapGainGroup;
+        VisualElement _tapStoneGroup;
         float _tapGainShownAt = -99f;
 
         // Tap feedback -> particle convergence -> top settlement: pending = tap gain already booked but not yet flown into the top number (display-layer delay).
@@ -67,7 +69,8 @@ namespace Game.UI
         BigNumber _pendingStone = BigNumber.Zero;
 
         // Cultivate hint "+X cultivation" shows briefly after a tap and hides otherwise (keeps a placeholder so the button does not jump).
-        const float TapGainVisibleSeconds = 0.9f;
+        // 驻留时长以特效档案为准（面板可调），档案缺失时回落到 0.9s。
+        float TapFeedbackHoldSeconds => _tapVfx != null ? _tapVfx.LabelHoldSeconds : 0.9f;
         Label _comboLabel;
         Button _tapButton;
         Button _breakthroughButton;
@@ -136,10 +139,8 @@ namespace Game.UI
         const float SheetEnterSeconds = 0.24f;
         const float SheetExitSeconds = 0.2f;
         const float SheetOffscreenY = 2200f;
-        // 广告按钮默认 top 与 USS .ad-test-button 的 top 保持一致；抬升后与抽屉上沿留出的间距。
-        const float AdButtonDrawerGap = 10f;
-        const float AdButtonDefaultTop = 2124f;
-        float _adButtonAppliedTop = float.NaN;
+        // 「看广告加成」按钮贴在设置按钮正下方；与设置按钮底边留出的间距（top 由 layout 实测计算）。
+        const float AdButtonSettingsGap = 12f;
         readonly Dictionary<string, VisualElement> _sheetRoots = new Dictionary<string, VisualElement>();
         VisualElement _bottomBar;
         string _openSheetId;
@@ -223,6 +224,10 @@ namespace Game.UI
 
             QueryElements(root);
 
+            // 设置页开关在 VFX 组件就绪后统一下发，避免档案默认值盖掉存档选择。
+            _tapVfx?.SetShakeEnabled(_session.Save.settings.vibrationOn);
+            _moteVfx?.SetParticlesEnabled(_session.Save.settings.particlesOn);
+
             // UXML already references the stylesheet via project://database paths;
             // add it once more as a fallback (in case a UI file misses it); duplicates are skipped.
             if (designSystem != null && !root.styleSheets.Contains(designSystem))
@@ -239,6 +244,8 @@ namespace Game.UI
             {
                 _session.Events.Subscribe<EncounterOffered>(OnEncounterOffered);
                 _session.Events.Subscribe<QuestAchieved>(OnQuestAchieved);
+                // 广告加成期间的自动打坐：与手点共用同一套飘字/特效反馈。
+                _session.AutoTapped += OnAutoTapped;
                 // Panel-stack backstop: every path that toggles a sheet (including DebugCloseAll) keeps the scrim and animation state in sync.
                 _session.Events.Subscribe<PanelStateChanged>(OnPanelStateChanged);
 
@@ -364,40 +371,23 @@ namespace Game.UI
             });
         }
 
-        /// <summary>Ad boost entry: after a rewarded video, auto production / tap gain / tap crit +30% for 30 minutes; re-watching stacks.</summary>
-        void ShowAdTest()
+        /// <summary>
+        /// 广告加成入口：当前没有 TapTap 广告位 ID，点击直接发奖（不走激励视频 SDK）。
+        /// 发奖内容不变：自动增长 / 点击获取 / 点击暴击 +30%，并在此后 30 分钟内自动打坐；重复点击累计时长。
+        /// </summary>
+        void ShowAdReward()
         {
-            if (_platform == null)
+            if (_session == null)
             {
-                ShowDialog("广告加成", "平台服务未初始化。", "知道了", null);
+                ShowDialog("广告加成", "游戏数据未就绪。", "知道了", null);
                 return;
             }
 
-            if (!_platform.Supports(PlatformFeature.RewardedAd))
-            {
-                ShowDialog("广告加成",
-                    "当前平台不支持激励视频：" + _platform.Name +
-                    "\n（编辑器未接 SDK，或 TapPlatform.RewardedVideoAdUnitId 未配置时走此降级）",
-                    "知道了", null);
-                return;
-            }
-
-            _platform.ShowRewardedAd("ad_bonus", result =>
-            {
-                if (result == AdResult.Completed)
-                {
-                    _session.GrantAdBonus();
-                    ShowDialog("广告加成",
-                        "自动增长 / 点击获取 / 点击暴击 +30%\n加成剩余 " + FormatAdBonusClock(_session.AdBonusRemainSeconds),
-                        "知道了", null, autoAcceptSeconds: 3f);
-                    RefreshAll();
-                }
-                else
-                {
-                    UnityEngine.Debug.Log("[Platform] 广告加成未达成：" + result);
-                    ShowDialog("未获得加成", "需要完整看完广告才能获得加成。", "知道了", null);
-                }
-            });
+            _session.GrantAdBonus();
+            ShowDialog("广告加成",
+                "自动打坐（每秒一次，含暴击与灵石）\n自动增长 / 点击获取 / 点击暴击 +30%\n加成剩余 " + FormatAdBonusClock(_session.AdBonusRemainSeconds),
+                "知道了", null, autoAcceptSeconds: 3f);
+            RefreshAll();
         }
 
         /// <summary>Remaining boost time as m:ss (still m:ss above one hour, e.g. 75:20).</summary>
@@ -642,11 +632,14 @@ namespace Game.UI
             _stoneRateLabel = root.Q<Label>("stone-rate-label");
             _adBonusButton = root.Q<Button>("ad-test-button");
             _powerLabel = root.Q<Label>("power-label");
+            _tapGainGroup = root.Q<VisualElement>("tap-gain-group");
             _tapGainLabel = root.Q<Label>("tap-gain-label");
             // Hidden initially (visibility instead of display: keeps the placeholder so the button does not jump on tap).
-            if (_tapGainLabel != null) _tapGainLabel.style.visibility = Visibility.Hidden;
+            // 藏整组而不是单个数字：单位小字跟着一起藏，避免出现只剩「修为」两个字的情况。
+            if (_tapGainGroup != null) _tapGainGroup.style.visibility = Visibility.Hidden;
+            _tapStoneGroup = root.Q<VisualElement>("tap-stone-group");
             _tapStoneLabel = root.Q<Label>("tap-stone-label");
-            if (_tapStoneLabel != null) _tapStoneLabel.style.visibility = Visibility.Hidden;
+            if (_tapStoneGroup != null) _tapStoneGroup.style.visibility = Visibility.Hidden;
             _comboLabel = root.Q<Label>("combo-label");
             _tapButton = root.Q<Button>("tap-button");
             _breakthroughButton = root.Q<Button>("breakthrough-button");
@@ -674,9 +667,10 @@ namespace Game.UI
             _guideText = root.Q<Label>("guide-text");
             _overlay = root.Q<VisualElement>("overlay-container");
             _bottomBar = root.Q<VisualElement>("bottom-bar");
-            // 分辨率/安全区变化会移动底栏，抽屉打开时按钮的“贴抽屉上沿”位置要跟着重算。
-            if (_bottomBar != null)
-                _bottomBar.RegisterCallback<GeometryChangedEvent>(_ => UpdateAdButtonForSheet());
+            // 分辨率/安全区变化会移动设置按钮，广告按钮要跟着贴到它下方。
+            if (_settingsButton != null)
+                _settingsButton.RegisterCallback<GeometryChangedEvent>(_ => UpdateAdButtonPosition());
+            root.RegisterCallback<GeometryChangedEvent>(_ => UpdateAdButtonPosition());
 
             _questAchievedLayer = root.Q<VisualElement>("quest-achieved-layer");
             _questAchievedBanner = root.Q<Button>("quest-achieved-banner");
@@ -692,7 +686,7 @@ namespace Game.UI
 
             // 点击/暴击特效：普通点击出点击处涟漪，暴击时人物中心爆发（同 GameObject 挂载，缺组件时静默降级）。
             _tapVfx = GetComponent<TapCritVfx>();
-            if (_tapVfx != null) _tapVfx.Bind(_tapButton, _tapGainLabel, _tapStoneLabel);
+            if (_tapVfx != null) _tapVfx.Bind(_tapButton, _tapGainGroup, _tapStoneGroup);
         }
 
         void CreatePanels()
@@ -1041,7 +1035,12 @@ namespace Game.UI
                     Cost = atMax ? "已满级" : "升级需 ◆" + NumberFormatter.Format(_session.Upgrades.GetNextCost(id), 0),
                     PrimaryText = atMax ? null : "升级",
                     PrimaryEnabled = !atMax && _session.Upgrades.CanUpgrade(id),
-                    OnPrimary = () => { if (_session.Upgrades.TryUpgrade(id)) RefreshAll(); },
+                    OnPrimary = () =>
+                    {
+                        bool ok = _session.Upgrades.TryUpgrade(id);
+                        GameAudio.PlaySfx(ok ? SfxId.Upgrade : SfxId.ActionFail);
+                        if (ok) RefreshAll();
+                    },
                     SecondaryText = null
                 });
             }
@@ -1062,15 +1061,17 @@ namespace Game.UI
 
         void UpgradeAllAffordableBuildings()
         {
+            bool any = false;
             foreach (BuildingRow building in _session.Configs.Buildings.Rows)
             {
                 string id = building.id;
                 if (_session.Upgrades.IsMaxLevel(id)) continue;
                 if (!_session.Upgrades.CanUpgrade(id)) continue;
 
-                _session.Upgrades.TryUpgrade(id);
+                if (_session.Upgrades.TryUpgrade(id)) any = true;
             }
 
+            GameAudio.PlaySfx(any ? SfxId.Upgrade : SfxId.ActionFail);
             RefreshAll();
         }
 
@@ -1572,13 +1573,24 @@ namespace Game.UI
 
             rows.Add(new ActionListPanel.RowModel
             {
-                Name = "震动",
+                Name = "暴击震屏",
                 Extra = settings.vibrationOn ? "开" : "关",
-                Desc = "开启后关键操作会震动反馈（平台不支持时静默跳过）",
+                Desc = "暴击时整屏轻晃；关闭后只保留光环与飘字",
                 Cost = "当前：" + (settings.vibrationOn ? "开" : "关"),
                 PrimaryText = settings.vibrationOn ? "关闭" : "开启",
                 PrimaryEnabled = true,
-                OnPrimary = () => { ToggleVibration(); RefreshAll(); }
+                OnPrimary = () => { ToggleScreenShake(); RefreshAll(); }
+            });
+
+            rows.Add(new ActionListPanel.RowModel
+            {
+                Name = "粒子特效",
+                Extra = settings.particlesOn ? "开" : "关",
+                Desc = "人物周身的金尘与灵石尘；关闭后只影响粒子，不影响打坐收益",
+                Cost = "当前：" + (settings.particlesOn ? "开" : "关"),
+                PrimaryText = settings.particlesOn ? "关闭" : "开启",
+                PrimaryEnabled = true,
+                OnPrimary = () => { ToggleParticles(); RefreshAll(); }
             });
 
             rows.Add(new ActionListPanel.RowModel
@@ -1627,14 +1639,26 @@ namespace Game.UI
             PersistSettings();
         }
 
-        void ToggleVibration()
+        void ToggleScreenShake()
         {
             SettingsData settings = _session.Save.settings;
             settings.vibrationOn = !settings.vibrationOn;
+            if (_tapVfx != null) _tapVfx.SetShakeEnabled(settings.vibrationOn);
+            PersistSettings();
+        }
 
-            if (settings.vibrationOn && _platform != null && _platform.Supports(PlatformFeature.Vibration))
-                _platform.Vibrate(30);
-
+        void ToggleParticles()
+        {
+            SettingsData settings = _session.Save.settings;
+            settings.particlesOn = !settings.particlesOn;
+            if (_moteVfx != null) _moteVfx.SetParticlesEnabled(settings.particlesOn);
+            if (!settings.particlesOn)
+            {
+                // 在飞粒子被回收时回调已释放过一部分，剩余 pending 必须一次性入账，否则顶部数字会停在旧值。
+                _pendingCultivation = BigNumber.Zero;
+                _pendingStone = BigNumber.Zero;
+                Refresh();
+            }
             PersistSettings();
         }
 
@@ -2064,7 +2088,7 @@ namespace Game.UI
 
             Bind("realm-button", () => Open("codex"));
             Bind("settings-button", () => Open("settings"));
-            Bind("ad-test-button", ShowAdTest);
+            Bind("ad-test-button", ShowAdReward);
 
             if (_tapButton != null) _tapButton.clicked += OnTapClicked;
             if (_breakthroughButton != null) _breakthroughButton.clicked += OnBreakthroughClicked;
@@ -2101,21 +2125,50 @@ namespace Game.UI
             if (button != null) button.clicked += () => action();
         }
 
+        // 任务 / 奇遇 / 秘境 / 镇妖塔 / 设置：主界面侧栏入口。它们在 overlay 之下，
+        // 面板打开后会被面板层盖住，ClickEvent 根本到不了按钮，所以按指针位置补一层点击音。
+        static readonly string[] SideNavSfxNames =
+            { "nav-quest", "nav-encounter", "nav-secret", "nav-tower", "settings-button" };
+
         /// <summary>
         /// 按钮音统一收口：整棵 UI 树只挂一个捕获阶段监听，所有面板（含运行时新建的按钮）都覆盖，
         /// 不用在每个面板里逐个写 PlaySfx。打坐按钮自带收益音，这里跳过以免叠两层。
         /// </summary>
         void InstallButtonSfx(VisualElement root)
         {
-            root.RegisterCallback<ClickEvent>(evt =>
+            // 音效挂在 PointerDown 而不是 ClickEvent：任务/奇遇/秘境的行按钮按下后会立刻刷新面板，
+            // ClickEvent 还没来得及冒泡到根节点，按钮就可能已经被重建，声音就丢了。
+            root.RegisterCallback<PointerDownEvent>(evt =>
             {
+                if (evt.button != 0) return;
+
                 var target = evt.target as VisualElement;
                 var button = target as Button ?? target?.GetFirstAncestorOfType<Button>();
-                if (button == null) return;
+                if (button != null)
+                {
+                    SfxId id = ResolveButtonSfx(button);
+                    if (id != SfxId.None) GameAudio.PlaySfx(id);
+                    return;
+                }
 
-                SfxId id = ResolveButtonSfx(button);
-                if (id != SfxId.None) GameAudio.PlaySfx(id);
+                // 侧栏五个入口被面板盖住时点击落在面板上，按指针位置兜底补音。
+                Vector2 position = evt.position;
+                if (!IsSideNavHit(root, position)) return;
+                var picked = root.panel?.Pick(position);
+                var pickedButton = picked as Button ?? picked?.GetFirstAncestorOfType<Button>();
+                if (pickedButton != null) return;
+                GameAudio.PlaySfx(SfxId.UiClick);
             }, TrickleDown.TrickleDown);
+        }
+
+        static bool IsSideNavHit(VisualElement root, Vector2 position)
+        {
+            for (int i = 0; i < SideNavSfxNames.Length; i++)
+            {
+                var button = root.Q<Button>(SideNavSfxNames[i]);
+                if (button != null && button.worldBound.Contains(position)) return true;
+            }
+            return false;
         }
 
         static SfxId ResolveButtonSfx(Button button)
@@ -2125,11 +2178,39 @@ namespace Game.UI
             // 打坐点击每次都播 TapGain，再叠点击音会糊成一片
             if (name.IndexOf("tap", System.StringComparison.OrdinalIgnoreCase) >= 0) return SfxId.None;
 
+            // 奇遇 / 秘境 / 镇妖塔 / 设置四个入口及其面板退出按钮，统一用底栏同款点击采样。
+            if (UsesBottomMenuSample(button, name)) return SfxId.UiClick;
+
             if (button.ClassListContains("dialog-primary")) return SfxId.UiConfirm;
             if (button.ClassListContains("dialog-secondary") || button.ClassListContains("dialog-extra")) return SfxId.UiCancel;
 
             if (ContainsAny(name, "back", "close", "exit", "cancel", "return")) return SfxId.UiBack;
             return SfxId.UiClick;
+        }
+
+        static bool UsesBottomMenuSample(Button button, string name)
+        {
+            switch (name)
+            {
+                case "nav-encounter":
+                case "nav-secret":
+                case "nav-tower":
+                case "settings-button":
+                case "battle-exit":
+                    return true;
+            }
+
+            if (name != "panel-close" && name != "panel-back") return false;
+            // 这四块面板共用一个关闭按钮模板，只能靠面板根上的 panel-bg-{id} 区分。
+            for (VisualElement e = button.parent; e != null; e = e.parent)
+            {
+                if (e.ClassListContains("panel-bg-encounter") ||
+                    e.ClassListContains("panel-bg-secret") ||
+                    e.ClassListContains("panel-bg-tower") ||
+                    e.ClassListContains("panel-bg-settings"))
+                    return true;
+            }
+            return false;
         }
 
         static bool ContainsAny(string value, params string[] keys)
@@ -2180,10 +2261,6 @@ namespace Game.UI
                 if (evt.target is VisualElement tapped && drawer != null && drawer.Contains(tapped)) return;
                 CollapseSheet(panelId);
             });
-            // 安全区/分辨率变化会改变抽屉高度，按钮的贴顶位置要跟着重算。
-            var drawerElement = element.Q("panel-root");
-            if (drawerElement != null)
-                drawerElement.RegisterCallback<GeometryChangedEvent>(_ => UpdateAdButtonForSheet());
         }
 
         VisualElement SheetRoot(string panelId)
@@ -2255,7 +2332,6 @@ namespace Game.UI
 
             float sheetHeight = FitSheetAboveBar(element);
             _openSheetId = panelId;
-            UpdateAdButtonForSheet();
 
             // Teleport below the screen with the transition off first, then enable it next frame to slide up (avoids a visible initial slide-down).
             float offY = sheetHeight > 0f ? sheetHeight + 60f : SheetOffscreenY;
@@ -2266,8 +2342,6 @@ namespace Game.UI
                 if (_openSheetId != panelId || !_ui.IsOpen(panelId)) return;
                 SetTransitionDuration(element, SheetEnterSeconds);
                 element.style.translate = new Translate(0f, 0f);
-                // 抽屉此时已完成一次布局，按真实高度重算按钮位置。
-                UpdateAdButtonForSheet();
             }).StartingIn(16);
         }
 
@@ -2285,7 +2359,6 @@ namespace Game.UI
 
             _openSheetId = null;
             _closingSheetId = panelId;
-            UpdateAdButtonForSheet();
             SetTransitionDuration(element, SheetExitSeconds);
             element.style.translate = new Translate(0f, element.layout.height + 40f);
             _sheetCloseSchedule = element.schedule
@@ -2303,7 +2376,6 @@ namespace Game.UI
             }
             _closingSheetId = null;
             _openSheetId = panelId;
-            UpdateAdButtonForSheet();
 
             VisualElement element = SheetRoot(panelId);
             if (element == null) return;
@@ -2320,7 +2392,6 @@ namespace Game.UI
             }
             if (_closingSheetId == panelId) _closingSheetId = null;
             if (_openSheetId == panelId) _openSheetId = null;
-            UpdateAdButtonForSheet();
 
             VisualElement element = SheetRoot(panelId);
             if (element != null)
@@ -2347,7 +2418,6 @@ namespace Game.UI
             if (change.IsOpen)
             {
                 _openSheetId = change.PanelId;
-                UpdateAdButtonForSheet();
                 return;
             }
 
@@ -2361,46 +2431,27 @@ namespace Game.UI
                     _sheetCloseSchedule = null;
                 }
             }
-            UpdateAdButtonForSheet();
         }
 
         static void SetTransitionDuration(VisualElement element, float seconds)
             => element.style.transitionDuration = new List<TimeValue> { new TimeValue(seconds, TimeUnit.Second) };
 
         /// <summary>
-        /// 「看广告加成」按钮跟随二级抽屉顶部：抽屉打开时抬到抽屉上沿之上，关闭时回到底栏上沿。
-        /// 抽屉贴底栏顶边，按钮已挂在根节点末尾并绝对定位，因此只需切换 top，不需要 reparent。
-        /// 高度必须读抽屉真实布局：.overlay-panel 的 700px 是内容高度，叠加内边距与安全区底部留白后
-        /// 实际更高（实测约 820），用常量会算低一截；飞升抽屉 1000px 也能自动适配。
-        /// 过渡时长在设置 top 前按抽屉当前进出场时长动态切换，保证展开/收回时按钮与抽屉同速。
+        /// 「看广告加成」按钮贴在设置按钮（系统按钮）正下方：用 worldBound 换算到按钮父级（根节点）坐标，
+        /// 避免 screen 内边距/安全区在不同机型上让按钮与设置按钮错位。
+        /// 布局未就绪（worldBound 为 0）时直接跳过，保留 USS .ad-test-button 的兜底 top。
         /// </summary>
-        void UpdateAdButtonForSheet()
+        void UpdateAdButtonPosition()
         {
-            if (_adBonusButton == null) return;
+            if (_adBonusButton == null || _settingsButton == null) return;
 
-            float target = AdButtonDefaultTop;
             VisualElement parent = _adBonusButton.parent;
-            VisualElement drawer = _openSheetId != null ? SheetRoot(_openSheetId)?.Q("panel-root") : null;
+            if (parent == null) return;
 
-            if (drawer != null && parent != null && _bottomBar != null)
-            {
-                // layout 不受 translate 动画影响；布局未就绪时直接跳过，等下一帧 / GeometryChanged 再算，避免用错值跳一下。
-                float drawerHeight = drawer.layout.height;
-                if (!(drawerHeight > 1f)) return;
+            float top = _settingsButton.worldBound.yMax - parent.worldBound.yMin + AdButtonSettingsGap;
+            if (!(top > 1f)) return;
 
-                // 底栏顶边换算到按钮父级（根节点）本地坐标，再减去抽屉高度得到抽屉上沿。
-                // 根节点无缩放/平移，直接用 worldBound 相减，与 FitSheetAboveBar 的换算方式保持一致。
-                float barTop = _bottomBar.worldBound.yMin - parent.worldBound.yMin;
-                float buttonHeight = _adBonusButton.resolvedStyle.height;
-                if (float.IsNaN(buttonHeight) || buttonHeight <= 0f) buttonHeight = 44f; // 布局未就绪时按 USS 高度兜底
-                target = Mathf.Max(24f, barTop - drawerHeight - AdButtonDrawerGap - buttonHeight);
-            }
-
-            if (!float.IsNaN(_adButtonAppliedTop) && Mathf.Approximately(_adButtonAppliedTop, target)) return;
-            // 过渡时长跟随抽屉当前进出场时长，保证按钮与抽屉同速：展开 0.24s / 收回 0.2s。
-            SetTransitionDuration(_adBonusButton, _openSheetId != null ? SheetEnterSeconds : SheetExitSeconds);
-            _adButtonAppliedTop = target;
-            _adBonusButton.style.top = target;
+            _adBonusButton.style.top = top;
         }
 
         /// <summary>Debug: force a specific encounter (panel Sense is random now; this stays for targeted verification).</summary>
@@ -2421,6 +2472,7 @@ namespace Game.UI
             if (_breakthroughButton != null) _breakthroughButton.clicked -= OnBreakthroughClicked;
             if (_session != null) _session.Events.Unsubscribe<EncounterOffered>(OnEncounterOffered);
             if (_session != null) _session.Events.Unsubscribe<QuestAchieved>(OnQuestAchieved);
+            if (_session != null) _session.AutoTapped -= OnAutoTapped;
             if (_questAchievedBanner != null) _questAchievedBanner.clicked -= OnQuestAchievedBannerClicked;
             StopQuestBannerHideTask();
             if (_moteVfx != null)
@@ -2470,13 +2522,19 @@ namespace Game.UI
             _comboCount = now - _lastTapTime <= ComboWindow ? _comboCount + 1 : 1;
             _lastTapTime = now;
 
-            // Tap gain goes to pending first (the top number increases as settlement particles arrive) and triggers convergence.
-            _pendingCultivation = _pendingCultivation + gain;
-            _pendingStone = _pendingStone + stoneGain;
-            if (_moteVfx != null && _tapGainLabel != null && _tapStoneLabel != null)
+            // 粒子关闭时没有「飞入徽章」的回调来释放 pending，收益直接进顶部数字。
+            bool particlesOn = _session.Save.settings.particlesOn;
+            if (particlesOn)
             {
-                var gold = new Vector2(_tapGainLabel.worldBound.center.x, _tapGainLabel.worldBound.center.y - 46f);
-                var blue = new Vector2(_tapStoneLabel.worldBound.center.x, _tapStoneLabel.worldBound.center.y - 46f);
+                _pendingCultivation = _pendingCultivation + gain;
+                _pendingStone = _pendingStone + stoneGain;
+            }
+            if (particlesOn && _moteVfx != null && _tapGainGroup != null && _tapStoneGroup != null)
+            {
+                // 汇聚点抬升量随字号走（字号调大后固定 46px 会让金蓝尘穿进字里）
+                float anchor = _tapVfx != null ? _tapVfx.LabelAnchorOffsetPx : 50f;
+                var gold = new Vector2(_tapGainGroup.worldBound.center.x, _tapGainGroup.worldBound.center.y - anchor);
+                var blue = new Vector2(_tapStoneGroup.worldBound.center.x, _tapStoneGroup.worldBound.center.y - anchor);
                 _moteVfx.NotifyTap(gold, blue);
             }
 
@@ -2484,6 +2542,47 @@ namespace Game.UI
             // 先更新飘字文本再播特效：普通点击=点击处小涟漪；任意暴击=人物中心爆发+震屏+飘字弹出。
             if (_tapVfx != null) _tapVfx.PlayTap(_session.LastTapCritical, _session.LastTapStoneCritical);
             CompleteGuideStep(GuideStepTap);
+            Refresh();
+        }
+
+        /// <summary>
+        /// 广告加成期间的自动打坐：与手点共用同一套反馈——数值飘字、点击区涟漪、暴击人物中心爆发 + 震屏。
+        /// 区别只有两点：涟漪固定落在打坐点击区中心（没有真实指针位置），且不播点击音效（每秒一次会连响 30 分钟）。
+        /// 收益本身已由 GameSession 入账，这里只做表现。
+        /// </summary>
+        void OnAutoTapped(BigNumber gain, BigNumber stoneGain, bool crit, bool stoneCrit)
+        {
+            if (_session == null) return;
+
+            float now = UnityEngine.Time.unscaledTime;
+            _comboCount = now - _lastTapTime <= ComboWindow ? _comboCount + 1 : 1;
+            _lastTapTime = now;
+
+            // 与手点一致：只有粒子开启时才把收益挂起等飞入动画，否则顶部数字直接跳。
+            bool particlesOn = _session.Save.settings.particlesOn;
+            if (particlesOn)
+            {
+                _pendingCultivation = _pendingCultivation + gain;
+                _pendingStone = _pendingStone + stoneGain;
+            }
+            if (particlesOn && _moteVfx != null && _tapGainGroup != null && _tapStoneGroup != null)
+            {
+                float anchor = _tapVfx != null ? _tapVfx.LabelAnchorOffsetPx : 50f;
+                var gold = new Vector2(_tapGainGroup.worldBound.center.x, _tapGainGroup.worldBound.center.y - anchor);
+                var blue = new Vector2(_tapStoneGroup.worldBound.center.x, _tapStoneGroup.worldBound.center.y - anchor);
+                _moteVfx.NotifyTap(gold, blue);
+            }
+
+            UpdateTapFeedback(gain, stoneGain, crit, stoneCrit);
+
+            if (_tapVfx != null)
+            {
+                Vector2? tapCenter = _tapButton != null
+                    ? new Vector2(_tapButton.worldBound.center.x, _tapButton.worldBound.center.y)
+                    : (Vector2?)null;
+                _tapVfx.PlayTap(crit, stoneCrit, tapCenter);
+            }
+
             Refresh();
         }
 
@@ -2501,8 +2600,8 @@ namespace Game.UI
         {
             if (_tapGainLabel != null)
             {
-                _tapGainLabel.text = "+" + NumberFormatter.Format(gain, 1) + " 修为";
-                _tapGainLabel.style.visibility = Visibility.Visible;
+                _tapGainLabel.text = "+" + NumberFormatter.Format(gain, 1);
+                ShowTapFeedbackGroup(_tapGainGroup);
                 _tapGainShownAt = UnityEngine.Time.unscaledTime;
             }
 
@@ -2511,8 +2610,9 @@ namespace Game.UI
                 // Spirit stones centered at the same spot as cultivation: directly under it, taking no row when there is no output.
                 _tapStoneLabel.text = stoneGain.IsZero
                     ? string.Empty
-                    : "+" + NumberFormatter.Format(stoneGain, 1) + " 灵石";
-                _tapStoneLabel.style.visibility = stoneGain.IsZero ? Visibility.Hidden : Visibility.Visible;
+                    : "+" + NumberFormatter.Format(stoneGain, 1);
+                if (stoneGain.IsZero) HideTapFeedbackGroup(_tapStoneGroup);
+                else ShowTapFeedbackGroup(_tapStoneGroup);
             }
 
             if (_comboLabel != null)
@@ -2522,6 +2622,25 @@ namespace Game.UI
                 else if (_comboCount > 1) _comboLabel.text = $"连击 x{_comboCount}";
                 else _comboLabel.text = string.Empty;
             }
+        }
+
+        /// <summary>
+        /// 显示飘字组前复位上一轮动画残留：特效结束时会把 opacity 停在 0 等这里隐藏，
+        /// 关掉飘字动效时也必须能正常看到数字，所以每次显示都显式归位。
+        /// </summary>
+        static void ShowTapFeedbackGroup(VisualElement group)
+        {
+            if (group == null) return;
+            var s = group.style;
+            s.visibility = Visibility.Visible;
+            s.opacity = 1f;
+            s.scale = new Scale(Vector3.one);
+            s.translate = Translate.None();
+        }
+
+        static void HideTapFeedbackGroup(VisualElement group)
+        {
+            if (group != null) group.style.visibility = Visibility.Hidden;
         }
 
         void OnAutoToggled()
@@ -2818,16 +2937,16 @@ namespace Game.UI
             UpdateProgress(cultivation, requirement);
 
             // Cultivate hint: shown for 0.9s after a tap, then auto-hidden (never shown without a tap).
-            if (_tapGainLabel != null &&
-                UnityEngine.Time.unscaledTime - _tapGainShownAt > TapGainVisibleSeconds)
+            if (_tapGainGroup != null &&
+                UnityEngine.Time.unscaledTime - _tapGainShownAt > TapFeedbackHoldSeconds)
             {
-                _tapGainLabel.style.visibility = Visibility.Hidden;
+                HideTapFeedbackGroup(_tapGainGroup);
             }
 
-            if (_tapStoneLabel != null &&
-                UnityEngine.Time.unscaledTime - _tapGainShownAt > TapGainVisibleSeconds)
+            if (_tapStoneGroup != null &&
+                UnityEngine.Time.unscaledTime - _tapGainShownAt > TapFeedbackHoldSeconds)
             {
-                _tapStoneLabel.style.visibility = Visibility.Hidden;
+                HideTapFeedbackGroup(_tapStoneGroup);
             }
 
             // Breakthrough is not open yet: the button stays hidden and ignores canSub / canTribulation (restore the Flex/None logic when re-enabled).

@@ -8,7 +8,7 @@ description: 机械验证派发——C# 改完后由 unity-worker 触发「导�
 
 ## 0. 先记住一条硬约束
 
-**`mech-worker` 没有 Unity 工具**（`allowed_tools` 只有 `read_file / list_dir / glob_file_search / grep / write_file / edit / run_shell_command`）。Unity 侧由专门的 **`unity-worker`** 执行（`~/.codely-cli/agents/unity-worker.toml`，模型 codely-basic，默认只读 + 受控写）。
+**`mech-worker` 没有 Unity 工具**（`allowed_tools` 只有 `read_file / glob / search_file_content / replace / write_file / run_shell_command / activate_skill`）。Unity 侧由专门的 **`unity-worker`** 执行（`~/.codely-cli/agents/unity-worker.toml`，模型 codely-basic，默认只读 + 受控写）。
 
 因此：
 
@@ -25,7 +25,7 @@ description: 机械验证派发——C# 改完后由 unity-worker 触发「导�
 | 导表（改了 `ConfigSource/Export/*.csv` 才需要） | **unity-worker** | `exec_editor_script` 调 `ConfigTableExporter.ExportAll()` |
 | 编译（写了 `.cs` 才需要） | **unity-worker** | `unity_editor.refresh`（Console 0 error 才算过） |
 | 启动 EditMode 全量测试 | **unity-worker** | `exec_editor_script` 调 `EditModeTestRunner.RunAllCore()` |
-| 轮询结果、读日志、定位失败 | **mech-worker** | `run_shell_command` + `read_file` + `grep` |
+| 轮询结果、读日志、定位失败 | **mech-worker** | `run_shell_command` + `read_file` + `search_file_content` |
 | 判断失败原因、修复、重跑 | 主模型 | 全量工具 |
 
 ## 2. 标准流程
@@ -60,7 +60,7 @@ description: 机械验证派发——C# 改完后由 unity-worker 触发「导�
 要求：
 1. 只运行上面这一条命令，不要修改任何文件、不要碰 Unity 工具。
 2. 把命令输出（一行 JSON）原样贴回来。
-3. 如果输出里 failed > 0：用 grep 在 Assets/_Project/Scripts/Framework/Tests 下定位 firstFailure 里的测试名，
+3. 如果输出里 failed > 0：用 search_file_content 在 Assets/_Project/Scripts/Framework/Tests 下定位 firstFailure 里的测试名，
    给出「测试文件:行号」和失败断言原文；不要尝试修复。
 4. 如果退出码是 2（missing）：说明测试没启动，直接回报「测试未启动」。
 5. 如果退出码是 3（timeout）：回报超时时的 lastStatus，不要重试。
@@ -96,7 +96,7 @@ VERDICT: <pass / fail / not-started / timeout>
 ## 4. 反模式（不要做）
 
 - ❌ 主模型自己写 `for` 循环轮询 summary —— 这正是要派给 mech-worker 的部分；
-- ❌ 主模型通读 471 条测试输出 —— 只让 mech-worker 回报 `failed` 与 `firstFailure`；
+- ❌ 主模型通读全量测试输出（当前 551 条）—— 只让 mech-worker 回报 `failed` 与 `firstFailure`；
 - ❌ 派 mech-worker 做 Unity 写操作 —— 它没有 Unity 工具；Unity 操作派 unity-worker；
 - ❌ 把 unity-worker 的写权限默认全开 —— 只保留 `exec_editor_script` / `exec_runtime_script` 两个写入口；
 - ❌ 每次验证都重跑 `bootstrap_env` / 安装 Python —— 本流程不需要 Python。

@@ -560,25 +560,15 @@ namespace Game.UI
 
             if (hasSkill)
             {
-                bool atMax = _session.Upgrades.IsMaxLevel(row.id);
                 var button = new Button();
                 button.AddToClassList("skill-slot-upgrade");
-                if (atMax)
+                button.clicked += () =>
                 {
-                    button.text = "已满级";
-                    button.SetEnabled(false);
-                }
-                else
-                {
-                    button.text = $"升级 ◇{NumberFormatter.Format(_session.Upgrades.GetNextCost(row.id), 0)}";
-                    button.SetEnabled(_session.Upgrades.CanUpgrade(row.id));
-                    button.clicked += () =>
-                    {
-                        bool ok = _session.Upgrades.TryUpgrade(row.id);
-                        GameAudio.PlaySfx(ok ? SfxId.Upgrade : SfxId.ActionFail);
-                        Refresh();
-                    };
-                }
+                    bool ok = _session.Upgrades.TryUpgrade(row.id);
+                    GameAudio.PlaySfx(ok ? SfxId.Upgrade : SfxId.ActionFail);
+                    Refresh();
+                };
+                ApplyUpgradeButtonState(button, row.id);
                 slot.Add(button);
                 _slotButtons[slotIndex] = button;
                 _slotLevelLabels[slotIndex] = level;
@@ -686,11 +676,25 @@ namespace Game.UI
                 if (_slotLevelLabels.TryGetValue(slot, out var levelLabel) && levelLabel != null)
                     levelLabel.text = $"Lv.{_session.Upgrades.GetLevel(row.id)}/{row.maxLevel}";
 
-                if (_slotButtons.TryGetValue(slot, out var slotButton) && slotButton != null && !_session.Upgrades.IsMaxLevel(row.id))
-                {
-                    slotButton.text = $"升级 ◇{NumberFormatter.Format(_session.Upgrades.GetNextCost(row.id), 0)}";
-                    slotButton.SetEnabled(_session.Upgrades.CanUpgrade(row.id));
-                }
+                // 满级也必须在轻量刷新里同步：升满的那一刻只走 RefreshLevels，不重建按钮，
+                // 若沿用旧的 !IsMaxLevel 条件跳过，按钮会停留在「升级 ◇X」且可点，直到重开面板才变「已满级」。
+                if (_slotButtons.TryGetValue(slot, out var slotButton) && slotButton != null)
+                    ApplyUpgradeButtonState(slotButton, row.id);
+            }
+        }
+
+        /// <summary>升级按钮文案与可用态的统一入口，BuildSlot 与每帧轻量刷新共用，避免两处逻辑漂移。</summary>
+        void ApplyUpgradeButtonState(Button button, string skillId)
+        {
+            if (_session.Upgrades.IsMaxLevel(skillId))
+            {
+                button.text = "已满级";
+                button.SetEnabled(false);
+            }
+            else
+            {
+                button.text = $"升级 ◇{NumberFormatter.Format(_session.Upgrades.GetNextCost(skillId), 0)}";
+                button.SetEnabled(_session.Upgrades.CanUpgrade(skillId));
             }
         }
 

@@ -31,7 +31,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 576
     height: 1024
     abSize: 248023
@@ -44,7 +44,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 509
     abSize: 76439
@@ -57,12 +57,12 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 434
     abSize: 49234
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_zhuji.png
     assetName: ui_main_meditate_figure_zhuji
     localFileId: 2800000
@@ -75,7 +75,7 @@ AutoStreamingSettings:
     height: 434
     abSize: 60035
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_jindan.png
     assetName: ui_main_meditate_figure_jindan
     localFileId: 2800000
@@ -88,7 +88,7 @@ AutoStreamingSettings:
     height: 434
     abSize: 69338
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_yuanying.png
     assetName: ui_main_meditate_figure_yuanying
     localFileId: 2800000
@@ -99,9 +99,9 @@ AutoStreamingSettings:
     maxPlaceholderSize: 196640
     width: 512
     height: 434
-    abSize: 71817
+    abSize: 77692
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_huashen.png
     assetName: ui_main_meditate_figure_huashen
     localFileId: 2800000
@@ -114,7 +114,7 @@ AutoStreamingSettings:
     height: 434
     abSize: 57643
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_lianxu.png
     assetName: ui_main_meditate_figure_lianxu
     localFileId: 2800000
@@ -127,7 +127,7 @@ AutoStreamingSettings:
     height: 434
     abSize: 65401
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_heti.png
     assetName: ui_main_meditate_figure_heti
     localFileId: 2800000
@@ -140,7 +140,7 @@ AutoStreamingSettings:
     height: 434
     abSize: 59358
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_main_meditate_figure_dacheng.png
     assetName: ui_main_meditate_figure_dacheng
     localFileId: 2800000
@@ -161,7 +161,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 4073
@@ -174,7 +174,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 1024
     height: 256
     abSize: 111353
@@ -187,12 +187,12 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 634
     height: 52
     abSize: 15109
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Panels/ui_progress_fill.png
     assetName: ui_progress_fill
     localFileId: 2800000
@@ -213,7 +213,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 192
     height: 48
     abSize: 4155
@@ -226,7 +226,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 64
     height: 64
     abSize: 2028
@@ -239,7 +239,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 120
     height: 50
     abSize: 2979
@@ -252,7 +252,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 95
     height: 96
     abSize: 4174
@@ -265,7 +265,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 91
     height: 96
     abSize: 3757
@@ -278,7 +278,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 79
     height: 96
     abSize: 3470
@@ -291,7 +291,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7509
@@ -304,7 +304,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7586
@@ -317,7 +317,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7722
@@ -330,7 +330,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7504
@@ -343,7 +343,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7616
@@ -356,7 +356,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7596
@@ -369,7 +369,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7564
@@ -382,7 +382,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7694
@@ -395,7 +395,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7739
@@ -408,7 +408,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7666
@@ -421,7 +421,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7336
@@ -434,7 +434,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7729
@@ -447,7 +447,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7510
@@ -460,7 +460,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7720
@@ -473,7 +473,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 7734
@@ -486,7 +486,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 125
     abSize: 27740
@@ -512,7 +512,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 69
     abSize: 15158
@@ -538,7 +538,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 120
     height: 92
     abSize: 5150
@@ -551,7 +551,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 120
     height: 92
     abSize: 5181
@@ -564,7 +564,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 120
     height: 92
     abSize: 5197
@@ -577,7 +577,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 120
     height: 92
     abSize: 5176
@@ -590,7 +590,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 195
     height: 112
     abSize: 10061
@@ -603,7 +603,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 195
     height: 112
     abSize: 10036
@@ -616,7 +616,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 195
     height: 112
     abSize: 10078
@@ -629,7 +629,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 195
     height: 112
     abSize: 9930
@@ -642,7 +642,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 195
     height: 112
     abSize: 9936
@@ -655,12 +655,12 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 195
     height: 112
     abSize: 10013
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_tower_bg_portrait_1080x1920.png
     assetName: ui_tower_bg_portrait_1080x1920
     localFileId: 2800000
@@ -681,7 +681,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 720
     height: 1280
     abSize: 397175
@@ -694,12 +694,12 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 720
     height: 1280
     abSize: 397732
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_ascension_bg_portrait_720x1280.png
     assetName: ui_ascension_bg_portrait_720x1280
     localFileId: 2800000
@@ -720,7 +720,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 227
     abSize: 47371
@@ -733,7 +733,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 58
     abSize: 13133
@@ -746,7 +746,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 122
     abSize: 26544
@@ -759,7 +759,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 122
     abSize: 26967
@@ -772,7 +772,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 354
     abSize: 78012
@@ -785,7 +785,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 634
     height: 52
     abSize: 14876
@@ -798,12 +798,12 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 354
     height: 26
     abSize: 4722
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Backgrounds/ui_battle_bg_portrait_720x1280.png
     assetName: ui_battle_bg_portrait_720x1280
     localFileId: 2800000
@@ -824,7 +824,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 174
     abSize: 14301
@@ -837,7 +837,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 174
     abSize: 14955
@@ -850,7 +850,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 174
     abSize: 14849
@@ -863,7 +863,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 174
     abSize: 14822
@@ -876,7 +876,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 174
     abSize: 14378
@@ -889,7 +889,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 174
     abSize: 15044
@@ -902,12 +902,12 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 174
     abSize: 14923
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_1.png
     assetName: ui_monster_secret_1
     localFileId: 2800000
@@ -928,7 +928,7 @@ AutoStreamingSettings:
     warningFlag: 1
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 512
     abSize: 93450
@@ -941,12 +941,12 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 512
     height: 511
     abSize: 89029
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_3.png
     assetName: ui_monster_secret_3
     localFileId: 2800000
@@ -959,7 +959,7 @@ AutoStreamingSettings:
     height: 512
     abSize: 89440
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_4.png
     assetName: ui_monster_secret_4
     localFileId: 2800000
@@ -972,7 +972,7 @@ AutoStreamingSettings:
     height: 512
     abSize: 106562
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_5.png
     assetName: ui_monster_secret_5
     localFileId: 2800000
@@ -985,7 +985,7 @@ AutoStreamingSettings:
     height: 512
     abSize: 72114
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_6.png
     assetName: ui_monster_secret_6
     localFileId: 2800000
@@ -998,7 +998,7 @@ AutoStreamingSettings:
     height: 400
     abSize: 75009
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Secrets/ui_monster_secret_7.png
     assetName: ui_monster_secret_7
     localFileId: 2800000
@@ -1019,7 +1019,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 128
     height: 128
     abSize: 26340
@@ -1032,7 +1032,7 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 144
     height: 144
     abSize: 52085
@@ -1045,10 +1045,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 13689
+    abSize: 13664
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_tuna_tap.png
@@ -1058,10 +1058,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 11644
+    abSize: 11611
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_tuna_crit.png
@@ -1071,10 +1071,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 11551
+    abSize: 11524
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_ningqi_auto.png
@@ -1084,10 +1084,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 12371
+    abSize: 12339
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_ningqi_tap.png
@@ -1097,10 +1097,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 9747
+    abSize: 9715
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_ningqi_crit.png
@@ -1110,10 +1110,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 8731
+    abSize: 8698
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_changchun_auto.png
@@ -1123,10 +1123,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 10849
+    abSize: 10815
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_changchun_tap.png
@@ -1136,10 +1136,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 12237
+    abSize: 12204
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_changchun_crit.png
@@ -1149,10 +1149,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 10082
+    abSize: 10049
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhuangong_auto.png
@@ -1162,10 +1162,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 10034
+    abSize: 10004
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhuangong_tap.png
@@ -1175,10 +1175,10 @@ AutoStreamingSettings:
     warningFlag: 0
     refs:
     - 0
-    maxPlaceholderSize: 0
+    maxPlaceholderSize: 196640
     width: 96
     height: 96
-    abSize: 14741
+    abSize: 14711
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhuangong_crit.png
@@ -1191,7 +1191,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 10644
+    abSize: 10612
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_wuxing_auto.png
@@ -1204,7 +1204,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 13266
+    abSize: 13193
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_wuxing_tap.png
@@ -1217,7 +1217,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 12939
+    abSize: 12870
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_wuxing_crit.png
@@ -1230,7 +1230,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 15425
+    abSize: 15344
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_xuanyang_auto.png
@@ -1243,7 +1243,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 19797
+    abSize: 19727
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_xuanyang_tap.png
@@ -1256,7 +1256,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 14732
+    abSize: 14669
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_xuanyang_crit.png
@@ -1269,7 +1269,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 17781
+    abSize: 17709
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_qingxin_auto.png
@@ -1282,7 +1282,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 14365
+    abSize: 14297
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_qingxin_tap.png
@@ -1295,7 +1295,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 10995
+    abSize: 10929
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_qingxin_crit.png
@@ -1308,7 +1308,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 15383
+    abSize: 15316
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zifu_auto.png
@@ -1321,7 +1321,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 17378
+    abSize: 17315
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zifu_tap.png
@@ -1334,7 +1334,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 14922
+    abSize: 14859
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zifu_crit.png
@@ -1347,7 +1347,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 19466
+    abSize: 19404
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhoutian_auto.png
@@ -1360,7 +1360,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 11377
+    abSize: 11313
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhoutian_tap.png
@@ -1373,7 +1373,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 16524
+    abSize: 16466
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_zhoutian_crit.png
@@ -1386,7 +1386,7 @@ AutoStreamingSettings:
     maxPlaceholderSize: 0
     width: 96
     height: 96
-    abSize: 9625
+    abSize: 9563
   - serializedVersion: 2
     onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Skills/icon_skill_taishang_auto.png
@@ -1791,7 +1791,7 @@ AutoStreamingSettings:
     height: 126
     abSize: 5738
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_auto.png
     assetName: ui_artifact_4_cult_auto
     localFileId: 2800000
@@ -1804,7 +1804,7 @@ AutoStreamingSettings:
     height: 120
     abSize: 7007
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_tap.png
     assetName: ui_artifact_4_cult_tap
     localFileId: 2800000
@@ -1817,7 +1817,7 @@ AutoStreamingSettings:
     height: 127
     abSize: 7240
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_cult_crit.png
     assetName: ui_artifact_4_cult_crit
     localFileId: 2800000
@@ -1830,7 +1830,7 @@ AutoStreamingSettings:
     height: 128
     abSize: 6786
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_auto.png
     assetName: ui_artifact_4_stone_auto
     localFileId: 2800000
@@ -1843,7 +1843,7 @@ AutoStreamingSettings:
     height: 128
     abSize: 7377
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_tap.png
     assetName: ui_artifact_4_stone_tap
     localFileId: 2800000
@@ -1856,7 +1856,7 @@ AutoStreamingSettings:
     height: 125
     abSize: 7111
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_stone_crit.png
     assetName: ui_artifact_4_stone_crit
     localFileId: 2800000
@@ -1869,7 +1869,7 @@ AutoStreamingSettings:
     height: 123
     abSize: 7467
   - serializedVersion: 2
-    onDemandDownload: 1
+    onDemandDownload: 0
     assetPath: Assets/_Project/Art/UI/Icons/ui_artifact_4_power.png
     assetName: ui_artifact_4_power
     localFileId: 2800000

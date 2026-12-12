@@ -31,8 +31,8 @@ namespace Game.UI
         VisualElement _shakeRoot;
         VisualElement _figure;
         Button _tapButton;
-        Label _cultLabel;
-        Label _stoneLabel;
+        VisualElement _cultGroup;
+        VisualElement _stoneGroup;
 
         TapCritVfxTuning.Resolved _resolved = new TapCritVfxTuning.Resolved();
         TapCritVfxTuning _fallback;
@@ -45,6 +45,9 @@ namespace Game.UI
 
         // ---- 震屏状态 ----
         float _shakeLeft, _shakeElapsed, _shakeSeed;
+        // 设置页「暴击震屏」总闸：与档案作者开关叠加，运行时不写回 ScriptableObject。
+        bool _shakeEnabledBySettings = true;
+        bool _shakeEnabledByProfile = true;
 
         // ---- 元素池 ----
         readonly List<RingFx> _rings = new List<RingFx>();
@@ -78,7 +81,7 @@ namespace Game.UI
 
         class LabelPop
         {
-            public Label label;
+            public VisualElement el;
             public bool alive;
             public float t, duration, peak;
         }
@@ -109,7 +112,10 @@ namespace Game.UI
 
             if (_fallback == null) _fallback = ScriptableObject.CreateInstance<TapCritVfxTuning>();
             (tuning != null ? tuning : _fallback).Resolve(_resolved);
+            _shakeEnabledByProfile = _resolved.shakeEnabled;
+            _resolved.shakeEnabled = _shakeEnabledByProfile && _shakeEnabledBySettings;
             EnsurePools();
+            ApplyLabelTypography();
             _initialized = true;
             return true;
         }
@@ -143,23 +149,46 @@ namespace Game.UI
             tuning = profile;
             if (_fallback == null) _fallback = ScriptableObject.CreateInstance<TapCritVfxTuning>();
             (profile != null ? profile : _fallback).Resolve(_resolved);
+            _shakeEnabledByProfile = _resolved.shakeEnabled;
+            _resolved.shakeEnabled = _shakeEnabledByProfile && _shakeEnabledBySettings;
+            if (!_shakeEnabledBySettings && _shakeRoot != null) _shakeRoot.style.translate = Translate.None();
             if (!_resolved.tapEnabled && !_resolved.critEnabled) ClearAll();
+            ApplyLabelTypography();
             if (_initialized) EnsurePools();
+        }
+
+        /// <summary>设置页「暴击震屏」开关：关闭时立刻撤销位移，避免残留偏移；档案开关仍然保留。</summary>
+        public void SetShakeEnabled(bool on)
+        {
+            _shakeEnabledBySettings = on;
+            _resolved.shakeEnabled = _shakeEnabledByProfile && on;
+            if (!on && _shakeRoot != null)
+            {
+                _shakeLeft = 0f;
+                _shakeRoot.style.translate = Translate.None();
+            }
         }
 
         /// <summary>当前生效的快照（自检/面板展示用，勿改）。</summary>
         public TapCritVfxTuning.Resolved ResolvedForInspection => _resolved;
 
-        /// <summary>绑定点击区与飘字标签（controller 在 QueryElements 里调用一次）。</summary>
-        public void Bind(Button tapButton, Label cultLabel, Label stoneLabel)
+        /// <summary>绑定点击区与飘字组（controller 在 QueryElements 里调用一次）。组 = 数值 + 单位的容器，整体缩放才不散架。</summary>
+        public void Bind(Button tapButton, VisualElement cultGroup, VisualElement stoneGroup)
         {
             UnbindTap();
             _tapButton = tapButton;
-            _cultLabel = cultLabel;
-            _stoneLabel = stoneLabel;
+            _cultGroup = cultGroup;
+            _stoneGroup = stoneGroup;
+            ApplyLabelTypography();
             if (_tapButton != null)
                 _tapButton.RegisterCallback<PointerDownEvent>(OnTapPointerDown, TrickleDown.TrickleDown);
         }
+
+        /// <summary>飘字驻留时长（秒）：controller 用它决定何时隐藏，避免两处各写一个 0.9 而不同步。</summary>
+        public float LabelHoldSeconds => _initialized && _resolved.labelHoldSeconds > 0f ? _resolved.labelHoldSeconds : 0.9f;
+
+        /// <summary>粒子汇聚点相对飘字中心的抬升距离（像素）：随字号推导，字号调大后金蓝尘才不会穿进字形。</summary>
+        public float LabelAnchorOffsetPx => _initialized && _resolved.labelAnchorOffset > 0f ? _resolved.labelAnchorOffset : 50f;
 
         void UnbindTap()
         {
@@ -180,16 +209,20 @@ namespace Game.UI
         /// <summary>
         /// 点击打坐完成后调用。cultCrit / stoneCrit 来自 GameSession（UI 不掷骰，只表现）。
         /// 普通点击只在点击位置出小涟漪；任意暴击都会在人物中心爆发并震屏。
+        /// panelPos：涟漪落点（panel 坐标）。手点传 null = 用最近一次真实点击位置；
+        /// 自动打坐传打坐点击区中心，避免沿用手点留下的陈旧位置。
         /// </summary>
-        public void PlayTap(bool cultCrit, bool stoneCrit)
+        public void PlayTap(bool cultCrit, bool stoneCrit, Vector2? panelPos = null)
         {
             if (!_initialized && !TryInitialize()) return;
             if (!_resolved.tapEnabled && !_resolved.critEnabled) return;
 
             float now = Time.unscaledTime;
-            Vector2 tapPanel = _hasTapPos
-                ? _lastTapPanelPos
-                : (_tapButton != null ? (Vector2)_tapButton.worldBound.center : (Vector2)_layer.worldBound.center);
+            Vector2 tapPanel = panelPos.HasValue
+                ? panelPos.Value
+                : (_hasTapPos
+                    ? _lastTapPanelPos
+                    : (_tapButton != null ? (Vector2)_tapButton.worldBound.center : (Vector2)_layer.worldBound.center));
             Vector2 tapLocal = ToLayer(tapPanel);
             bool anyCrit = cultCrit || stoneCrit;
 
@@ -238,11 +271,22 @@ namespace Game.UI
 
             KickShake();
 
-            if (_resolved.labelPopEnabled)
+            if (_resolved.labelEnabled)
             {
-                if (cultCrit) PlayLabelPop(_cultLabel, _resolved.labelPopScale, _resolved.labelPopSeconds);
-                if (stoneCrit) PlayLabelPop(_stoneLabel, _resolved.labelPopScale, _resolved.labelPopSeconds);
+                // 每次点击都回弹；暴击只是把峰值换大，区别从「有没有动画」变成「动画有多大」
+                // 灵石无产出时 controller 已把整组藏起来，这里按可见性跳过，避免空组抢动画槽
+                if (IsShown(_cultGroup))
+                    PlayLabelFx(_cultGroup, cultCrit ? _resolved.labelPopScale : _resolved.labelEnterScale);
+                if (IsShown(_stoneGroup))
+                    PlayLabelFx(_stoneGroup, stoneCrit ? _resolved.labelPopScale : _resolved.labelEnterScale);
             }
+        }
+
+        static bool IsShown(VisualElement el)
+        {
+            // 用内联样式判断，不用 resolvedStyle：controller 刚写的 visibility 要等样式解析才反映到 resolvedStyle，
+            // 首次点击时读 resolvedStyle 会拿到旧的 Hidden 而漏掉动画。
+            return el != null && el.style.visibility.value != Visibility.Hidden;
         }
 
         void PlayBurst(Vector2 center, Color color, float radius, float width, float seconds, float brightness, int sparkCount)
@@ -395,12 +439,39 @@ namespace Game.UI
             }
         }
 
-        void PlayLabelPop(Label label, float peak, float seconds)
+        /// <summary>
+        /// 飘字字号由档案驱动（面板滑条即时生效），USS 只保留默认值。
+        /// 只写字号与描边宽度，不动文本：连点高频时改文本会触发重排。
+        /// </summary>
+        void ApplyLabelTypography()
         {
-            if (label == null) return;
+            ApplyGroupTypography(_cultGroup);
+            ApplyGroupTypography(_stoneGroup);
+        }
+
+        void ApplyGroupTypography(VisualElement group)
+        {
+            if (group == null) return;
+            float size = _resolved.labelFontSize > 0f ? _resolved.labelFontSize : 56f;
+            float unitSize = _resolved.labelUnitFontSize > 0f ? _resolved.labelUnitFontSize : size * 0.43f;
+
+            var value = group.Q<Label>(className: "tap-value");
+            if (value != null)
+            {
+                value.style.fontSize = size;
+                value.style.unityTextOutlineWidth = Mathf.Max(2f, size * 0.055f);
+            }
+            var unit = group.Q<Label>(className: "tap-unit");
+            if (unit != null) unit.style.fontSize = unitSize;
+        }
+
+        void PlayLabelFx(VisualElement el, float peak)
+        {
+            if (el == null || _resolved.labelHoldSeconds <= 0f) return;
+
             LabelPop slot = null;
             for (int i = 0; i < _pops.Count; i++)
-                if (_pops[i].label == label && _pops[i].alive) { slot = _pops[i]; break; }
+                if (_pops[i].el == el && _pops[i].alive) { slot = _pops[i]; break; }
             if (slot == null)
             {
                 for (int i = 0; i < _pops.Count; i++)
@@ -409,12 +480,18 @@ namespace Game.UI
             if (slot == null) return;
 
             bool wasAlive = slot.alive;
-            slot.label = label;
+            slot.el = el;
             slot.alive = true;
             slot.t = 0f;
-            slot.duration = Mathf.Max(0.05f, seconds);
+            slot.duration = _resolved.labelHoldSeconds;
             slot.peak = peak;
             if (!wasAlive) _alivePops++;
+
+            // 起播归位：连点时从头再来，不被上一轮的半透明/位移残值拖住
+            var s = el.style;
+            s.scale = new Scale(new Vector3(0.82f, 0.82f, 1f));
+            s.translate = new Translate(0f, _resolved.labelRisePx * 0.6f);
+            s.opacity = 1f;
         }
 
         void KickShake()
@@ -490,21 +567,50 @@ namespace Game.UI
 
         void TickPops(float dt)
         {
+            float enter = Mathf.Max(0.01f, _resolved.labelEnterSeconds);
+            float rise = _resolved.labelRisePx;
+            float hold = _resolved.labelHoldSeconds > 0f ? _resolved.labelHoldSeconds : 0.9f;
+            float fade = Mathf.Min(_resolved.labelFadeSeconds, hold * 0.8f);
+
             for (int i = 0; i < _pops.Count; i++)
             {
                 var m = _pops[i];
                 if (!m.alive) continue;
 
-                float k = Mathf.Clamp01(m.t / m.duration);
-                // 单峰：0→1→0 的放大包络，结束严格回到 1（不影响布局）
-                float sc = 1f + (m.peak - 1f) * Mathf.Sin(k * Mathf.PI);
-                if (m.label != null)
-                    m.label.style.scale = new Scale(new Vector3(sc, sc, 1f));
+                float total = m.duration > 0f ? m.duration : hold;
+                float fadeStart = Mathf.Max(0f, total - fade);
+
+                // 入场：0.82 抬到 1（outCubic），再叠正弦过冲；峰值普通点击小、暴击大
+                float ke = Mathf.Clamp01(m.t / enter);
+                float pc = 1f - Mathf.Pow(1f - ke, 3f);
+                float sc = Mathf.Lerp(0.82f, 1f, pc) + (m.peak - 1f) * Mathf.Sin(ke * Mathf.PI);
+
+                // 上浮：从下方 0.6 倍起点升到目标高度（ease-out），铺满整个驻留时长
+                float pt = 1f - Mathf.Pow(1f - Mathf.Clamp01(m.t / total), 2f);
+                float ty = Mathf.Lerp(rise * 0.6f, -rise, pt);
+
+                // 淡出只在末段：前段全不透明，数字读得清
+                float fo = fade > 0f ? Mathf.Clamp01((m.t - fadeStart) / fade) : 0f;
+
+                if (m.el != null)
+                {
+                    var s = m.el.style;
+                    s.scale = new Scale(new Vector3(sc, sc, 1f));
+                    s.translate = new Translate(0f, ty);
+                    s.opacity = 1f - fo;
+                }
 
                 m.t += dt;
-                if (m.t >= m.duration)
+                if (m.t >= total)
                 {
-                    if (m.label != null) m.label.style.scale = new Scale(Vector3.one);
+                    // 结束时保持透明归零（等 controller 隐藏），下次起播会重新置 1
+                    if (m.el != null)
+                    {
+                        var s = m.el.style;
+                        s.scale = new Scale(Vector3.one);
+                        s.translate = Translate.None();
+                        s.opacity = 0f;
+                    }
                     m.alive = false;
                     _alivePops--;
                 }
@@ -564,7 +670,12 @@ namespace Game.UI
             {
                 var m = _pops[i];
                 if (!m.alive) continue;
-                if (m.label != null) m.label.style.scale = new Scale(Vector3.one);
+                if (m.el != null)
+                {
+                    m.el.style.scale = new Scale(Vector3.one);
+                    m.el.style.translate = Translate.None();
+                    m.el.style.opacity = 1f;
+                }
                 m.alive = false;
             }
             _alivePops = 0;

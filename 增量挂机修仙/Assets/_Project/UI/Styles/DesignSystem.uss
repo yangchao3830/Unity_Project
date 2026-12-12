@@ -210,14 +210,16 @@
     -unity-slice-bottom: 13;
 }
 
-/* 进度数字：金字嵌在黄色填充条内部，跟随填充段水平居中、凹槽内垂直居中
-   （Label 铺满 progress-fill，文字超宽时向两侧溢出，由凹槽 overflow:hidden 裁边） */
+/* 进度数字：短条时留在左侧完整可读，长条时随填充段平滑居中。
+   文字区宽度跟随填充条、但至少保留 240px：进度很低时数字不会陷进凹槽被裁掉，
+   填充超过该下限后再接管居中（百分比 min-width 在当前 UI Toolkit 不生效，只能用 px 下限） */
 .progress-text {
     position: absolute;
     left: 0;
     top: 0;
-    right: 0;
     bottom: 0;
+    width: 100%;
+    min-width: 240px;
     white-space: nowrap;
     font-size: 22px;
     color: rgb(255, 247, 224);
@@ -291,14 +293,12 @@
     margin-bottom: 6px;
 }
 
-/* 广告加成：absolute 贴到底栏背景右上角（底边与底栏背景顶边齐平），不占顶部信息区排布。
-   二级抽屉打开时 MainScreenController 会把 top 抬到抽屉上沿之上；过渡时长由 C# 按抽屉当前
-   进出场时长动态设置（展开 0.24s / 收回 0.2s），保证按钮与抽屉同速，因此这里不再写死 duration */
+/* 广告加成：absolute 贴在设置按钮（右上系统按钮）正下方；top 由 MainScreenController 按设置按钮
+   实测 worldBound 覆盖（分辨率/安全区变化会重算），这里的 top 只是布局就绪前的兜底值 */
 .ad-test-button {
     position: absolute;
-    top: 2124px;
+    top: 372px;
     right: 0px;
-    transition-property: top;
     width: 190px;
     height: 44px;
     font-size: 20px;
@@ -475,51 +475,84 @@
 
 /* ---------- 打坐区细节：飘字在人物头顶，按钮本身完全透明 ---------- */
 
-/* 点击反馈行：头顶上方三列平齐（左·修为黄 / 中·连击 / 右·灵石蓝），粒子汇聚目标 */
+/* 点击反馈行：修为左 / 灵石右，连击提示独立一行压在飘字上方（绝对定位，不参与横向排布） */
 .tap-feedback {
     position: absolute;
     left: 0;
     right: 0;
-    top: 15%;
-    height: 52px;
+    top: 14%;
+    height: 130px;
     flex-direction: row;
     justify-content: center;
     align-items: flex-end;
 }
 
-.tap-gain {
-    font-size: 34px;
-    color: rgb(255, 228, 158);
+/* 飘字组：数值 + 单位同行。固定列宽 + 靠边对齐，让数字增减时位置不跳动 */
+.tap-gain-group {
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: flex-end;
+    min-width: 250px;
+    /* 暴击时整组放大 1.5 倍会向两侧各溢出约 62px，留够余量才不会撞到对面的字 */
+    margin-right: 70px;
+    transform-origin: center;
+}
+
+.tap-stone-group {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: flex-end;
+    min-width: 250px;
+    margin-left: 70px;
+    transform-origin: center;
+}
+
+/* 数值：字号与描边由 TapCritVfxTuning 运行时覆盖，这里只做默认兜底 */
+.tap-value {
     -unity-font-style: bold;
-    -unity-text-align: middle-right;
-    text-shadow: 0 2px 8px rgba(6, 8, 14, 0.95);
-    -unity-text-outline: rgb(30, 20, 8);
-    -unity-text-outline-width: 2px;
-    min-width: 210px;
-    margin-right: 16px;
+    text-shadow: 0 3px 10px rgba(6, 8, 14, 0.92);
+    -unity-text-outline: rgb(38, 24, 10);
+    -unity-text-outline-width: 3px;
+}
+
+.tap-gain {
+    font-size: 56px;
+    color: rgb(255, 236, 180);
 }
 
 /* 灵石飘字：与修为同一行右侧，蓝色 */
 .tap-stone {
-    font-size: 34px;
-    color: rgb(158, 220, 255);
-    -unity-font-style: bold;
-    -unity-text-align: middle-left;
-    text-shadow: 0 2px 8px rgba(6, 8, 14, 0.95);
-    -unity-text-outline: rgb(30, 20, 8);
-    -unity-text-outline-width: 2px;
-    min-width: 210px;
-    margin-left: 16px;
+    font-size: 56px;
+    color: rgb(182, 234, 255);
 }
 
-.combo-label {
+/* 单位：跟数值底部对齐，只做说明不抢视线 */
+.tap-unit {
     font-size: 24px;
-    color: rgb(255, 190, 120);
+    -unity-font-style: bold;
+    margin-left: 6px;
+    margin-bottom: 10px;
+    text-shadow: 0 2px 6px rgba(6, 8, 14, 0.9);
+    -unity-text-outline: rgb(38, 24, 10);
+    -unity-text-outline-width: 2px;
+}
+
+.tap-unit-gold { color: rgb(255, 224, 150); }
+.tap-unit-blue { color: rgb(150, 214, 255); }
+
+/* 连击 / 暴击提示：飘字上方一行居中，暴击放大时不与左右飘字抢横向空间 */
+.combo-label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 4px;
+    font-size: 30px;
+    color: rgb(255, 196, 128);
     -unity-font-style: bold;
     -unity-text-align: middle-center;
-    text-shadow: 0 2px 6px rgba(6, 8, 14, 0.9);
-    min-width: 140px;
-    margin-bottom: 4px;
+    text-shadow: 0 2px 8px rgba(6, 8, 14, 0.95);
+    -unity-text-outline: rgb(52, 26, 8);
+    -unity-text-outline-width: 2px;
 }
 
 /* 挂机为主：自动打坐常开，开关按钮隐藏（保留节点便于日后恢复） */
@@ -872,7 +905,7 @@
 .panel-bottom-sheet .panel-status {
     min-height: 44px;
     padding: 0 18px;
-    font-size: 22px;
+    font-size: 25px;
 }
 
 .panel-bottom-sheet .group-title {
@@ -899,7 +932,7 @@
 }
 
 .panel-bottom-sheet .upgrade-desc {
-    font-size: 21px;
+    font-size: 24px;
     margin: 5px 0 8px 0;
 }
 
@@ -921,7 +954,7 @@
 }
 
 .panel-bottom-sheet .panel-summary {
-    font-size: 22px;
+    font-size: 25px;
     margin-top: 8px;
 }
 
@@ -2283,7 +2316,7 @@
 
 .skill-detail-note {
     color: rgb(150, 145, 130);
-    font-size: 21px;
+    font-size: 24px;
     white-space: normal;
 }
 
@@ -2649,6 +2682,9 @@
     flex-shrink: 0;
 }
 
+/* 凡品(1) 此前漏了规则：C# 会加 market-tile-q1，但只有 q2~q4 有定义，
+   结果一品格回退到 .market-tile 的古铜色，四边（含底/右）都看不到品级白边 */
+.market-tile-q1 { border-color: rgb(214, 214, 214); }
 .market-tile-q2 { border-color: rgb(110, 170, 255); }
 .market-tile-q3 { border-color: rgb(190, 120, 255); }
 .market-tile-q4 { border-color: rgb(255, 200, 70); }
@@ -3337,4 +3373,25 @@
 .quest-achieved-banner:hover {
     background-color: rgba(20, 28, 42, 0.92);
     border-color: rgb(236, 202, 132);
+}
+
+/* ---------- 丹药行长文案防挤压（2026-12-12）：消耗文字过长时按钮换行到下方，行高随文字往下长，
+   不再把「使用 / 炼制」挤出面板右侧；只作用于丹药面板，其它共用 ActionRow 的面板保持原布局 ---------- */
+.panel-bg-pill .row-action-line {
+    flex-wrap: wrap;
+}
+
+.panel-bg-pill .upgrade-cost {
+    flex-grow: 0;
+    flex-shrink: 1;
+    flex-basis: auto;
+    min-width: 0;
+    white-space: normal;
+}
+
+.panel-bg-pill .row-buttons {
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: auto;
+    margin-left: auto;
 }

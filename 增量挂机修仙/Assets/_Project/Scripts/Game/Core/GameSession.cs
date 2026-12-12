@@ -374,11 +374,26 @@ namespace Game.Core
 
         // ---------------- Ad boost (rewarded video) ----------------
 
+        /// <summary>
+        /// 自动打坐完成一次（广告加成期间）：参数与手点一致（修为/灵石/双暴），UI 据此播浮字与点击特效。
+        /// 由 Tick 在发奖后同步触发，UI 不参与掷骰、不写存档。
+        /// </summary>
+        public event Action<BigNumber, BigNumber, bool, bool> AutoTapped;
+
         /// <summary>Three-stat boost from watching a rewarded video (30% for now; tune here).</summary>
         public const double AdBonusPercent = 0.30;
 
         /// <summary>Boost duration per watch in seconds; re-watching before expiry extends the remaining time.</summary>
         public const double AdBonusDurationSeconds = 30 * 60;
+
+        /// <summary>
+        /// 加成期间自动打坐的间隔（秒）：看一次广告后 30 分钟内每隔这么久自动打坐一次，
+        /// 收益路径与手点完全一致（含暴击与灵石），只是不计入任务/成就的点击指标。
+        /// </summary>
+        public const double AdAutoTapIntervalSeconds = 1.0;
+
+        /// <summary>自动打坐的累计时间（只在在线 Tick 推进；离线不补点，离线收益已由加成费率覆盖）。</summary>
+        double _adAutoTapAccumulator;
 
         static readonly long UnixEpochTicks = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
 
@@ -395,7 +410,7 @@ namespace Game.Core
             }
         }
 
-        /// <summary>After watching a rewarded video: +30% to three stats; if still active, add another 30 minutes to the remaining time.</summary>
+        /// <summary>After watching a rewarded video: +30% to three stats, plus auto tapping until the same deadline; re-watching extends both.</summary>
         public void GrantAdBonus()
         {
             long now = NowTicks;
@@ -476,13 +491,14 @@ namespace Game.Core
         /// 2026-12-06 改版：点击从「秒产 × (1 + 百分比)」改为纯加值，与自动产出一致（数值约自动的 60%）。
         /// The crit is decided in the session; the UI only displays it and never rolls.
         /// Also grants spirit stones (the old cave "mine" is merged here); cultivation and spirit stones roll crit independently.
+        /// countQuest=false 由广告加成的自动打坐使用：收益与手点一致，但不推进「点击/暴击」任务指标，避免挂机刷成就。
         /// </summary>
-        public BigNumber TapCultivate(double extraMultiplier = 1)
+        public BigNumber TapCultivate(double extraMultiplier = 1, bool countQuest = true)
         {
             LastTapCritical = RollCrit(Stats.CultivationCritChance);
             LastTapStoneCritical = RollCrit(Stats.SpiritStoneCritChance);
             // 成就/任务「暴击次数」按点击计一次，双暴不翻倍
-            if (LastTapCritical || LastTapStoneCritical) Quests.Advance(QuestMetrics.Crit);
+            if (countQuest && (LastTapCritical || LastTapStoneCritical)) Quests.Advance(QuestMetrics.Crit);
 
             BigNumber gain = Stats.CultivationPerTapTotal;
             if (LastTapCritical) gain = gain * (2.0 + Stats.CultivationCritMultiplier);
@@ -491,7 +507,7 @@ namespace Game.Core
             gain = gain.Rounded();
 
             Currencies.Add(CurrencyIds.Cultivation, gain);
-            Quests.Advance(QuestMetrics.Tap);
+            if (countQuest) Quests.Advance(QuestMetrics.Tap);
 
             // Auto-advance as soon as enough cultivation for the next tier is reached (the realm name updates on the tap).
             AutoAdvanceSubLevels();
@@ -1659,6 +1675,27 @@ namespace Game.Core
             {
                 _adBonusWasActive = adBonusActive;
                 RebuildStats();
+            }
+
+            // 加成期间自动打坐（不需要手点）：按固定间隔自动点一次，单帧最多补 10 次，
+            // 避免卡顿或切回前台后一次性补出几百次点击。
+            if (adBonusActive)
+            {
+                _adAutoTapAccumulator += deltaSeconds;
+                int autoTaps = 0;
+                while (_adAutoTapAccumulator >= AdAutoTapIntervalSeconds && autoTaps < 10)
+                {
+                    _adAutoTapAccumulator -= AdAutoTapIntervalSeconds;
+                    autoTaps++;
+                    BigNumber gain = TapCultivate(countQuest: false);
+                    // 与手点同一份表现数据：UI 收到后照常出飘字、点击涟漪、暴击人物中心爆发与震屏。
+                    AutoTapped?.Invoke(gain, LastTapStoneGain, LastTapCritical, LastTapStoneCritical);
+                }
+                if (autoTaps >= 10) _adAutoTapAccumulator = 0;
+            }
+            else
+            {
+                _adAutoTapAccumulator = 0;
             }
 
             // Record the run's peak cultivation: ascension rewards use the peak, so resetting on breakthrough never loses value.

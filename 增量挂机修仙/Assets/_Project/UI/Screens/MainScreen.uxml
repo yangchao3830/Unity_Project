@@ -75,11 +75,17 @@
                 <ui:VisualElement name="center-core" class="center-core">
                     <!-- 隐形点击区：铺满整个中央区，点人物/背景任意位置都算打坐 -->
                     <ui:Button name="tap-button" text="" class="tap-zone" />
-                    <!-- 点击反馈：头顶上方三列平齐（左·修为黄 / 中·连击 / 右·灵石蓝），Ignore 不拦点击区 -->
+                    <!-- 点击反馈：头顶上方三列平齐（左·修为黄 / 中·连击 / 右·灵石蓝），数值大字 + 单位小字两级排版，Ignore 不拦点击区 -->
                     <ui:VisualElement name="tap-feedback" class="tap-feedback" picking-mode="Ignore">
-                        <ui:Label name="tap-gain-label" text="" class="tap-gain" picking-mode="Ignore" />
+                        <ui:VisualElement name="tap-gain-group" class="tap-gain-group" picking-mode="Ignore">
+                            <ui:Label name="tap-gain-label" text="" class="tap-value tap-gain" picking-mode="Ignore" />
+                            <ui:Label name="tap-gain-unit" text="修为" class="tap-unit tap-unit-gold" picking-mode="Ignore" />
+                        </ui:VisualElement>
                         <ui:Label name="combo-label" text="" class="combo-label" picking-mode="Ignore" />
-                        <ui:Label name="tap-stone-label" text="" class="tap-stone" picking-mode="Ignore" />
+                        <ui:VisualElement name="tap-stone-group" class="tap-stone-group" picking-mode="Ignore">
+                            <ui:Label name="tap-stone-label" text="" class="tap-value tap-stone" picking-mode="Ignore" />
+                            <ui:Label name="tap-stone-unit" text="灵石" class="tap-unit tap-unit-blue" picking-mode="Ignore" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                     <!-- 以挂机为主：自动打坐常开，开关按钮隐藏不关 -->
                     <ui:Button name="auto-button" text="" class="auto-status" picking-mode="Ignore" />
@@ -138,8 +144,8 @@
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
-    <!-- 广告加成：看完激励视频，自动增长/点击获取/点击暴击 +30% 持续 30 分钟（重复观看累计时长）。
-         放在 app-root 之外、根节点末尾：二级抽屉带 translate 动画且铺到底栏上沿，
-         按钮留在 screen 内会被抽屉盖住；提到这里保证任意面板弹出时都绘制在最上层且可点。 -->
+    <!-- 广告加成：当前无广告位 ID，点击直接发奖——30 分钟内自动打坐 + 自动增长/点击获取/点击暴击 +30%
+         （重复点击累计时长）。放在 app-root 之外、根节点末尾：绝对定位在设置按钮下方，
+         保证任意面板弹出时都绘制在最上层且可点。 -->
     <ui:Button name="ad-test-button" text="看广告加成" class="ad-test-button" />
 </ui:UXML>

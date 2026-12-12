@@ -775,6 +775,7 @@ namespace Game.Framework.Tests
             Assert.That(save.settings.bgmOn, Is.True);
             Assert.That(save.settings.sfxOn, Is.True);
             Assert.That(save.settings.vibrationOn, Is.True);
+            Assert.That(save.settings.particlesOn, Is.True);
         }
 
         [Test]
@@ -784,6 +785,7 @@ namespace Game.Framework.Tests
             save.settings.bgmOn = false;
             save.settings.sfxOn = false;
             save.settings.vibrationOn = false;
+            save.settings.particlesOn = false;
 
             string json = JsonUtility.ToJson(save);
             GameSaveData loaded = JsonUtility.FromJson<GameSaveData>(json);
@@ -792,6 +794,7 @@ namespace Game.Framework.Tests
             Assert.That(loaded.settings.bgmOn, Is.False);
             Assert.That(loaded.settings.sfxOn, Is.False);
             Assert.That(loaded.settings.vibrationOn, Is.False);
+            Assert.That(loaded.settings.particlesOn, Is.False);
         }
 
         [Test]
@@ -851,6 +854,7 @@ namespace Game.Framework.Tests
             session.Save.settings.bgmOn = false;
             session.Save.settings.sfxOn = false;
             session.Save.settings.vibrationOn = false;
+            session.Save.settings.particlesOn = false;
 
             // 飞升要化神圆满：把境界与层数摆好
             session.Realms.SetRealm("realm_05");
@@ -864,6 +868,7 @@ namespace Game.Framework.Tests
             Assert.That(session.Save.settings.bgmOn, Is.False, "设置不随飞升重置");
             Assert.That(session.Save.settings.sfxOn, Is.False, "设置不随飞升重置");
             Assert.That(session.Save.settings.vibrationOn, Is.False);
+            Assert.That(session.Save.settings.particlesOn, Is.False);
         }
 
         [Test]
