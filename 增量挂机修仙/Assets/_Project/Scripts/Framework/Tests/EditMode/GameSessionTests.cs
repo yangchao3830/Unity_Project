@@ -49,6 +49,22 @@ namespace Game.Framework.Tests
         }
 
         [Test]
+        public void StartCultivationPerSec_MultipliesRealmBaseRate()
+        {
+            var configs = LoadConfigs();
+            configs.Settings.startCultivationPerSec = 2.0;
+            var session = GameSession.Create(configs);
+
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(), Is.EqualTo(2.0).Within(1e-6),
+                "全局倍率 2 应把炼气基础 1 修为/秒放大到 2");
+            Assert.That(session.Stats.CombatPower.ToDouble(), Is.EqualTo(200.0).Within(1e-6),
+                "战力随实际秒产同步放大");
+
+            session.Tick(1.0);
+            Assert.That(session.Currencies.Get(CurrencyIds.Cultivation).ToDouble(), Is.EqualTo(2.0).Within(1e-6));
+        }
+
+        [Test]
         public void Upgrade_RaisesProduction()
         {
             var session = NewSession();

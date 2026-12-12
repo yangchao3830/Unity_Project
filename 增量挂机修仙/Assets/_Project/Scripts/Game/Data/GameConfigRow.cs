@@ -24,7 +24,10 @@ namespace Game.Data
         /// <summary>自动存档间隔（秒）。WebGL 上太频繁会影响性能。</summary>
         public double autoSaveIntervalSeconds;
 
-        /// <summary>开局基础修为产出（每秒）。</summary>
+        /// <summary>
+        /// 全局修为秒产倍率（1 = 按境界表原值，≤0 按 1 兜底）。
+        /// 实际基础秒产 = Realm.baseCultivationPerSec × 该值，功法/天赋/洞府加成在此之上叠加。
+        /// </summary>
         public double startCultivationPerSec;
 
         /// <summary>开局基础灵石产出（每秒）。</summary>

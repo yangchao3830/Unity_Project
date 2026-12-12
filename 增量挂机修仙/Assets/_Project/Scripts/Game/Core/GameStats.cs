@@ -76,10 +76,14 @@ namespace Game.Core
 
             RealmRow realm = configs.Realms.Get(realmId);
 
-            // 基础值来自境界与全局配置。
-            // 注意：GetOrCreate 只在首次创建时用传入的基础值，境界变化重算时必须显式改 BaseValue，
+            // 境界表决定成长曲线，startCultivationPerSec 只做整体缩放（曾因从未被读取而成为死配置）。
+            // GetOrCreate 只在首次创建时用传入的基础值，境界变化重算时必须显式改 BaseValue，
             // 否则突破后产出一辈子停在开局境界（曾导致模拟器在高境界卡死）。
-            _stats.GetOrCreate(StatIds.CultivationPerSec).BaseValue = new BigNumber(realm.baseCultivationPerSec);
+            double rateMultiplier = configs.Settings.startCultivationPerSec > 0
+                ? configs.Settings.startCultivationPerSec
+                : 1.0;
+            _stats.GetOrCreate(StatIds.CultivationPerSec).BaseValue =
+                new BigNumber(realm.baseCultivationPerSec * rateMultiplier);
             _stats.GetOrCreate(StatIds.SpiritStonePerSec).BaseValue = new BigNumber(configs.Settings.startSpiritStonePerSec);
             // 战力基值不在开头设置：它取决于「实际修为秒产」，必须在所有秒产修饰器注册完后统一赋值
             // （见 SetCombatPowerFromCultivation——战力接经济线是 M1 数值止血的核心改动）
