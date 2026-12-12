@@ -175,15 +175,25 @@ namespace Game.Framework.Tests
         }
 
         [Test]
-        public void Gacha_PityRare_ForcesRarePlus_AndResetsCounter()
+        public void Gacha_PitySkill_ForcesUpperTierSkill_AndResetsCounter()
         {
             var session = NewSession();
             session.Currencies.Set(CurrencyIds.SpiritStone, 100000);
             session.Save.run.marketGachaPityRare = 9; // 下一抽必触发保底
 
+            int copiesBefore = 0;
+            foreach (SkillRow row in session.Configs.Skills.Rows)
+                if (row.quality == 2) copiesBefore += session.SkillLoadout.GetCopies(row.id);
+
             MarketSystem.GachaResult result = session.Market.TryGacha();
             Assert.That(result, Is.Not.Null);
-            Assert.That(result.IsRarePlus, Is.True, "第 10 抽必须出珍品以上");
+            Assert.That(result.IsSkill, Is.True, "第 10 抽必须出功法");
+            Assert.That(result.Tier, Is.EqualTo(2), "功法保底固定上品（蓝）");
+
+            int copiesAfter = 0;
+            foreach (SkillRow row in session.Configs.Skills.Rows)
+                if (row.quality == 2) copiesAfter += session.SkillLoadout.GetCopies(row.id);
+            Assert.That(copiesAfter, Is.EqualTo(copiesBefore + 1), "上品功法副本 +1");
             Assert.That(session.Save.run.marketGachaPityRare, Is.EqualTo(0), "触发后保底计数清零");
         }
 

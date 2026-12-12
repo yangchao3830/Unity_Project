@@ -1142,10 +1142,10 @@ namespace Game.UI
             var pity = new Label();
             pity.AddToClassList("market-pity-label");
             Bind(pity, () =>
-                $"珍品保底还差 {_session.Market.PityRareLeft} 抽 · 法宝保底还差 {_session.Market.PityArtifactLeft} 抽");
+                $"上品功法保底还差 {_session.Market.PitySkillLeft} 抽 · 法宝保底还差 {_session.Market.PityArtifactLeft} 抽");
             _list.Add(pity);
 
-            AddHint("奖池：灵石返现 / 丹药 / 成品法宝 / 大奖（仙品优先）。摸奖为高方差渠道，商店货架更适合定向购买。");
+            AddHint("奖池：灵石返现 / 丹药 / 成品法宝 / 大奖（仙品优先）。每 10 抽保底固定一本上品（蓝）功法；摸奖为高方差渠道，商店货架更适合定向购买。");
         }
 
         void AddConvertRow(int tier)

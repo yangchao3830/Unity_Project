@@ -27,7 +27,7 @@ namespace Game.Core
     ///   skills go through SkillLoadout.TryBuyCopy — owned skills stay on the shelf and only add a copy (2026-12-06);
     /// - Exchange: one-way spirit stones -> cultivation, three tiers granting a fixed share of the current realm's
     ///   breakthrough requirement (2026-12-12 smooth rework; was per-second rate x tier seconds), priced off breakthrough cost, independent cooldown;
-    /// - Gacha: single-pull price by realm, four pools + double pity (rare at 10 / finished artifact at 50).
+    /// - Gacha: single-pull price by realm, four pools + double pity (fixed tier-2 skill at 10 / finished artifact at 50).
     /// All numbers live in GameConfig.csv (Settings) with fallbacks; state lives in RunData (cleared on ascension).
     /// </summary>
     public sealed class MarketSystem
@@ -708,6 +708,7 @@ namespace Game.Core
             public string Detail;
             public int Tier;
             public bool IsArtifact;
+            public bool IsSkill;
             public bool IsRarePlus;
             public BigNumber StoneGain = BigNumber.Zero;
         }
@@ -720,7 +721,11 @@ namespace Game.Core
             return new BigNumber(costs.Length > 0 ? costs[idx] : 128).Rounded();
         }
 
-        public int PityRareLeft
+        /// <summary>
+        /// 距 10 抽功法保底的剩余抽数（保底固定出一本上品/蓝色功法）。
+        /// 计数沿用 marketGachaPityRare 字段：旧档里它代表「距珍品以上」，语义切换后继续复用，避免存档迁移。
+        /// </summary>
+        public int PitySkillLeft
         {
             get
             {
@@ -747,17 +752,20 @@ namespace Game.Core
 
             GachaResult result;
             bool forceArtifact = P.marketGachaPityArtifact > 0 && _run.marketGachaPityArtifact >= P.marketGachaPityArtifact;
-            bool forceRare = P.marketGachaPityRare > 0 && _run.marketGachaPityRare >= P.marketGachaPityRare;
+            bool forceSkill = P.marketGachaPityRare > 0 && _run.marketGachaPityRare >= P.marketGachaPityRare;
 
             if (forceArtifact)
             {
                 result = GrantArtifactPrize(RollTier(_realms.Order), "法宝保底");
             }
-            else if (forceRare)
+            else if (forceSkill)
             {
-                // Rare pity: at least rare tier; artifacts first, otherwise a rare-or-better pill when no uncollected artifact exists.
+                // 2026-12-12：第 10 抽保底改为固定一本上品（蓝）功法，奖池本身不含功法，所以不走权重。
+                // 功法池异常为空时退回「珍品以上」，避免保底抽白给。
                 int tier = Math.Max(3, RollTier(_realms.Order));
-                result = GrantArtifactPrize(tier, "稀有保底") ?? GrantPillPrize(tier);
+                result = GrantSkillPrize(2, "功法保底")
+                      ?? GrantArtifactPrize(tier, "稀有保底")
+                      ?? GrantPillPrize(tier);
             }
             else
             {
@@ -772,7 +780,8 @@ namespace Game.Core
                 else result = GrantJackpot();
             }
 
-            if (result != null && result.IsRarePlus) _run.marketGachaPityRare = 0;
+            // 功法保底按固定抽数节奏触发：奖池里没有功法，普通抽取不存在「提前命中」可重置，只在保底生效时清零。
+            if (result != null && result.IsSkill) _run.marketGachaPityRare = 0;
             if (result != null && result.IsArtifact) _run.marketGachaPityArtifact = 0;
             Touch();
             return result;
@@ -834,6 +843,38 @@ namespace Game.Core
                 IsArtifact = true,
                 IsRarePlus = realTier >= 3,
                 Detail = $"{ArtifactName(id)} · {SkillLoadoutSystem.QualityNames[realTier]} 已入库存",
+            };
+        }
+
+        /// <summary>
+        /// 功法保底：从指定品级（默认上品=2，UI 蓝色）功法里挑一本。
+        /// 优先未拥有的（首次获得按惯例自动装备空槽）；全部拥有时给随机一本的副本（功法按本持有，副本不影响等级与装备）。
+        /// 境界不设门槛，与坊市购买一致：低境界也可能拿到高境界功法。
+        /// </summary>
+        GachaResult GrantSkillPrize(int quality, string label)
+        {
+            int q = Math.Clamp(quality, 1, TierCount);
+            var fresh = new List<SkillRow>();
+            var all = new List<SkillRow>();
+            foreach (SkillRow row in _configs.Skills.Rows)
+            {
+                if (row == null || row.quality != q) continue;
+                all.Add(row);
+                if (!_skillLoadout.IsOwned(row.id)) fresh.Add(row);
+            }
+
+            List<SkillRow> pool = fresh.Count > 0 ? fresh : all;
+            if (pool.Count == 0) return null;
+
+            SkillRow pick = pool[NextInt(pool.Count)];
+            if (!_skillLoadout.GrantCopy(pick.id)) return null;
+
+            return new GachaResult
+            {
+                Title = label,
+                Tier = q,
+                IsSkill = true,
+                Detail = $"{pick.name} · {SkillLoadoutSystem.QualityNames[q]} 已入功法阁",
             };
         }
 

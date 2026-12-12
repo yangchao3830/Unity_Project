@@ -192,7 +192,7 @@ namespace Game.Data
         public int marketGachaWeightArtifact;
         public int marketGachaWeightJackpot;
 
-        /// <summary>连续 N 抽未出珍品以上 → 本抽必出（0 = 关闭）。</summary>
+        /// <summary>连续 N 抽未出上品功法 → 本抽固定一本上品（蓝）功法（0 = 关闭）。</summary>
         public int marketGachaPityRare;
 
         /// <summary>累计 N 抽未出成品法宝 → 本抽必出（0 = 关闭）。</summary>
