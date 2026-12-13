@@ -16,6 +16,12 @@
             <ui:Button name="ascension-tab-codex" text="修炼图鉴" class="segment-button" />
         </ui:VisualElement>
 
+        <!-- 图鉴页专属：随机兑换固定条（天赋页隐藏，由 AscensionPanel 切 display） -->
+        <ui:VisualElement name="ascension-codex-draw" class="ascension-codex-draw">
+            <ui:Label name="ascension-codex-draw-info" text="" class="codex-draw-info" />
+            <ui:Button name="ascension-codex-draw-button" text="随机兑换" class="upgrade-button" />
+        </ui:VisualElement>
+
         <ui:ScrollView name="panel-list" class="upgrade-list" horizontal-scroller-visibility="Hidden" />
 
         <!-- 奖励 / 未达条件文案与确认按钮并排：抽屉纵向空间紧，不再用通栏大按钮独占一行 -->

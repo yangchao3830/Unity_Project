@@ -303,6 +303,82 @@ namespace Game.Framework.Tests
         }
 
         [Test]
+        public void Codex_DrawRandom_GrantsUnownedAndSpendsCost()
+        {
+            var session = SessionWithPeak(1e6);
+            var cost = session.AscensionCodex.DrawCost;
+            session.Currencies.Set(CurrencyIds.TalentPoints, cost * new BigNumber(2));
+            session.AscensionCodex.RandomSource = () => 0.0; // 首行权重最大，0 必中第一件
+
+            CodexRow first = session.AscensionCodex.Definitions[0];
+            AscensionCodexSystem.DrawResult result = session.AscensionCodex.TryDrawRandom();
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.IsNew, Is.True);
+            Assert.That(result.Row.id, Is.EqualTo(first.id));
+            Assert.That(session.AscensionCodex.IsOwned(first.id), Is.True);
+            Assert.That(session.Currencies.Get(CurrencyIds.TalentPoints).ToDouble(),
+                Is.EqualTo(cost.ToDouble()).Within(1e-6), "抽中新图鉴按单次花费扣点");
+        }
+
+        [Test]
+        public void Codex_DrawRandom_DuplicateRefundsConfiguredRatio()
+        {
+            var session = SessionWithPeak(1e6);
+            CodexRow first = session.AscensionCodex.Definitions[0];
+
+            session.Currencies.Set(CurrencyIds.TalentPoints, new BigNumber(1000));
+            Assert.That(session.AscensionCodex.TryPurchase(first.id), Is.True);
+
+            session.Currencies.Set(CurrencyIds.TalentPoints, new BigNumber(1000));
+            session.AscensionCodex.RandomSource = () => 0.0; // 再抽中同一件
+
+            AscensionCodexSystem.DrawResult result = session.AscensionCodex.TryDrawRandom();
+
+            double cost = session.AscensionCodex.DrawCost.ToDouble();
+            double refund = cost * session.AscensionCodex.DrawRefundRatio;
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.IsNew, Is.False);
+            Assert.That(result.Row.id, Is.EqualTo(first.id));
+            Assert.That(session.AscensionCodex.OwnedCount, Is.EqualTo(1), "重复收录不重复计数");
+            Assert.That(session.Currencies.Get(CurrencyIds.TalentPoints).ToDouble(),
+                Is.EqualTo(1000 - cost + refund).Within(1e-6), "重复按配置比例返还天赋点");
+        }
+
+        [Test]
+        public void Codex_DrawRandom_FailsWithoutPointsAndKeepsState()
+        {
+            var session = SessionWithPeak(1e6);
+            double cost = session.AscensionCodex.DrawCost.ToDouble();
+            session.Currencies.Set(CurrencyIds.TalentPoints, new BigNumber(cost - 1));
+            session.AscensionCodex.RandomSource = () => 0.0;
+
+            Assert.That(session.AscensionCodex.TryDrawRandom(), Is.Null, "余额不足不得开抽");
+            Assert.That(session.Currencies.Get(CurrencyIds.TalentPoints).ToDouble(),
+                Is.EqualTo(cost - 1).Within(1e-6), "失败不扣费");
+            Assert.That(session.AscensionCodex.OwnedCount, Is.EqualTo(0), "失败不发图鉴");
+        }
+
+        [Test]
+        public void Codex_DrawRandom_FailsWhenComplete()
+        {
+            var session = SessionWithPeak(1e6);
+            session.Currencies.Set(CurrencyIds.TalentPoints, new BigNumber(1e6));
+            foreach (CodexRow row in session.AscensionCodex.Definitions)
+            {
+                Assert.That(session.AscensionCodex.TryPurchase(row.id), Is.True);
+            }
+
+            double before = session.Currencies.Get(CurrencyIds.TalentPoints).ToDouble();
+            session.AscensionCodex.RandomSource = () => 0.0;
+
+            Assert.That(session.AscensionCodex.IsComplete, Is.True);
+            Assert.That(session.AscensionCodex.TryDrawRandom(), Is.Null, "集齐后不得开抽");
+            Assert.That(session.Currencies.Get(CurrencyIds.TalentPoints).ToDouble(),
+                Is.EqualTo(before).Within(1e-6), "集齐后拒绝不得白扣费");
+        }
+
+        [Test]
         public void SaveRoundTrip_KeepsTalentAndAscensionCount()
         {
             var session = SessionWithPeak(1e7);

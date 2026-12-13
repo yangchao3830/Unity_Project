@@ -18,6 +18,7 @@ namespace Game.Core
         readonly GameConfigs _configs;
         readonly MetaData _meta;
         readonly CurrencySystem _currencies;
+        readonly System.Random _random = new System.Random();
 
         public AscensionCodexSystem(GameConfigs configs, MetaData meta, CurrencySystem currencies)
         {
@@ -27,10 +28,38 @@ namespace Game.Core
 
             // 老存档没有图鉴字段（JsonUtility 不跑字段初始化），缺字段时补空集合
             if (_meta.ascensionCodex == null) _meta.ascensionCodex = new List<string>();
+
+            RandomSource = () => _random.NextDouble();
         }
+
+        /// <summary>随机源 [0,1)；测试注入固定值来锁定抽中哪一行。</summary>
+        public Func<double> RandomSource { get; set; }
 
         /// <summary>全部图鉴条目（表内顺序，价格从低到高）。</summary>
         public IReadOnlyList<CodexRow> Definitions => _configs.AscensionCodex.Rows;
+
+        /// <summary>随机兑换单次花费（天赋点），未配置时按 150。</summary>
+        public BigNumber DrawCost
+        {
+            get
+            {
+                double cost = _configs.Settings.ascensionCodexDrawCost;
+                return new BigNumber(cost > 0 ? cost : 150);
+            }
+        }
+
+        /// <summary>抽到已收录时的返还比例，未配置时按 0.4。</summary>
+        public double DrawRefundRatio
+        {
+            get
+            {
+                double ratio = _configs.Settings.ascensionCodexDrawRefundRatio;
+                return ratio > 0 ? ratio : 0.4;
+            }
+        }
+
+        /// <summary>是否已收录全部条目（集齐后随机兑换无意义）。</summary>
+        public bool IsComplete => OwnedCount >= TotalCount;
 
         public bool IsOwned(string codexId)
             => !string.IsNullOrEmpty(codexId) && _meta.ascensionCodex.Contains(codexId);
@@ -73,6 +102,73 @@ namespace Game.Core
 
             _meta.ascensionCodex.Add(codexId);
             return true;
+        }
+
+        /// <summary>随机兑换结果：抽中的行、是否新收录、本次花费与重复返还。</summary>
+        public sealed class DrawResult
+        {
+            public CodexRow Row;
+            public bool IsNew;
+            public BigNumber Cost;
+            public BigNumber Refund;
+        }
+
+        /// <summary>
+        /// 随机兑换：扣一次花费，按 drawWeight 加权抽 1 件图鉴。
+        /// 抽到已收录时按 DrawRefundRatio 返还部分天赋点，避免重复纯亏；集齐/余额不足返回 null 且无副作用。
+        /// </summary>
+        public DrawResult TryDrawRandom()
+        {
+            IReadOnlyList<CodexRow> rows = _configs.AscensionCodex.Rows;
+            if (rows.Count == 0 || IsComplete) return null;
+
+            BigNumber cost = DrawCost;
+            if (!_currencies.TrySpend(CurrencyIds.TalentPoints, cost)) return null;
+
+            CodexRow row = PickWeighted(rows);
+            bool isNew = !IsOwned(row.id);
+            BigNumber refund = BigNumber.Zero;
+
+            if (isNew)
+            {
+                _meta.ascensionCodex.Add(row.id);
+            }
+            else
+            {
+                refund = cost * new BigNumber(DrawRefundRatio);
+                if (!refund.IsZero) _currencies.Add(CurrencyIds.TalentPoints, refund);
+            }
+
+            return new DrawResult { Row = row, IsNew = isNew, Cost = cost, Refund = refund };
+        }
+
+        /// <summary>权重抽取；权重全为 0 时退化成均匀抽取。</summary>
+        CodexRow PickWeighted(IReadOnlyList<CodexRow> rows)
+        {
+            double total = 0;
+            for (int i = 0; i < rows.Count; i++) total += Math.Max(0, rows[i].drawWeight);
+
+            double roll = RandomSource != null ? RandomSource() : 0.0;
+            // 注入源可能返回 1.0，夹到 [0,1) 避免落表尾/越界
+            if (roll < 0) roll = 0;
+            if (roll >= 1) roll = 0.999999999999;
+
+            if (total <= 0)
+            {
+                int index = (int)(roll * rows.Count);
+                if (index >= rows.Count) index = rows.Count - 1;
+                return rows[index];
+            }
+
+            double target = roll * total;
+            double accumulated = 0;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                accumulated += Math.Max(0, rows[i].drawWeight);
+                if (target < accumulated) return rows[i];
+            }
+
+            return rows[rows.Count - 1];
         }
     }
 }

@@ -36,6 +36,13 @@ namespace Game.UI
         readonly Button _tabTalents;
         readonly Button _tabCodex;
 
+        readonly VisualElement _codexDrawBar;
+        readonly Label _codexDrawInfo;
+        readonly Button _codexDrawButton;
+
+        /// <summary>上一次随机兑换结果文案；为空时兑换条显示默认花费说明。</summary>
+        string _drawResultText;
+
         /// <summary>当前页签：false=天赋，true=修炼图鉴。</summary>
         bool _codexMode;
 
@@ -55,6 +62,12 @@ namespace Game.UI
             if (_tabTalents != null) _tabTalents.clicked += () => SetCodexMode(false);
             if (_tabCodex != null) _tabCodex.clicked += () => SetCodexMode(true);
 
+            _codexDrawBar = root.Q<VisualElement>("ascension-codex-draw");
+            _codexDrawInfo = root.Q<Label>("ascension-codex-draw-info");
+            _codexDrawButton = root.Q<Button>("ascension-codex-draw-button");
+            if (_codexDrawButton != null) _codexDrawButton.clicked += OnDrawCodexClicked;
+            if (_codexDrawBar != null) _codexDrawBar.style.display = DisplayStyle.None;
+
             var close = root.Q<Button>("panel-close");
             if (close != null) close.clicked += () => CloseRequested?.Invoke();
             if (_confirm != null) _confirm.clicked += () => AscendRequested?.Invoke();
@@ -66,6 +79,8 @@ namespace Game.UI
         protected override void OnOpen()
         {
             _root.style.display = DisplayStyle.Flex;
+            if (_codexDrawBar != null)
+                _codexDrawBar.style.display = _codexMode ? DisplayStyle.Flex : DisplayStyle.None;
             RebuildList();
             Refresh();
         }
@@ -83,6 +98,9 @@ namespace Game.UI
             if (_codexMode == codexMode) return;
 
             _codexMode = codexMode;
+            _drawResultText = null;
+            if (_codexDrawBar != null)
+                _codexDrawBar.style.display = codexMode ? DisplayStyle.Flex : DisplayStyle.None;
             _tabTalents?.EnableInClassList("selected", !codexMode);
             _tabCodex?.EnableInClassList("selected", codexMode);
             RebuildList();
@@ -120,6 +138,7 @@ namespace Game.UI
             if (_codexMode)
             {
                 RefreshCodex();
+                RefreshCodexDrawBar();
             }
             else
             {
@@ -329,6 +348,54 @@ namespace Game.UI
                 _session.RebuildStats();
                 Refresh();
             }
+        }
+
+        /// <summary>随机兑换条：集齐或天赋点不足时按钮置灰，文案展示花费 / 上次抽取结果。</summary>
+        void RefreshCodexDrawBar()
+        {
+            if (_codexDrawButton == null) return;
+
+            AscensionCodexSystem codex = _session.AscensionCodex;
+            BigNumber cost = codex.DrawCost;
+            bool affordable = _session.Currencies.CanAfford(CurrencyIds.TalentPoints, cost);
+
+            _codexDrawButton.SetEnabled(!codex.IsComplete && affordable);
+            _codexDrawButton.text = codex.IsComplete ? "已集齐" : "随机兑换";
+
+            if (_codexDrawInfo != null)
+            {
+                _codexDrawInfo.text = _drawResultText ?? DrawHintText(cost, codex.DrawRefundRatio);
+            }
+        }
+
+        static string DrawHintText(BigNumber cost, double refundRatio)
+        {
+            BigNumber refund = cost * new BigNumber(refundRatio);
+            return $"随机抽取 1 件图鉴 · {NumberFormatter.Format(cost, 0)} 天赋点 · " +
+                   $"重复收录返还 {NumberFormatter.Format(refund, 0)} 天赋点";
+        }
+
+        void OnDrawCodexClicked()
+        {
+            AscensionCodexSystem.DrawResult result = _session.AscensionCodex.TryDrawRandom();
+            if (result == null)
+            {
+                GameAudio.PlaySfx(SfxId.ActionFail);
+                Refresh();
+                return;
+            }
+
+            GameAudio.PlaySfx(result.IsNew ? SfxId.CodexUnlock : SfxId.GachaCommon);
+            if (result.IsNew)
+            {
+                // 新图鉴是永久修饰器，走 session 统一重算入口
+                _session.RebuildStats();
+            }
+
+            _drawResultText = result.IsNew
+                ? $"随机兑换获得：{result.Row.name}"
+                : $"重复收录：{result.Row.name}，返还 {NumberFormatter.Format(result.Refund, 0)} 天赋点";
+            Refresh();
         }
 
         /// <summary>图鉴兑换价文案。</summary>

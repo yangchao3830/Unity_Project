@@ -23,5 +23,8 @@ namespace Game.Data
 
         /// <summary>加成值。</summary>
         public double effectValue;
+
+        /// <summary>随机兑换抽取权重（0 = 不参与）；命中概率 = 本行权重 / 全部权重。</summary>
+        public int drawWeight;
     }
 }

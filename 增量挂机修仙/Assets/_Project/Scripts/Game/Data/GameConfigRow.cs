@@ -221,5 +221,13 @@ namespace Game.Data
         /// <summary>秘境功法/法宝品质权重按 Boss 境界阶序：境界组用 | 分隔，组内 4 档用 ; 分隔（凡;上;珍;仙）；
         /// 未配置按代码内置的 8 行表。</summary>
         public string secretDropQualityWeightsByRealm;
+
+        // ---------------- 修炼图鉴随机兑换 ----------------
+
+        /// <summary>随机兑换单次花费（天赋点）；未配置按 150。</summary>
+        public double ascensionCodexDrawCost;
+
+        /// <summary>抽到已收录图鉴时的返还比例（×单次花费）；未配置按 0.4。</summary>
+        public double ascensionCodexDrawRefundRatio;
     }
 }
