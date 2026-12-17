@@ -227,6 +227,63 @@ namespace Game.Framework.Tests
         }
 
         [Test]
+        public void Talent_ProductionBonus_AppliesToAutoAndTap()
+        {
+            var session = SessionWithPeak(1e7);
+            session.Ascend();
+            session.RandomSource = () => 1.0; // 固定不暴击，点击结算可精确断言
+            session.Currencies.Set(CurrencyIds.TalentPoints, new BigNumber(100000));
+
+            // 悟性：修为产出 +2%/级，自动秒产与点击容器同步 +10%
+            double cultPerSecBefore = session.Stats.CultivationPerSec.ToDouble();
+            double cultPerTapBefore = session.Stats.CultivationPerTapTotal.ToDouble();
+            for (int i = 0; i < 5; i++)
+                Assert.That(session.Talents.TryUpgrade("talent_insight"), Is.True, "天赋点足够时应能升悟性");
+
+            Assert.That(session.Stats.CultivationPerSec.ToDouble(),
+                Is.EqualTo(cultPerSecBefore * 1.10).Within(1e-6), "修为产出天赋必须作用于自动修为");
+            Assert.That(session.Stats.CultivationPerTapTotal.ToDouble(),
+                Is.EqualTo(cultPerTapBefore * 1.10).Within(1e-6), "修为产出天赋必须作用于点击修为");
+
+            // 财运：灵石产出 +5%/级，秒产与点击加值同步 +20%（点击灵石 = 秒产 + 点击加值净值）
+            double stonePerSecBefore = session.Stats.SpiritStonePerSec.ToDouble();
+            double stoneClickBefore = stonePerSecBefore + session.Stats.SpiritStonePerTap;
+            for (int i = 0; i < 4; i++)
+                Assert.That(session.Talents.TryUpgrade("talent_fortune"), Is.True, "天赋点足够时应能升财运");
+
+            Assert.That(session.Stats.SpiritStonePerSec.ToDouble(),
+                Is.EqualTo(stonePerSecBefore * 1.20).Within(1e-6), "灵石产出天赋必须作用于自动灵石");
+            double stoneClickAfter = session.Stats.SpiritStonePerSec.ToDouble() + session.Stats.SpiritStonePerTap;
+            // 点击灵石 = 秒产 +（点击容器 1 × (1 + 财运 %) − 1）：秒产部分 +20%，点击加值基值也 +20%
+            Assert.That(stoneClickAfter - stoneClickBefore,
+                Is.EqualTo(stonePerSecBefore * 0.20 + 0.20).Within(1e-6),
+                "灵石产出天赋必须作用于点击灵石");
+
+            // 点击真实入账：单次点击修为 = 加成后的点击容器（与自动线同一加成口径）
+            double tapGainBefore = session.TapCultivate().ToDouble();
+            Assert.That(tapGainBefore,
+                Is.EqualTo(session.Stats.CultivationPerTapTotal.Rounded().ToDouble()).Within(1e-6),
+                "点击修为按点击容器入账");
+
+            for (int i = 0; i < 10; i++)
+                Assert.That(session.Talents.TryUpgrade("talent_daoxin"), Is.True, "天赋点足够时应能升道心");
+            for (int i = 0; i < 10; i++)
+                Assert.That(session.Talents.TryUpgrade("talent_void"), Is.True, "天赋点足够时应能升虚空之体");
+
+            BigNumber expectedStoneTap = session.Stats.SpiritStonePerSec
+                                         + new BigNumber(session.Stats.SpiritStonePerTap);
+            double tapGainAfter = session.TapCultivate().ToDouble();
+
+            Assert.That(tapGainAfter, Is.GreaterThan(tapGainBefore), "道心提高修为产出后点击修为应更高");
+            Assert.That(tapGainAfter,
+                Is.EqualTo(session.Stats.CultivationPerTapTotal.Rounded().ToDouble()).Within(1e-6),
+                "点击修为实时读取天赋加成后的容器");
+            Assert.That(session.LastTapStoneGain.ToDouble(),
+                Is.EqualTo(expectedStoneTap.Rounded().ToDouble()).Within(1e-6),
+                "点击灵石按加成后的秒产+点击加值入账");
+        }
+
+        [Test]
         public void Talent_SurvivesAscension()
         {
             var session = SessionWithPeak(1e7);

@@ -66,6 +66,8 @@ namespace Game.Core
             Codex = new CodexSystem(configs, save.meta, Realms);
             Encounters = new EncounterSystem(configs, Realms, Events, null, save.run);
             AscensionCodex = new AscensionCodexSystem(configs, save.meta, Currencies);
+            // 集齐修炼图鉴的通关弹窗：只读 session 现有统计，构造时不需要额外依赖
+            CodexMilestone = new CodexMilestoneSystem(this);
 
             // Sub-realm breakthrough is probabilistic: the random source is injectable so tests can pin the dice.
             RandomSource = () => _random.NextDouble();
@@ -133,6 +135,9 @@ namespace Game.Core
         /// <summary>Cultivation codex: permanent bonuses bought with talent points on the ascension stage (one row each, kept across ascensions).</summary>
         public AscensionCodexSystem AscensionCodex { get; }
 
+        /// <summary>修炼图鉴集齐（10/10）的通关庆祝：判定是否该弹、汇总展示数据。</summary>
+        public CodexMilestoneSystem CodexMilestone { get; }
+
         /// <summary>Encounters (random opportunities).</summary>
         public EncounterSystem Encounters { get; }
 
@@ -154,6 +159,15 @@ namespace Game.Core
         public BigNumber TotalCultivationGained => _totalCultivationGained;
 
         BigNumber _totalCultivationGained;
+
+        /// <summary>开局至今累计获得的修为（跨飞升不清零）。通关弹窗的「累计修为」口径。</summary>
+        public BigNumber TotalCultivationEarned => _totalCultivationEarned;
+
+        /// <summary>开局至今累计获得的灵石（跨飞升不清零）。通关弹窗的「累计灵石」口径。</summary>
+        public BigNumber TotalSpiritStoneEarned => _totalSpiritStoneEarned;
+
+        BigNumber _totalCultivationEarned;
+        BigNumber _totalSpiritStoneEarned;
 
         /// <summary>Ad-boost active state seen at the previous Tick (triggers a recalculation when the cutoff is crossed).</summary>
         bool _adBonusWasActive;
@@ -177,11 +191,20 @@ namespace Game.Core
             // 累计获得修为：所有修为正收益（自动产出 / 点击 / 离线结算 / 任务奇遇奖励 / 灵石兑换）都会走
             // CurrencySystem 的变更事件，这里统一累加，新增产出入口不必再逐个改。
             // 必须放在 ApplySave 之后订阅：读档用的 Set 会带出一次大幅正向 Delta，不是"获得"。
+            // 同时累计"开局至今"的修为/灵石（跨飞升不清零），供通关弹窗展示。
             Events.Subscribe<CurrencyChanged>(e =>
             {
-                if (e.CurrencyId != CurrencyIds.Cultivation) return;
                 if (e.Delta.IsZero || e.Delta.IsNegative) return;
-                _totalCultivationGained = _totalCultivationGained + e.Delta;
+
+                if (e.CurrencyId == CurrencyIds.Cultivation)
+                {
+                    _totalCultivationGained = _totalCultivationGained + e.Delta;
+                    _totalCultivationEarned = _totalCultivationEarned + e.Delta;
+                }
+                else if (e.CurrencyId == CurrencyIds.SpiritStone)
+                {
+                    _totalSpiritStoneEarned = _totalSpiritStoneEarned + e.Delta;
+                }
             });
 
             // Upgrades change only the level; GameStats recomputes stats in full to avoid missing an incremental update.
@@ -284,6 +307,17 @@ namespace Game.Core
             // 老档没有累计字段：用本轮峰值兜底，避免面板显示 0、飞升条件被误判为"修为不足"。
             if (_totalCultivationGained.IsZero && !_peakCultivation.IsZero)
                 _totalCultivationGained = _peakCultivation;
+
+            // 跨飞升累计（通关弹窗口径）：老档没有这两个字段时用现有数据兜底，避免弹窗显示 0。
+            _totalCultivationEarned = Save.meta.totalCultivationEarned.ToBigNumber();
+            _totalSpiritStoneEarned = Save.meta.totalSpiritStoneEarned.ToBigNumber();
+            if (_totalCultivationEarned.IsZero && !_totalCultivationGained.IsZero)
+                _totalCultivationEarned = _totalCultivationGained;
+            if (_totalSpiritStoneEarned.IsZero)
+            {
+                BigNumber heldStone = Currencies.Get(CurrencyIds.SpiritStone);
+                if (!heldStone.IsZero) _totalSpiritStoneEarned = heldStone;
+            }
 
             if (Save.run.upgrades != null)
             {
@@ -976,6 +1010,10 @@ namespace Game.Core
                     // 失败返还是"退回已扣的修为"，不是新获得的修为：从累计里扣回去，避免反复失败把累计刷高。
                     _totalCultivationGained = _totalCultivationGained - refund;
                     if (_totalCultivationGained.IsNegative) _totalCultivationGained = BigNumber.Zero;
+
+                    // 跨飞升累计同理：返还若留在累计里，反复失败就能把"累计赚取"刷高。
+                    _totalCultivationEarned = _totalCultivationEarned - refund;
+                    if (_totalCultivationEarned.IsNegative) _totalCultivationEarned = BigNumber.Zero;
                 }
             }
 
@@ -2073,6 +2111,8 @@ namespace Game.Core
 
             // Permanent layer (not cleared by ascension).
             Save.meta.talentPoints = BigNumberSave.From(Currencies.Get(CurrencyIds.TalentPoints));
+            Save.meta.totalCultivationEarned = BigNumberSave.From(_totalCultivationEarned);
+            Save.meta.totalSpiritStoneEarned = BigNumberSave.From(_totalSpiritStoneEarned);
             Save.meta.talents.Clear();
             foreach (string id in Talents.AllIds)
             {

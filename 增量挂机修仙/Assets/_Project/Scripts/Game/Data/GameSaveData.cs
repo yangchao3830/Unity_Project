@@ -382,6 +382,15 @@ namespace Game.Data
 
         /// <summary>已兑换的修炼图鉴 ID（天赋点买断，加成永久生效，飞升不清空）。</summary>
         public List<string> ascensionCodex = new List<string>();
+
+        /// <summary>修炼图鉴集齐（10/10）的通关庆祝弹窗是否已展示。永久区，整档只弹一次。</summary>
+        public bool codexMilestoneShown;
+
+        /// <summary>开局至今累计获得的修为（所有正收益之和，飞升不清零）。通关弹窗的「累计修为」口径。</summary>
+        public BigNumberSave totalCultivationEarned;
+
+        /// <summary>开局至今累计获得的灵石（所有正收益之和，飞升不清零）。通关弹窗的「累计灵石」口径。</summary>
+        public BigNumberSave totalSpiritStoneEarned;
     }
 
     /// <summary>一条最近奇遇记录：结果 1=接受，2=错过。</summary>

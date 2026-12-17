@@ -293,20 +293,49 @@
     margin-bottom: 6px;
 }
 
-/* 广告加成：absolute 贴在设置按钮（右上系统按钮）正下方；top 由 MainScreenController 按设置按钮
-   实测 worldBound 覆盖（分辨率/安全区变化会重算），这里的 top 只是布局就绪前的兜底值 */
+/* 广告加成入口：与设置按钮（右上系统按钮）同一行、左右对称，同 80×80；
+   left/top 由 MainScreenController 按设置按钮实测 worldBound 覆盖（分辨率/安全区变化会重算），
+   这里的兜底值只用于布局就绪前。文案固定「看广告加成」，倒计时交给底栏上方的 .ad-timer-bar */
 .ad-test-button {
     position: absolute;
-    top: 372px;
-    right: 0px;
-    width: 190px;
-    height: 44px;
+    left: 0px;
+    top: 280px;
+    width: 80px;
+    height: 80px;
     font-size: 20px;
     color: rgb(255, 231, 168);
+    text-shadow: 0 2px 4px rgba(6, 8, 14, 0.9);
     background-color: rgba(10, 14, 24, 0.62);
-    border-radius: 14px;
+    border-radius: 18px;
     border-width: 2px;
     border-color: rgba(168, 140, 90, 0.9);
+    padding: 4px 2px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.ad-test-button:active {
+    opacity: 0.78;
+}
+
+/* 广告加成倒计时：加成生效时在底栏上方扩出一条，避免替换按钮原始文案；
+   默认隐藏，由 MainScreenController 按剩余时间切换 display */
+.ad-timer-bar {
+    display: none;
+    align-self: center;
+    margin-bottom: 10px;
+    padding: 10px 34px;
+    border-radius: 22px;
+    border-width: 2px;
+    border-color: rgba(168, 140, 90, 0.9);
+    background-color: rgba(10, 14, 24, 0.78);
+}
+
+.ad-timer-label {
+    font-size: 26px;
+    color: rgb(255, 231, 168);
+    text-shadow: 0 2px 4px rgba(6, 8, 14, 0.9);
+    -unity-text-align: middle-center;
 }
 
 .stat-badge {
@@ -1607,6 +1636,39 @@
     -unity-slice-right: 90;
     -unity-slice-top: 30;
     -unity-slice-bottom: 30;
+}
+
+/* 广告加成专用大窗（DialogPanel.Show 的 variantClass）：只作用于这一次弹窗，
+   设计宽 1080 下尽量铺满，标题/正文/按钮同步放大，整体面积约为通用弹窗的两倍 */
+.ad-dialog .dialog-root {
+    padding: 20px;
+}
+
+.ad-dialog .dialog-box {
+    max-width: 1020px;
+    min-height: 780px;
+    padding: 64px 56px 56px 56px;
+    justify-content: center;
+}
+
+.ad-dialog .dialog-title-bar {
+    min-height: 124px;
+    margin-bottom: 40px;
+}
+
+.ad-dialog .dialog-title {
+    font-size: 60px;
+}
+
+.ad-dialog .dialog-message {
+    font-size: 42px;
+    margin-bottom: 48px;
+}
+
+.ad-dialog .dialog-primary,
+.ad-dialog .dialog-secondary {
+    min-height: 124px;
+    font-size: 40px;
 }
 
 /* ---------- Boss 战 ---------- */

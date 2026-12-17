@@ -23,6 +23,7 @@ namespace Game.UI
         Action _onPrimary;
         Action _onSecondary;
         Action _onExtra;
+        string _variantClass;
 
         public DialogPanel(string id, VisualElement root) : base(id)
         {
@@ -50,6 +51,7 @@ namespace Game.UI
         /// 配置弹窗内容。空字符串的按钮会被隐藏（例如只要一个「确定」）。
         /// extraText 用于第三个"附加操作"按钮（小境界突破的「服用筑基丹」），放在两个主按钮上方。
         /// autoAcceptSeconds &gt; 0 时启动倒计时：超时未选择就按主按钮处理（奇遇弹窗=自动领取资源并关闭）。
+        /// variantClass 给这一次弹窗挂专属样式类（例如广告加成的放大窗），下次 Show 传空即自动摘掉。
         /// </summary>
         public void Show(
             string title,
@@ -60,8 +62,11 @@ namespace Game.UI
             Action onSecondary = null,
             string extraText = null,
             Action onExtra = null,
-            float autoAcceptSeconds = 0f)
+            float autoAcceptSeconds = 0f,
+            string variantClass = null)
         {
+            ApplyVariant(variantClass);
+
             if (_title != null) _title.text = title;
             if (_message != null) _message.text = message;
 
@@ -90,6 +95,14 @@ namespace Game.UI
             }
 
             StartAutoAccept(autoAcceptSeconds);
+        }
+
+        /// <summary>切换这一次弹窗的专属样式类：先摘上一次的，再挂新的（null/空 = 回到通用样式）。</summary>
+        void ApplyVariant(string variantClass)
+        {
+            if (!string.IsNullOrEmpty(_variantClass)) _root.RemoveFromClassList(_variantClass);
+            _variantClass = variantClass;
+            if (!string.IsNullOrEmpty(variantClass)) _root.AddToClassList(variantClass);
         }
 
         /// <summary>倒计时挂在主按钮的 scheduler 上：主按钮隐藏/面板关掉时必须停表，避免跨弹窗串触发。</summary>

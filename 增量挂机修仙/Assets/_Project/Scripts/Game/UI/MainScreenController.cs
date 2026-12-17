@@ -75,6 +75,8 @@ namespace Game.UI
         Button _tapButton;
         Button _breakthroughButton;
         Button _adBonusButton;
+        VisualElement _adTimerBar;
+        Label _adTimerLabel;
         Button _autoButton;
         Button _ascensionNavButton;
 
@@ -139,8 +141,7 @@ namespace Game.UI
         const float SheetEnterSeconds = 0.24f;
         const float SheetExitSeconds = 0.2f;
         const float SheetOffscreenY = 2200f;
-        // 「看广告加成」按钮贴在设置按钮正下方；与设置按钮底边留出的间距（top 由 layout 实测计算）。
-        const float AdButtonSettingsGap = 12f;
+        // 「看广告加成」按钮与设置按钮同一行、左右对称（位置由 layout 实测计算，这里只留文档说明）。
         readonly Dictionary<string, VisualElement> _sheetRoots = new Dictionary<string, VisualElement>();
         VisualElement _bottomBar;
         string _openSheetId;
@@ -385,8 +386,8 @@ namespace Game.UI
 
             _session.GrantAdBonus();
             ShowDialog("广告加成",
-                "自动打坐（每秒一次，含暴击与灵石）\n自动增长 / 点击获取 / 点击暴击 +30%\n加成剩余 " + FormatAdBonusClock(_session.AdBonusRemainSeconds),
-                "知道了", null, autoAcceptSeconds: 3f);
+                "看广告自动点击30%加成",
+                "知道了", null, autoAcceptSeconds: 3f, variantClass: "ad-dialog");
             RefreshAll();
         }
 
@@ -397,12 +398,21 @@ namespace Game.UI
             return (total / 60) + ":" + (total % 60).ToString("00");
         }
 
-        /// <summary>Always-visible countdown: remaining time while boosted, entry text otherwise (driven by the 1 Hz Refresh).</summary>
+        /// <summary>
+        /// 入口文案固定为「看广告加成」不再被倒计时替换；加成生效时在底栏上方扩出倒计时窗口，
+        /// 到期即收起（由 1 Hz 的 Refresh 驱动）。
+        /// </summary>
         void RefreshAdBonusButton()
         {
-            if (_adBonusButton == null) return;
             double remain = _session != null ? _session.AdBonusRemainSeconds : 0;
-            _adBonusButton.text = remain > 0 ? "加成 " + FormatAdBonusClock(remain) : "看广告加成";
+
+            if (_adBonusButton != null) _adBonusButton.text = "看广告加成";
+
+            if (_adTimerBar == null) return;
+            bool active = remain > 0;
+            _adTimerBar.style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
+            if (active && _adTimerLabel != null)
+                _adTimerLabel.text = "广告加成 · 自动点击 +30% · 剩余 " + FormatAdBonusClock(remain);
         }
 
         static string FormatDuration(double seconds)
@@ -631,6 +641,8 @@ namespace Game.UI
             _perSecondLabel = root.Q<Label>("per-sec-label");
             _stoneRateLabel = root.Q<Label>("stone-rate-label");
             _adBonusButton = root.Q<Button>("ad-test-button");
+            _adTimerBar = root.Q<VisualElement>("ad-timer-bar");
+            _adTimerLabel = root.Q<Label>("ad-timer-label");
             _powerLabel = root.Q<Label>("power-label");
             _tapGainGroup = root.Q<VisualElement>("tap-gain-group");
             _tapGainLabel = root.Q<Label>("tap-gain-label");
@@ -667,7 +679,7 @@ namespace Game.UI
             _guideText = root.Q<Label>("guide-text");
             _overlay = root.Q<VisualElement>("overlay-container");
             _bottomBar = root.Q<VisualElement>("bottom-bar");
-            // 分辨率/安全区变化会移动设置按钮，广告按钮要跟着贴到它下方。
+            // 分辨率/安全区变化会移动设置按钮，广告按钮要跟着贴到它左侧对称位。
             if (_settingsButton != null)
                 _settingsButton.RegisterCallback<GeometryChangedEvent>(_ => UpdateAdButtonPosition());
             root.RegisterCallback<GeometryChangedEvent>(_ => UpdateAdButtonPosition());
@@ -1401,6 +1413,27 @@ namespace Game.UI
         void OnEncounterOffered(EncounterOffered evt) => _queuedEncounter = evt.Row;
 
         /// <summary>
+        /// 修炼图鉴集齐（10/10）的通关弹窗：整档只弹一次，展示标记写进 meta。
+        /// 走每帧判定而不是购买回调——读档时已集齐的老档也能补弹；
+        /// 弹窗被离线收益 / 奇遇占着、或战斗演出进行中时先等一等，避免互相覆盖。
+        /// </summary>
+        void TryShowCodexMilestone()
+        {
+            if (_session == null || _dialog == null || _ui == null) return;
+            if (!_session.CodexMilestone.ShouldShow) return;
+            if (_ui.IsOpen("dialog")) return;
+            if (_battle != null && _battle.IsVisible) return;
+
+            // 先落标记再弹：即使回调里立刻存档，也不会因为重入再弹第二次
+            _session.CodexMilestone.MarkShown();
+            ShowDialog(
+                CodexMilestoneText.Title,
+                CodexMilestoneText.BuildBody(_session.CodexMilestone.BuildReport()),
+                CodexMilestoneText.PrimaryButton,
+                null);
+        }
+
+        /// <summary>
         /// Show a pending encounter when possible. Polled in Update rather than raised from an event:
         /// encounters can appear during breakthrough confirmation / boss cutscenes and would otherwise overwrite the critical popup.
         /// </summary>
@@ -1915,12 +1948,13 @@ namespace Game.UI
         /// <summary>Unified popup entry: close first (if open) then open, so consecutive popups do not bleed state.</summary>
         void ShowDialog(string title, string message, string primaryText, System.Action onPrimary,
             string secondaryText = null, System.Action onSecondary = null,
-            string extraText = null, System.Action onExtra = null, float autoAcceptSeconds = 0f)
+            string extraText = null, System.Action onExtra = null, float autoAcceptSeconds = 0f,
+            string variantClass = null)
         {
             if (_dialog == null) return;
 
             _ui.Close("dialog");
-            _dialog.Show(title, message, primaryText, onPrimary, secondaryText, onSecondary, extraText, onExtra, autoAcceptSeconds);
+            _dialog.Show(title, message, primaryText, onPrimary, secondaryText, onSecondary, extraText, onExtra, autoAcceptSeconds, variantClass);
             _ui.Open("dialog", modal: true);
         }
 
@@ -2437,9 +2471,9 @@ namespace Game.UI
             => element.style.transitionDuration = new List<TimeValue> { new TimeValue(seconds, TimeUnit.Second) };
 
         /// <summary>
-        /// 「看广告加成」按钮贴在设置按钮（系统按钮）正下方：用 worldBound 换算到按钮父级（根节点）坐标，
-        /// 避免 screen 内边距/安全区在不同机型上让按钮与设置按钮错位。
-        /// 布局未就绪（worldBound 为 0）时直接跳过，保留 USS .ad-test-button 的兜底 top。
+        /// 「看广告加成」按钮与设置按钮（系统按钮）同层、同一行左右对称：用 worldBound 换算到按钮父级
+        /// 坐标，避免 screen 内边距/安全区在不同机型上错位。布局未就绪（worldBound 为 0）时跳过，
+        /// 保留 USS .ad-test-button 的兜底位置。
         /// </summary>
         void UpdateAdButtonPosition()
         {
@@ -2448,10 +2482,17 @@ namespace Game.UI
             VisualElement parent = _adBonusButton.parent;
             if (parent == null) return;
 
-            float top = _settingsButton.worldBound.yMax - parent.worldBound.yMin + AdButtonSettingsGap;
-            if (!(top > 1f)) return;
+            Rect parentBounds = parent.worldBound;
+            Rect settingsBounds = _settingsButton.worldBound;
+            if (!(parentBounds.width > 1f)) return;
+
+            // 顶部对齐设置按钮；左侧取与右侧相同的留白（镜像），左边界计算值即父级内偏移。
+            float top = settingsBounds.yMin - parentBounds.yMin;
+            float left = parentBounds.xMax - settingsBounds.xMax;
+            if (top < 0f) return;
 
             _adBonusButton.style.top = top;
+            _adBonusButton.style.left = left;
         }
 
         /// <summary>Debug: force a specific encounter (panel Sense is random now; this stays for targeted verification).</summary>
@@ -2492,6 +2533,7 @@ namespace Game.UI
             float delta = UnityEngine.Time.unscaledDeltaTime;
             if (_battle != null && _battle.IsVisible) _battle.Tick(delta);
 
+            TryShowCodexMilestone();
             ShowQueuedEncounterIfPossible();
 
             // Red dots refresh at 1 Hz (they walk the secret-realm boss list; no need to compute every frame).

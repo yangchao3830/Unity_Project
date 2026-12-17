@@ -1,6 +1,6 @@
-id,name,maxLevel,baseCost,costGrowth,effectStatId,effectValuePerLevel,effectKind,unlockAscension
-talent_insight,悟性,10,1,1.45,CultivationPerSec,0.02,2,0
-talent_power,战意,10,1,1.45,CombatPower,0.02,2,0
-talent_fortune,财运,10,1,1.45,SpiritStonePerSec,0.05,2,0
-talent_daoxin,道心,10,4,1.5,CultivationPerSec,0.1,2,3
-talent_void,虚空之体,10,5,1.6,SpiritStonePerSec,0.2,2,5
+id,name,maxLevel,baseCost,costGrowth,effectStatId,effectValuePerLevel,effectKind,unlockAscension,tapEffectStatId
+talent_insight,悟性,10,1,1.45,CultivationPerSec,0.02,2,0,CultivationPerTap
+talent_power,战意,10,1,1.45,CombatPower,0.02,2,0,
+talent_fortune,财运,10,1,1.45,SpiritStonePerSec,0.05,2,0,SpiritStonePerTap
+talent_daoxin,道心,10,4,1.5,CultivationPerSec,0.1,2,3,CultivationPerTap
+talent_void,虚空之体,10,5,1.6,SpiritStonePerSec,0.2,2,5,SpiritStonePerTap

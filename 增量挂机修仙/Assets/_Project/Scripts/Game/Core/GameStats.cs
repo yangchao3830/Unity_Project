@@ -162,8 +162,17 @@ namespace Game.Core
                     int level = talents.GetLevel(row.id);
                     if (level <= 0) continue;
 
+                    double value = row.effectValuePerLevel * level;
                     var stat = _stats.GetOrCreate(row.effectStatId);
-                    stat.AddModifier(MakeModifier(row.effectKind, row.effectValuePerLevel * level, "talent:" + row.id));
+                    stat.AddModifier(MakeModifier(row.effectKind, value, "talent:" + row.id));
+
+                    // 产出类天赋（修为/灵石产出）同时作用于点击容器：
+                    // 点击结算只读 PerTap（修为）与 PerSec + PerTap（灵石），只加成 PerSec 时点击吃不到。
+                    if (!string.IsNullOrEmpty(row.tapEffectStatId) && row.tapEffectStatId != row.effectStatId)
+                    {
+                        _stats.GetOrCreate(row.tapEffectStatId)
+                            .AddModifier(MakeModifier(row.effectKind, value, "talent:" + row.id + ":tap"));
+                    }
                 }
             }
 
